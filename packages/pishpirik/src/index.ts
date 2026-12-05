@@ -6,3 +6,5 @@ export * from './settings';
 export * from './round';
 export * from './score';
 export * from './game';
+export * from './view';
+export * from './bot';
