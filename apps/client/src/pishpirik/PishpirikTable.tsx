@@ -1,0 +1,805 @@
+import { useEffect, useState } from 'react';
+import { Animated, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import type { LayoutChangeEvent } from 'react-native';
+import { JACK_PISHPIRIK_POINTS, PISHPIRIK_POINTS, seatsOf } from '@gur/pishpirik';
+import type { CardId, PlayerView } from '@gur/pishpirik';
+import { Avatar } from '@/components/Avatar';
+import { avatarColor, initialOf } from '@/components/PlayerPanel';
+import { colors } from '@/theme';
+import { CARD_RATIO, Card, cardColors, cardShort } from './Card';
+import { seatsAround } from './model';
+import type { PishpirikTableModel } from './model';
+import { Results } from './Results';
+import { usePT } from './strings';
+import type { PishpirikStrings } from './strings';
+
+type Props = { model: PishpirikTableModel; onLeave: () => void };
+
+/** The colour of a side: in teams one colour per team, otherwise the seat's own colour. */
+export function sideColor(view: PlayerView, seat: number): string {
+  return view.settings.mode === 'teams' ? avatarColor(view.players[seat]!.side === 0 ? 0 : 2) : avatarColor(seat);
+}
+
+/** The name of a side: the player's, or both partners' in teams. */
+export function sideName(view: PlayerView, names: readonly string[], side: number): string {
+  return seatsOf(view.settings.mode, side)
+    .map((seat) => names[seat]!)
+    .join(' & ');
+}
+
+/** A small, steady tilt for each card on the pile, so it looks tossed rather than lined up. */
+function tilt(id: CardId): number {
+  return (((id * 37) % 9) - 4) * 1.1;
+}
+
+/** The Pishpirik table, drawn from one player's view. Works for 2, 3 and 4 players and every screen size. */
+export function PishpirikTable({ model, onLeave }: Props) {
+  const pt = usePT();
+  const { width: W, height: H } = useWindowDimensions();
+  const { view, names } = model;
+  const landscape = W > H;
+  const short = landscape && H < 560;
+  const [confirmLeave, setConfirmLeave] = useState(false);
+
+  // Your cards: as big as the screen allows, four of them side by side.
+  const handWidth = Math.floor(
+    short ? Math.min(78, (H * 0.25) / CARD_RATIO) : landscape ? Math.min(104, H * 0.15) : Math.min(96, (W - 48) / 4.6),
+  );
+  const around = seatsAround(view.seat, view.players.length);
+  const opponents = [around.left, around.across, around.right].filter((s): s is number => s !== null);
+
+  const seat = (s: number, where: 'top' | 'side') => (
+    <Seat
+      key={s}
+      view={view}
+      names={names}
+      seat={s}
+      compact={short || !landscape}
+      slim={short && where === 'top'}
+      stacked={(!landscape && opponents.length > 1) || (short && where === 'side')}
+      pt={pt}
+    />
+  );
+
+  return (
+    <View style={styles.root} testID="pishpirik-table">
+      <View style={[styles.felt, short && styles.feltShort]}>
+        <View style={styles.feltInner}>
+          {landscape ? (
+            <>
+              <View style={[styles.topRow, short && styles.topRowShort]}>
+                {around.across !== null && seat(around.across, 'top')}
+              </View>
+              <View style={styles.middleRow}>
+                <View style={styles.sideCol}>{around.left !== null && seat(around.left, 'side')}</View>
+                <Center model={model} handWidth={handWidth} pt={pt} />
+                <View style={styles.sideCol}>{around.right !== null && seat(around.right, 'side')}</View>
+              </View>
+            </>
+          ) : (
+            <>
+              <View style={styles.portraitSeats}>{opponents.map((s) => seat(s, 'top'))}</View>
+              <Center model={model} handWidth={handWidth} pt={pt} />
+            </>
+          )}
+        </View>
+        <Pressable
+          style={styles.leave}
+          onPress={() => setConfirmLeave(true)}
+          accessibilityRole="button"
+          accessibilityLabel={pt.leave}
+          testID="leave"
+        >
+          <Text style={styles.leaveText}>✕</Text>
+        </Pressable>
+        <PishpirikBanner model={model} pt={pt} />
+        <HiddenCards model={model} pt={pt} />
+      </View>
+
+      <View style={[styles.bottom, landscape && styles.bottomWide]}>
+        <View style={[styles.youCol, landscape && { width: short ? 220 : 280 }]}>
+          <YouPanel model={model} pt={pt} compact={short} />
+          <Status model={model} pt={pt} compact={short} />
+        </View>
+        <Hand model={model} cardWidth={handWidth} pt={pt} />
+      </View>
+
+      {(view.status === 'roundOver' || view.status === 'over') && <Results model={model} onHome={onLeave} />}
+      {confirmLeave && (
+        <View style={styles.overlay}>
+          <View style={styles.dialog} accessibilityRole="alert">
+            <Text style={styles.dialogTitle}>{pt.leaveQuestion}</Text>
+            <View style={styles.dialogButtons}>
+              <Pressable
+                style={[styles.button, styles.buttonQuiet]}
+                onPress={() => setConfirmLeave(false)}
+                accessibilityRole="button"
+              >
+                <Text style={styles.buttonQuietText}>{pt.stay}</Text>
+              </Pressable>
+              <Pressable style={[styles.button, styles.buttonDanger]} onPress={onLeave} accessibilityRole="button">
+                <Text style={styles.buttonText}>{pt.leaveYes}</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      )}
+    </View>
+  );
+}
+
+/** Captured cards and pishpiriks of a side: a pill with a little stack and the count, then gold chips. */
+function Captures({ view, side, pt }: { view: PlayerView; side: number; pt: PishpirikStrings }) {
+  const s = view.sides[side]!;
+  return (
+    <View style={styles.captures}>
+      <View style={styles.capturedPill} accessibilityLabel={pt.captured(s.captured)}>
+        <View style={styles.capturedStack}>
+          <View style={[styles.capturedSheet, { left: 3, top: 0 }]} />
+          <View style={[styles.capturedSheet, { left: 0, top: 3 }]} />
+        </View>
+        <Text style={styles.capturedText} testID={`captured-${side}`}>
+          {s.captured}
+        </Text>
+      </View>
+      {s.pishpiriks > 0 && <Chip label="P" count={s.pishpiriks} testID={`pishpiriks-${side}`} />}
+      {s.jackPishpiriks > 0 && <Chip label="J" count={s.jackPishpiriks} testID={`jack-pishpiriks-${side}`} />}
+    </View>
+  );
+}
+
+function Chip({ label, count, testID }: { label: string; count: number; testID?: string }) {
+  return (
+    <View style={styles.chip} testID={testID}>
+      <Text style={styles.chipText}>
+        {label}
+        {count > 1 ? ` ×${count}` : ''}
+      </Text>
+    </View>
+  );
+}
+
+/** Cards held face down, fanned like a hand. */
+function MiniHand({ count, width }: { count: number; width: number }) {
+  const spread = 9;
+  const step = width * 0.42;
+  const total = width + Math.max(0, count - 1) * step;
+  return (
+    <View style={{ width: total + 4, height: width * CARD_RATIO + 4 }}>
+      {Array.from({ length: count }, (_, i) => {
+        const angle = count > 1 ? -spread + (2 * spread * i) / (count - 1) : 0;
+        const lift = Math.abs(angle) * 0.12;
+        return (
+          <Card key={i} width={width} rotate={angle} style={{ position: 'absolute', left: i * step, top: lift + 2 }} />
+        );
+      })}
+    </View>
+  );
+}
+
+/** Another player's place: picture, name, score, their cards face down, their captures. */
+function Seat({
+  view,
+  names,
+  seat,
+  compact,
+  slim,
+  stacked,
+  pt,
+}: {
+  view: PlayerView;
+  names: readonly string[];
+  seat: number;
+  compact: boolean;
+  slim: boolean;
+  /** Name on top, cards and captures below: for upright phones and the sides of short screens. */
+  stacked?: boolean;
+  pt: PishpirikStrings;
+}) {
+  const player = view.players[seat]!;
+  const turn = view.status === 'playing' && view.current === seat;
+  const partner = view.settings.mode === 'teams' && player.side === view.side;
+  const name = (
+    <Text style={[styles.seatName, compact && styles.seatNameSmall]} numberOfLines={1}>
+      {names[seat]}
+      {partner ? ' ★' : ''}
+    </Text>
+  );
+  const avatar = (
+    <Avatar
+      name={initialOf(names[seat]!)}
+      url={null}
+      size={slim ? 24 : compact ? 28 : 34}
+      color={sideColor(view, seat)}
+    />
+  );
+  if (slim) {
+    return (
+      <View style={[styles.seat, styles.seatSlim, turn && styles.seatTurn]} testID={`seat-${seat}`}>
+        {avatar}
+        {name}
+        <Text style={styles.seatScore}>{pt.score(view.sides[player.side]!.score)}</Text>
+        <MiniHand count={player.cardCount} width={13} />
+        <Captures view={view} side={player.side} pt={pt} />
+      </View>
+    );
+  }
+  if (stacked) {
+    return (
+      <View style={[styles.seat, styles.seatStacked, turn && styles.seatTurn]} testID={`seat-${seat}`}>
+        <View style={styles.seatHead}>
+          {avatar}
+          <View style={styles.seatNames}>
+            {name}
+            <Text style={styles.seatScore}>{pt.score(view.sides[player.side]!.score)}</Text>
+          </View>
+        </View>
+        <View style={[styles.seatHead, styles.wrap]}>
+          {player.cardCount > 0 && <MiniHand count={player.cardCount} width={14} />}
+          <Captures view={view} side={player.side} pt={pt} />
+        </View>
+        {turn && <ThinkingDots />}
+      </View>
+    );
+  }
+  return (
+    <View style={[styles.seat, turn && styles.seatTurn]} testID={`seat-${seat}`}>
+      <View style={styles.seatHead}>
+        {avatar}
+        <View style={styles.seatNames}>
+          {name}
+          <Text style={styles.seatScore}>{pt.score(view.sides[player.side]!.score)}</Text>
+        </View>
+        <MiniHand count={player.cardCount} width={compact ? 18 : 22} />
+      </View>
+      <Captures view={view} side={player.side} pt={pt} />
+      {turn && <ThinkingDots />}
+    </View>
+  );
+}
+
+function ThinkingDots() {
+  return (
+    <View style={styles.dots}>
+      {[0, 1, 2].map((i) => (
+        <View key={i} style={styles.dot} />
+      ))}
+    </View>
+  );
+}
+
+/** The middle of the table: the deck and the pile. */
+function Center({ model, handWidth, pt }: { model: PishpirikTableModel; handWidth: number; pt: PishpirikStrings }) {
+  const { view } = model;
+  // Until the space is measured (the first frame, or tests), assume a medium-sized table.
+  const [measured, setSize] = useState<{ w: number; h: number } | null>(null);
+  const size = measured ?? { w: handWidth * 6, h: handWidth * CARD_RATIO * 2 };
+  const onLayout = (e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    setSize((old) =>
+      old && Math.abs(old.w - width) < 1 && Math.abs(old.h - height) < 1 ? old : { w: width, h: height },
+    );
+  };
+  // Table cards are a little smaller than your own, and must fit the space the felt leaves.
+  const fit = Math.min(handWidth * 0.9, (size.h * 0.62) / CARD_RATIO, size.w / 5);
+  const cardW = Math.max(30, Math.floor(fit));
+  const deckW = Math.floor(cardW * 0.82);
+  const pileW = Math.max(cardW, size.w - deckW - 56);
+
+  return (
+    <View style={styles.center} onLayout={onLayout}>
+      {measured && (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.ring,
+            { width: Math.min(size.w * 0.92, size.h * 2.4), height: Math.min(size.h * 0.86, size.w * 0.5) },
+          ]}
+        >
+          <Text style={styles.ringText}>PISHPIRIK</Text>
+        </View>
+      )}
+      <View style={styles.centerRow}>
+        <Deck view={view} width={deckW} pt={pt} />
+        <Pile view={view} cardW={cardW} maxW={pileW} maxH={size.h} pt={pt} />
+      </View>
+    </View>
+  );
+}
+
+function Deck({ view, width, pt }: { view: PlayerView; width: number; pt: PishpirikStrings }) {
+  const layers = Math.min(4, Math.ceil(view.stockCount / 8));
+  return (
+    <View style={styles.deck} testID="deck" accessibilityLabel={pt.deck(view.stockCount)}>
+      <View style={{ width: width + 6, height: width * CARD_RATIO + 6 }}>
+        {view.stockCount === 0 ? (
+          <View style={[styles.emptySlot, { width, height: width * CARD_RATIO, borderRadius: width * 0.09 }]} />
+        ) : (
+          Array.from({ length: layers }, (_, i) => (
+            <Card key={i} width={width} style={{ position: 'absolute', left: i * 1.5, top: -i * 1.5 }} />
+          ))
+        )}
+      </View>
+      <Text style={styles.deckText}>{pt.deck(view.stockCount)}</Text>
+    </View>
+  );
+}
+
+/** The pile, every card readable (rule 16.2): fanned in a row, in more rows when it grows. The hidden cards peek out below. */
+function Pile({
+  view,
+  cardW,
+  maxW,
+  maxH,
+  pt,
+}: {
+  view: PlayerView;
+  cardW: number;
+  maxW: number;
+  maxH: number;
+  pt: PishpirikStrings;
+}) {
+  const cards = view.pile;
+  const cardH = cardW * CARD_RATIO;
+  const minStep = cardW * 0.36;
+  const perRow = Math.max(1, Math.floor((maxW - cardW) / minStep) + 1);
+  const rows: CardId[][] = [];
+  for (let i = 0; i < cards.length; i += perRow) rows.push(cards.slice(i, i + perRow));
+  const rowStep = rows.length > 1 ? Math.min(cardH * 0.42, (maxH - 24 - cardH) / (rows.length - 1)) : 0;
+  const longest = Math.max(1, ...rows.map((r) => r.length));
+  const step = longest > 1 ? Math.min(cardW * 0.6, (maxW - cardW) / (longest - 1)) : 0;
+  const width = cardW + (longest - 1) * step + (view.hiddenCount > 0 ? cardW * 0.3 : 0);
+  const height = cardH + (rows.length - 1) * rowStep;
+  const offsetX = view.hiddenCount > 0 ? cardW * 0.3 : 0;
+
+  return (
+    <View style={styles.pileBox} testID="pile">
+      <View style={{ width: Math.max(width, cardW * 1.3), height }}>
+        {cards.length === 0 && view.hiddenCount === 0 && (
+          <View
+            style={[styles.emptySlot, styles.pileSlot, { width: cardW, height: cardH, borderRadius: cardW * 0.09 }]}
+          />
+        )}
+        {Array.from({ length: view.hiddenCount }, (_, i) => (
+          <Card
+            key={`h${i}`}
+            width={cardW}
+            rotate={-10 + i * 6}
+            style={{ position: 'absolute', left: i * 4, top: 2 + i * 2 }}
+          />
+        ))}
+        {rows.map((row, r) =>
+          row.map((id, i) => (
+            <Card
+              key={id}
+              id={id}
+              width={cardW}
+              rotate={tilt(id)}
+              testID={r === rows.length - 1 && i === row.length - 1 ? 'pile-top' : 'pile-card'}
+              style={{ position: 'absolute', left: offsetX + i * step, top: r * rowStep }}
+            />
+          )),
+        )}
+      </View>
+      {view.hiddenCount > 0 && <Text style={styles.pileNote}>{pt.hiddenUnder(view.hiddenCount)}</Text>}
+    </View>
+  );
+}
+
+/** Your own place: score, captures, and the clock while it is your turn. */
+function YouPanel({ model, pt, compact }: { model: PishpirikTableModel; pt: PishpirikStrings; compact: boolean }) {
+  const { view } = model;
+  const turn = model.yourTurn;
+  return (
+    <View style={[styles.you, turn && styles.seatTurn, compact && styles.youCompact]} testID="you">
+      <Avatar
+        name={initialOf(pt.you)}
+        url={model.avatars?.[view.seat] ?? null}
+        size={compact ? 28 : 36}
+        color={sideColor(view, view.seat)}
+      />
+      <View style={styles.youBody}>
+        <View style={styles.youLine}>
+          <Text style={styles.seatName}>{pt.you}</Text>
+          <Text style={styles.seatScore}>{pt.score(view.sides[view.side]!.score)}</Text>
+        </View>
+        <Captures view={view} side={view.side} pt={pt} />
+        {model.secondsLeft !== null && (
+          <View style={styles.clock} accessibilityLabel={pt.secondsLeft(model.secondsLeft)} testID="clock">
+            <View
+              style={[
+                styles.clockFill,
+                { width: `${(model.secondsLeft / model.totalSeconds) * 100}%` },
+                model.secondsLeft <= 5 && styles.clockLow,
+              ]}
+            />
+          </View>
+        )}
+      </View>
+    </View>
+  );
+}
+
+function logLine(view: PlayerView, names: readonly string[], pt: PishpirikStrings): string | null {
+  const last = view.lastPlay;
+  if (!last) return null;
+  const you = last.seat === view.seat;
+  const card = cardShort(last.card);
+  if (last.takenCount === 0) return you ? pt.youPlayed(card) : pt.played(names[last.seat]!, card);
+  return `${you ? pt.youPlayed(card) : pt.played(names[last.seat]!, card)} · ${you ? pt.youTook(last.takenCount) : pt.took(names[last.seat]!, last.takenCount)}`;
+}
+
+function Status({ model, pt, compact }: { model: PishpirikTableModel; pt: PishpirikStrings; compact: boolean }) {
+  const { view, names, selected } = model;
+  const log = logLine(view, names, pt);
+  const main =
+    view.status !== 'playing'
+      ? null
+      : model.yourTurn
+        ? selected !== null
+          ? pt.playIt(cardShort(selected))
+          : pt.yourTurn
+        : pt.waitingFor(names[view.current]!);
+  return (
+    <View style={[styles.status, compact && styles.statusCompact]} testID="status">
+      {log && (
+        <Text style={styles.statusLog} numberOfLines={1}>
+          {log}
+        </Text>
+      )}
+      {main && <Text style={[styles.statusMain, compact && styles.statusMainCompact]}>{main}</Text>}
+      {model.message && <Text style={styles.statusError}>{model.message}</Text>}
+    </View>
+  );
+}
+
+/** Your cards on a wooden tray, as in Gur. Tap one to pick it, tap again (or Play) to play it. */
+function Hand({ model, cardWidth, pt }: { model: PishpirikTableModel; cardWidth: number; pt: PishpirikStrings }) {
+  const { view, selected } = model;
+  return (
+    <View style={styles.tray}>
+      <View style={[styles.trayInner, { minHeight: cardWidth * CARD_RATIO + cardWidth * 0.3 + 16 }]}>
+        <View style={styles.handRow} testID="hand">
+          {view.hand.map((id) => (
+            <Card
+              key={id}
+              id={id}
+              width={cardWidth}
+              selected={selected === id}
+              onPress={() => model.tap(id)}
+              testID="hand-card"
+            />
+          ))}
+        </View>
+        {model.yourTurn && selected !== null && (
+          <Pressable
+            style={[styles.button, styles.playButton]}
+            onPress={() => model.play(selected)}
+            accessibilityRole="button"
+            testID="play"
+          >
+            <Text style={styles.buttonText}>{pt.play}</Text>
+          </Pressable>
+        )}
+      </View>
+    </View>
+  );
+}
+
+/** The hidden cards, for whoever may see them, with "Show opponents" for the player who took them (rules 9.2 and 9.3). */
+function HiddenCards({ model, pt }: { model: PishpirikTableModel; pt: PishpirikStrings }) {
+  const { view, names } = model;
+  const hidden = view.hidden;
+  const key = hidden && hidden.cards ? `${view.roundNumber}:${hidden.shown}` : null;
+  const [closed, setClosed] = useState<string | null>(null);
+  useEffect(() => {
+    if (!key) return;
+    const id = setTimeout(() => setClosed(key), 7000);
+    return () => clearTimeout(id);
+  }, [key]);
+  if (!hidden || !hidden.cards || key === closed || view.status !== 'playing') return null;
+  const mine = hidden.seat === view.seat;
+  return (
+    <View style={styles.hiddenPanel} testID="hidden-cards" accessibilityRole="summary">
+      <Text style={styles.hiddenTitle}>{mine ? pt.hiddenCards : pt.hiddenOf(names[hidden.seat]!)}</Text>
+      <View style={styles.hiddenRow}>
+        {hidden.cards.map((id) => (
+          <Card key={id} id={id} width={40} />
+        ))}
+      </View>
+      <View style={styles.hiddenButtons}>
+        {model.view.canShowHidden ? (
+          <Pressable
+            style={[styles.button, styles.buttonGold]}
+            onPress={model.showHidden}
+            accessibilityRole="button"
+            testID="show-hidden"
+          >
+            <Text style={styles.buttonDarkText}>{pt.showOpponents}</Text>
+          </Pressable>
+        ) : hidden.shown ? (
+          <Text style={styles.hiddenNote}>{pt.shownToAll}</Text>
+        ) : null}
+        <Pressable
+          onPress={() => setClosed(key)}
+          accessibilityRole="button"
+          accessibilityLabel="✕"
+          style={styles.hiddenClose}
+        >
+          <Text style={styles.leaveText}>✕</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+/** The big gold moment: "Pishpirik! +10" over the table, for its full time even when play goes on. */
+function PishpirikBanner({ model, pt }: { model: PishpirikTableModel; pt: PishpirikStrings }) {
+  const last = model.view.lastPlay;
+  const event = last?.pishpirik ? { id: model.moves, kind: last.pishpirik, seat: last.seat } : null;
+  const [seen, setSeen] = useState(-1);
+  const [active, setActive] = useState<{ id: number; kind: 'normal' | 'jack'; seat: number } | null>(null);
+  // A new pishpirik: remember it while rendering, so it stays up after the next card is played.
+  if (event && event.id !== seen) {
+    setSeen(event.id);
+    setActive(event);
+  }
+  const [scale] = useState(() => new Animated.Value(0.6));
+  const activeId = active?.id ?? null;
+  useEffect(() => {
+    if (activeId === null) return;
+    scale.setValue(0.6);
+    Animated.spring(scale, { toValue: 1, friction: 4, tension: 120, useNativeDriver: false }).start();
+    const id = setTimeout(() => setActive((a) => (a?.id === activeId ? null : a)), 1800);
+    return () => clearTimeout(id);
+  }, [activeId, scale]);
+  if (!active) return null;
+  const who = active.seat === model.view.seat ? pt.you : model.names[active.seat]!;
+  return (
+    <View style={styles.bannerWrap} pointerEvents="none">
+      <Animated.View style={[styles.banner, { transform: [{ scale }] }]} testID="pishpirik-banner">
+        <Text style={styles.bannerTitle}>{active.kind === 'jack' ? pt.jackPishpirik : pt.pishpirik}</Text>
+        <Text style={styles.bannerSub}>
+          {who} · +{active.kind === 'jack' ? JACK_PISHPIRIK_POINTS : PISHPIRIK_POINTS}
+        </Text>
+      </Animated.View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.backdrop, padding: 10, gap: 10 },
+  felt: {
+    flex: 1,
+    backgroundColor: colors.felt,
+    borderRadius: 22,
+    borderWidth: 6,
+    borderColor: colors.feltRim,
+    padding: 10,
+    overflow: 'hidden',
+    boxShadow: 'inset 0px 0px 60px rgba(0, 0, 0, 0.35)',
+  },
+  feltShort: { padding: 6, borderRadius: 16, borderWidth: 4 },
+  feltInner: {
+    flex: 1,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    padding: 8,
+  },
+  topRow: { alignItems: 'center', minHeight: 40 },
+  topRowShort: { minHeight: 0 },
+  middleRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  sideCol: { width: '20%', alignItems: 'center' },
+  portraitSeats: { flexDirection: 'row', justifyContent: 'center', gap: 6, paddingTop: 40 },
+  leave: {
+    position: 'absolute',
+    top: 10,
+    left: 10,
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.6)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.18)',
+  },
+  leaveText: { color: colors.text, fontSize: 16, fontWeight: '800' },
+  seat: {
+    backgroundColor: 'rgba(14, 26, 20, 0.72)',
+    borderRadius: 14,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    gap: 6,
+    borderWidth: 2,
+    borderColor: 'transparent',
+    minWidth: 120,
+    boxShadow: '0px 4px 12px rgba(0, 0, 0, 0.25)',
+  },
+  seatStacked: { minWidth: 0, flex: 1, maxWidth: 170, paddingHorizontal: 8, gap: 5 },
+  wrap: { flexWrap: 'wrap', rowGap: 4 },
+  seatSlim: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4, minWidth: 0 },
+  seatTurn: { borderColor: colors.accent, boxShadow: '0px 0px 0px 3px rgba(242, 193, 78, 0.25)' },
+  seatHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  seatNames: { flexShrink: 1 },
+  seatName: { color: colors.text, fontWeight: '800', fontSize: 15 },
+  seatNameSmall: { fontSize: 13 },
+  seatScore: { color: colors.accent, fontWeight: '700', fontSize: 12 },
+  captures: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', rowGap: 4 },
+  capturedPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(0, 0, 0, 0.35)',
+    borderRadius: 999,
+    paddingLeft: 6,
+    paddingRight: 9,
+    paddingVertical: 3,
+  },
+  capturedStack: { width: 14, height: 17 },
+  capturedSheet: {
+    position: 'absolute',
+    width: 11,
+    height: 14,
+    borderRadius: 2,
+    backgroundColor: cardColors.face,
+    borderWidth: 1,
+    borderColor: cardColors.faceEdge,
+  },
+  capturedText: { color: colors.text, fontSize: 12, fontWeight: '800' },
+  chip: {
+    backgroundColor: cardColors.gold,
+    borderRadius: 999,
+    paddingHorizontal: 7,
+    paddingVertical: 1,
+    borderWidth: 1,
+    borderColor: cardColors.goldDeep,
+  },
+  chipText: { color: '#3A2A05', fontWeight: '900', fontSize: 11 },
+  dots: { position: 'absolute', bottom: 6, right: 8, flexDirection: 'row', gap: 3 },
+  dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: colors.accent, opacity: 0.85 },
+  center: { flex: 1, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
+  centerRow: { flexDirection: 'row', alignItems: 'center', gap: 24 },
+  ring: {
+    position: 'absolute',
+    borderRadius: 999,
+    borderWidth: 2,
+    borderColor: 'rgba(255, 255, 255, 0.07)',
+    backgroundColor: 'rgba(0, 0, 0, 0.06)',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    paddingBottom: 6,
+  },
+  ringText: { color: 'rgba(255, 255, 255, 0.07)', fontWeight: '900', fontSize: 13, letterSpacing: 6 },
+  deck: { alignItems: 'center', gap: 6 },
+  deckText: { color: colors.textMuted, fontSize: 12, fontWeight: '600' },
+  emptySlot: { borderWidth: 2, borderStyle: 'dashed', borderColor: 'rgba(255, 255, 255, 0.25)' },
+  pileBox: { alignItems: 'center', gap: 6 },
+  pileSlot: { position: 'absolute', left: 0, top: 0 },
+  pileNote: { color: colors.textMuted, fontSize: 12, fontWeight: '600' },
+  bottom: { gap: 10 },
+  bottomWide: { flexDirection: 'row', alignItems: 'stretch' },
+  youCol: { gap: 8 },
+  you: {
+    flexDirection: 'row',
+    gap: 10,
+    alignItems: 'center',
+    backgroundColor: colors.backdropPanel,
+    borderRadius: 14,
+    padding: 10,
+    borderWidth: 2,
+    borderColor: colors.panelEdge,
+  },
+  youCompact: { padding: 6 },
+  youBody: { flex: 1, gap: 4 },
+  youLine: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  clock: { height: 5, borderRadius: 3, backgroundColor: 'rgba(255, 255, 255, 0.15)', overflow: 'hidden' },
+  clockFill: { height: '100%', backgroundColor: colors.accent },
+  clockLow: { backgroundColor: colors.danger },
+  status: {
+    backgroundColor: colors.backdropPanel,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderWidth: 1,
+    borderColor: colors.panelEdge,
+    gap: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexGrow: 1,
+  },
+  statusCompact: { paddingVertical: 4 },
+  statusLog: { color: colors.textMuted, fontSize: 13 },
+  statusMain: { color: colors.text, fontSize: 16, fontWeight: '800', textAlign: 'center' },
+  statusMainCompact: { fontSize: 14 },
+  statusError: { color: colors.danger, fontSize: 13, fontWeight: '700' },
+  tray: {
+    flex: 1,
+    backgroundColor: colors.wood,
+    borderRadius: 18,
+    padding: 8,
+    borderWidth: 2,
+    borderColor: colors.woodDark,
+    boxShadow: 'inset 0px -6px 0px rgba(0, 0, 0, 0.18)',
+  },
+  trayInner: {
+    flex: 1,
+    backgroundColor: colors.woodPlank,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    paddingBottom: 8,
+    paddingHorizontal: 8,
+    flexDirection: 'row',
+    gap: 12,
+    borderBottomWidth: 4,
+    borderBottomColor: colors.rackEdge,
+  },
+  handRow: { flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end', gap: 10 },
+  button: {
+    borderRadius: 12,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  playButton: { backgroundColor: colors.accent, position: 'absolute', right: 10, top: 10 },
+  buttonText: { color: colors.text, fontWeight: '800', fontSize: 15 },
+  buttonDarkText: { color: '#2A1E05', fontWeight: '800', fontSize: 14 },
+  buttonQuiet: { backgroundColor: colors.backdropPanel, borderWidth: 1, borderColor: colors.panelEdge },
+  buttonQuietText: { color: colors.text, fontWeight: '700', fontSize: 15 },
+  buttonDanger: { backgroundColor: '#B3261E' },
+  buttonGold: { backgroundColor: cardColors.gold },
+  overlay: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: colors.overlay,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 16,
+  },
+  dialog: {
+    backgroundColor: colors.backdropPanel,
+    borderRadius: 18,
+    padding: 20,
+    gap: 16,
+    minWidth: 260,
+    borderWidth: 1,
+    borderColor: colors.panelEdge,
+  },
+  dialogTitle: { color: colors.text, fontSize: 18, fontWeight: '800', textAlign: 'center' },
+  dialogButtons: { flexDirection: 'row', gap: 10, justifyContent: 'center' },
+  hiddenPanel: {
+    position: 'absolute',
+    bottom: 12,
+    alignSelf: 'center',
+    backgroundColor: 'rgba(28, 31, 30, 0.95)',
+    borderRadius: 14,
+    padding: 10,
+    gap: 8,
+    borderWidth: 1.5,
+    borderColor: cardColors.gold,
+    alignItems: 'center',
+    boxShadow: '0px 8px 24px rgba(0, 0, 0, 0.45)',
+  },
+  hiddenTitle: { color: colors.text, fontWeight: '800', fontSize: 13 },
+  hiddenRow: { flexDirection: 'row', gap: 6 },
+  hiddenButtons: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  hiddenNote: { color: colors.textMuted, fontSize: 12 },
+  hiddenClose: { padding: 4 },
+  bannerWrap: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+  banner: {
+    backgroundColor: cardColors.gold,
+    borderRadius: 20,
+    paddingHorizontal: 28,
+    paddingVertical: 14,
+    alignItems: 'center',
+    borderWidth: 3,
+    borderColor: '#FFF1C4',
+    boxShadow: '0px 10px 40px rgba(0, 0, 0, 0.5), 0px 0px 0px 6px rgba(227, 179, 65, 0.35)',
+  },
+  bannerTitle: { color: '#3A2A05', fontWeight: '900', fontSize: 30, letterSpacing: 0.5 },
+  bannerSub: { color: '#5A4210', fontWeight: '800', fontSize: 16 },
+});
+
+export const tableStyles = styles;
