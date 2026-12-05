@@ -14,13 +14,15 @@ The rules of Pishpirik as pure TypeScript with no dependencies, built the same w
 Nothing changes its input. Seats are numbered counter-clockwise, as in Gur, so the next player is seat + 1. A deck is an array of card ids with the top card first.
 
 ```ts
-import { DEFAULT_SETTINGS, randomDealer, randomNewRound, playCard, showHidden } from '@gur/pishpirik';
+import { DEFAULT_SETTINGS, createGame, play, showHiddenCards, nextRound, lastResult } from '@gur/pishpirik';
 
-const settings = { ...DEFAULT_SETTINGS, mode: 'teams' };
-let round = randomNewRound(settings, randomDealer(4, Math.random), Math.random);
-round = playCard(round, round.current, cardId); // captures, pishpiriks and new deals happen by themselves
-round = showHidden(round, seat); // the player who took the hidden cards shows them to everyone
-// round.status === 'over' once every card is played; round.captured holds each side's cards
+let game = createGame({ ...DEFAULT_SETTINGS, mode: 'teams' }, ['ana', 'besa', 'dren', 'era'], Math.random);
+game = play(game, game.round.current, cardId); // captures, pishpiriks, new deals and scoring happen by themselves
+game = showHiddenCards(game, seat); // the player who took the hidden cards shows them to everyone
+// game.status: 'playing' -> 'roundOver' (show lastResult(game)) -> nextRound(game, Math.random) ... -> 'over'
+// game.scores per side, game.winners when it is over
 ```
 
-Still to come: scoring a round, the game to the target score, `playerView`, `timeoutMove` and the bots.
+The round-level functions (`newRound`, `playCard`, `showHidden`, `scoreRound`) are exported too, for tests.
+
+Still to come: `playerView`, `timeoutMove` and the bots.
