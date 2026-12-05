@@ -93,7 +93,7 @@ export function PishpirikTable({ model, onLeave }: Props) {
           <Text style={styles.leaveText}>✕</Text>
         </Pressable>
         <PishpirikBanner model={model} pt={pt} />
-        <HiddenCards model={model} pt={pt} />
+        <HiddenCards model={model} pt={pt} short={short} />
       </View>
 
       <View style={[styles.bottom, landscape && styles.bottomWide]}>
@@ -487,7 +487,7 @@ function Hand({ model, cardWidth, pt }: { model: PishpirikTableModel; cardWidth:
 }
 
 /** The hidden cards, for whoever may see them, with "Show opponents" for the player who took them (rules 9.2 and 9.3). */
-function HiddenCards({ model, pt }: { model: PishpirikTableModel; pt: PishpirikStrings }) {
+function HiddenCards({ model, pt, short }: { model: PishpirikTableModel; pt: PishpirikStrings; short: boolean }) {
   const { view, names } = model;
   const hidden = view.hidden;
   const key = hidden && hidden.cards ? `${view.roundNumber}:${hidden.shown}` : null;
@@ -500,11 +500,15 @@ function HiddenCards({ model, pt }: { model: PishpirikTableModel; pt: PishpirikS
   if (!hidden || !hidden.cards || key === closed || view.status !== 'playing') return null;
   const mine = hidden.seat === view.seat;
   return (
-    <View style={styles.hiddenPanel} testID="hidden-cards" accessibilityRole="summary">
+    <View
+      style={[styles.hiddenPanel, short && styles.hiddenPanelShort]}
+      testID="hidden-cards"
+      accessibilityRole="summary"
+    >
       <Text style={styles.hiddenTitle}>{mine ? pt.hiddenCards : pt.hiddenOf(names[hidden.seat]!)}</Text>
       <View style={styles.hiddenRow}>
         {hidden.cards.map((id) => (
-          <Card key={id} id={id} width={40} />
+          <Card key={id} id={id} width={short ? 26 : 40} />
         ))}
       </View>
       <View style={styles.hiddenButtons}>
@@ -782,6 +786,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     boxShadow: '0px 8px 24px rgba(0, 0, 0, 0.45)',
   },
+  hiddenPanelShort: { bottom: 'auto', top: 8, right: 8, alignSelf: 'auto', padding: 6, gap: 4 },
   hiddenTitle: { color: colors.text, fontWeight: '800', fontSize: 13 },
   hiddenRow: { flexDirection: 'row', gap: 6 },
   hiddenButtons: { flexDirection: 'row', alignItems: 'center', gap: 8 },
