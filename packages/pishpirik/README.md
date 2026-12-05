@@ -25,4 +25,4 @@ game = showHiddenCards(game, seat); // the player who took the hidden cards show
 
 The round-level functions (`newRound`, `playCard`, `showHidden`, `scoreRound`) are exported too, for tests.
 
-Still to come: `playerView`, `timeoutMove` and the bots.
+The bot only uses what a player at its seat could know. It weighs each card: captures by the points and cards they take, pishpiriks by their bonus, a jack is kept for a better pile, and a card left on the table is weighed by how likely the next player can take it (a lone card whose rank is all gone is safe).
