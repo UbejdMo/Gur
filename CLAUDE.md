@@ -53,3 +53,18 @@ Run from the repo root. Node 22 and pnpm 9 (via `corepack enable`).
 - Keep coverage thresholds in `packages/engine/vitest.config.ts` passing; don't lower them to make CI green.
 - Work on a branch, open a pull request into `main`, and merge only when CI is green. Use clear commit messages (`feat:`, `fix:`, `test:`, `chore:`, `docs:`).
 - Text files use LF line endings and UTF-8 (`.gitattributes`, `.editorconfig`).
+
+## Pishpirik
+
+Pishpirik is the second game, a Kosovo card game, being built in this repo next to Gur (the app becomes Gurik, where players pick a game). The rulebook is `docs/pishpirik-rules.md`: it is the source of truth, and every numbered rule in it has a test named after it.
+
+- Where the code lives: `packages/pishpirik` (`@gur/pishpirik`: rules, bots, tests; same patterns and coverage thresholds as `packages/engine`), `apps/client/src/pishpirik/` (the card table, cards, the bots game, the switch), screens under `apps/client/src/app/pishpirik/`, tests in `apps/client/__tests__/pishpirik-*` and `apps/client/e2e/pishpirik*`. Everything else (first screen, accounts, server, shared components, `theme.ts`, i18n, CI) is shared and owned by Gur's owner: change it only in a small separate pull request he reviews.
+- Hidden switch: `PISHPIRIK_ENABLED` in `apps/client/src/pishpirik/config.ts` is true in development (`__DEV__`) or when built with `EXPO_PUBLIC_PISHPIRIK=1`, false otherwise. Pishpirik screens send the player back to the first screen when it is off, and nothing on the live first screen links to Pishpirik until launch. A change must not alter anything a live Gur player sees; server changes must keep working with the live app (add, never remove or rename).
+- Key rules that are easy to get wrong:
+  - Only the top card of the pile can be matched. A jack takes the whole pile, except on an empty table, where it just stays as the only card. Capturing is never forced.
+  - The first capture of a round also takes the 3 face-down cards and is never a pishpirik. Only the capturing side (with a partner in 2v2) sees those cards, unless the capturer chooses to show them.
+  - A pishpirik is taking a one-card pile with the same rank (10). A jack pishpirik is only a jack taking a lone jack (15); a jack taking any other lone card is an ordinary capture. The last card of the round counts as a pishpirik only while the option is on (default on).
+  - Face-up jack at the deal: the first goes to the bottom of the deck (the dealer gets it in the last deal), a second goes into the first player's hand (who is then dealt only 3), a third stays face up.
+  - Card points: A, K, Q, J and 10 are 1 each, except 10♦ which is 2; 2♣ is 1 (22 in all). Majority (+3) goes to the side with the most cards; a tie for the most gives it to nobody.
+  - Rrëzimi (option, default on, only 1v1 and 2v2): at the end of the round, pishpiriks cancel one for one, and jack pishpiriks only cancel jack pishpiriks.
+  - Leftover cards go to the last side that captured. The deal moves one seat after every round, not after every deal. Target 101/121/151 (default 121); highest score at or above it wins, a tie shares the win.
