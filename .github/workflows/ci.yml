@@ -52,6 +52,10 @@ jobs:
 
       - name: Build (engine and web app)
         run: pnpm build
+        # Pishpirik is hidden in the live game until launch; the browser tests need it, so this build turns it on.
+        # The deploy workflow builds the live game itself, without this.
+        env:
+          EXPO_PUBLIC_PISHPIRIK: '1'
 
       - name: Install Playwright browser
         run: pnpm --filter @gur/client exec playwright install --with-deps chromium
