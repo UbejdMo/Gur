@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { getCard } from '@gur/pishpirik';
@@ -103,6 +104,91 @@ export function Card({ id, width, selected, rotate = 0, onPress, disabled, testI
   );
 }
 
+/**
+ * Where the pips of a number card go, as on a printed deck: [x, y] inside the pip area,
+ * 0 to 1 each way. Pips in the lower half are printed upside down.
+ */
+const L = 0;
+const C = 0.5;
+const R = 1;
+const PIPS: Record<number, readonly (readonly [number, number])[]> = {
+  2: [
+    [C, 0],
+    [C, 1],
+  ],
+  3: [
+    [C, 0],
+    [C, 0.5],
+    [C, 1],
+  ],
+  4: [
+    [L, 0],
+    [R, 0],
+    [L, 1],
+    [R, 1],
+  ],
+  5: [
+    [L, 0],
+    [R, 0],
+    [C, 0.5],
+    [L, 1],
+    [R, 1],
+  ],
+  6: [
+    [L, 0],
+    [R, 0],
+    [L, 0.5],
+    [R, 0.5],
+    [L, 1],
+    [R, 1],
+  ],
+  7: [
+    [L, 0],
+    [R, 0],
+    [C, 0.25],
+    [L, 0.5],
+    [R, 0.5],
+    [L, 1],
+    [R, 1],
+  ],
+  8: [
+    [L, 0],
+    [R, 0],
+    [C, 0.25],
+    [L, 0.5],
+    [R, 0.5],
+    [C, 0.75],
+    [L, 1],
+    [R, 1],
+  ],
+  9: [
+    [L, 0],
+    [R, 0],
+    [L, 1 / 3],
+    [R, 1 / 3],
+    [C, 0.5],
+    [L, 2 / 3],
+    [R, 2 / 3],
+    [L, 1],
+    [R, 1],
+  ],
+  10: [
+    [L, 0],
+    [R, 0],
+    [C, 1 / 6],
+    [L, 1 / 3],
+    [R, 1 / 3],
+    [L, 2 / 3],
+    [R, 2 / 3],
+    [C, 5 / 6],
+    [L, 1],
+    [R, 1],
+  ],
+};
+
+/** Below this width a card shows one big suit instead of its pips, so it stays readable. */
+const PIP_MIN_WIDTH = 46;
+
 function CardFace({ id, width, height }: { id: CardId; width: number; height: number }) {
   const { rank, suit } = getCard(id);
   const red = suit === 'hearts' || suit === 'diamonds';
@@ -110,82 +196,258 @@ function CardFace({ id, width, height }: { id: CardId; width: number; height: nu
   const symbol = SUIT_SYMBOL[suit];
   const label = rankLabel(rank);
   const court = rank >= 11;
-  const cornerRank = Math.round(width * (label.length > 1 ? 0.22 : 0.26));
-  const cornerSuit = Math.round(width * 0.17);
+  const small = width < PIP_MIN_WIDTH;
+  const cornerRank = Math.round(width * (label.length > 1 ? 0.17 : 0.2));
+  const cornerSuit = Math.round(width * 0.14);
+  const cornerX = width * 0.04;
+  const cornerY = width * 0.045;
+
   const corner = (flip: boolean) => (
-    <View style={[styles.corner, { left: width * 0.07, top: width * 0.05 }, flip && styles.flipped(width)]}>
+    <View
+      style={[
+        styles.corner,
+        flip ? { right: cornerX, bottom: cornerY, transform: [{ rotate: '180deg' }] } : { left: cornerX, top: cornerY },
+        { width: width * 0.17 },
+      ]}
+    >
       <Text
         selectable={false}
-        style={[styles.cornerRank, { color: ink, fontSize: cornerRank, lineHeight: Math.round(cornerRank * 1.05) }]}
+        style={[styles.cornerRank, { color: ink, fontSize: cornerRank, lineHeight: Math.round(cornerRank * 1.02) }]}
       >
         {label}
       </Text>
-      {!flip && (
+      <Text selectable={false} style={{ color: ink, fontSize: cornerSuit, lineHeight: Math.round(cornerSuit * 1.05) }}>
+        {symbol}
+      </Text>
+    </View>
+  );
+
+  let middle: ReactNode;
+  if (small) {
+    middle = (
+      <View style={styles.center}>
         <Text
           selectable={false}
-          style={{ color: ink, fontSize: cornerSuit, lineHeight: Math.round(cornerSuit * 1.05) }}
+          style={{
+            color: ink,
+            fontSize: Math.round(width * 0.46),
+            lineHeight: Math.round(width * 0.54),
+            marginTop: width * 0.12,
+          }}
+        >
+          {court ? label : symbol}
+        </Text>
+      </View>
+    );
+  } else if (court) {
+    middle = <CourtPanel rank={rank} label={label} symbol={symbol} ink={ink} red={red} width={width} height={height} />;
+  } else if (rank === 1) {
+    // The ace: one large suit inside a fine double ring.
+    const ring = width * 0.62;
+    middle = (
+      <View style={styles.center}>
+        <View style={[styles.ring, { width: ring, height: ring, borderRadius: ring / 2, borderColor: ink }]} />
+        <View
+          style={[
+            styles.ring,
+            { width: ring * 0.86, height: ring * 0.86, borderRadius: ring * 0.43, borderColor: ink, opacity: 0.12 },
+          ]}
+        />
+        <Text
+          selectable={false}
+          style={{ color: ink, fontSize: Math.round(width * 0.5), lineHeight: Math.round(width * 0.58) }}
         >
           {symbol}
         </Text>
-      )}
-    </View>
-  );
-  return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      {corner(false)}
-      {width >= 44 && corner(true)}
-      <View style={styles.center}>
-        {court ? (
-          <View
-            style={[
-              styles.courtPanel,
-              {
-                width: width * 0.48,
-                height: height * 0.54,
-                borderRadius: width * 0.06,
-                borderWidth: Math.max(1, width * 0.025),
-                backgroundColor: rank === 11 ? cardColors.goldTint : red ? cardColors.redTint : cardColors.blackTint,
-                borderColor: rank === 11 ? cardColors.goldDeep : ink,
-              },
-            ]}
-          >
-            {rank === 11 && (
-              <View
-                style={[
-                  styles.courtInner,
-                  { borderColor: cardColors.gold, borderRadius: width * 0.04, margin: width * 0.03 },
-                ]}
-              />
-            )}
-            <Text
-              selectable={false}
-              style={[
-                styles.courtLetter,
-                { color: ink, fontSize: Math.round(width * 0.3), lineHeight: Math.round(width * 0.34) },
-              ]}
-            >
-              {label}
-            </Text>
-            <Text
-              selectable={false}
-              style={{ color: ink, fontSize: Math.round(width * 0.2), lineHeight: Math.round(width * 0.22) }}
-            >
-              {symbol}
-            </Text>
-          </View>
-        ) : (
+      </View>
+    );
+  } else {
+    const pip = Math.round(width * (rank <= 3 ? 0.25 : rank >= 9 ? 0.185 : 0.21));
+    const area = { left: width * 0.35, right: width * 0.35, top: height * 0.19, bottom: height * 0.19 };
+    const areaW = width - area.left - area.right;
+    const areaH = height - area.top - area.bottom;
+    middle = (
+      <View style={StyleSheet.absoluteFill}>
+        {PIPS[rank]!.map(([x, y], i) => (
           <Text
+            key={i}
             selectable={false}
             style={{
+              position: 'absolute',
+              left: area.left + x * areaW - pip / 2,
+              top: area.top + y * areaH - pip * 0.62,
+              width: pip * 1.2,
+              marginLeft: -pip * 0.1,
+              textAlign: 'center',
               color: ink,
-              fontSize: Math.round(width * (rank === 1 ? 0.56 : 0.44)),
-              lineHeight: Math.round(width * (rank === 1 ? 0.64 : 0.52)),
+              fontSize: pip,
+              lineHeight: Math.round(pip * 1.2),
+              transform: [{ rotate: y > 0.5 ? '180deg' : '0deg' }],
             }}
           >
             {symbol}
           </Text>
-        )}
+        ))}
       </View>
+    );
+  }
+
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      {middle}
+      {corner(false)}
+      {!small && corner(true)}
+    </View>
+  );
+}
+
+/**
+ * A court card, two-headed like a printed one: a double frame, the letter and suit in each half,
+ * the lower half upside down, a fine line with a small diamond between them. The jack is in gold.
+ */
+function CourtPanel({
+  rank,
+  label,
+  symbol,
+  ink,
+  red,
+  width,
+  height,
+}: {
+  rank: number;
+  label: string;
+  symbol: string;
+  ink: string;
+  red: boolean;
+  width: number;
+  height: number;
+}) {
+  const jack = rank === 11;
+  const tint = jack ? cardColors.goldTint : red ? cardColors.redTint : cardColors.blackTint;
+  const frame = jack ? cardColors.goldDeep : ink;
+  const inset = { left: width * 0.23, right: width * 0.23, top: height * 0.07, bottom: height * 0.07 };
+  const letter = Math.round(width * 0.22);
+  const suitSize = Math.round(width * 0.13);
+  const half = (flip: boolean) => (
+    <View style={[styles.courtHalf, flip && styles.upsideDown]}>
+      <Crest rank={rank} color={jack ? cardColors.goldDeep : ink} size={width * 0.16} />
+      <Text
+        selectable={false}
+        style={[styles.courtLetter, { color: ink, fontSize: letter, lineHeight: Math.round(letter * 1.05) }]}
+      >
+        {label}
+      </Text>
+      <Text
+        selectable={false}
+        style={{ color: jack ? cardColors.goldDeep : ink, fontSize: suitSize, lineHeight: Math.round(suitSize * 1.1) }}
+      >
+        {symbol}
+      </Text>
+    </View>
+  );
+  return (
+    <View
+      style={[
+        styles.courtPanel,
+        inset,
+        {
+          backgroundColor: tint,
+          borderColor: frame,
+          borderRadius: width * 0.05,
+          borderWidth: Math.max(1, width * 0.018),
+        },
+      ]}
+    >
+      <View
+        style={[
+          styles.courtInner,
+          {
+            borderColor: jack ? cardColors.gold : frame,
+            borderRadius: width * 0.03,
+            margin: Math.max(2, width * 0.025),
+            opacity: jack ? 1 : 0.35,
+          },
+        ]}
+      />
+      {half(false)}
+      <View style={styles.courtDivider}>
+        <View style={[styles.courtLine, { backgroundColor: frame }]} />
+        <View
+          style={{
+            width: width * 0.07,
+            height: width * 0.07,
+            transform: [{ rotate: '45deg' }],
+            backgroundColor: jack ? cardColors.gold : frame,
+          }}
+        />
+        <View style={[styles.courtLine, { backgroundColor: frame }]} />
+      </View>
+      {half(true)}
+    </View>
+  );
+}
+
+/** A small mark over the court letter: a crown for the king, a tiara for the queen, a shield for the jack. */
+function Crest({ rank, color, size }: { rank: number; color: string; size: number }) {
+  const point = size * 0.26;
+  if (rank === 13) {
+    return (
+      <View style={{ width: size, alignItems: 'center' }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            width: size * 0.92,
+            marginBottom: -point * 0.45,
+          }}
+        >
+          {[0, 1, 2].map((i) => (
+            <View
+              key={i}
+              style={{ width: point, height: point, backgroundColor: color, transform: [{ rotate: '45deg' }] }}
+            />
+          ))}
+        </View>
+        <View style={{ width: size, height: size * 0.24, backgroundColor: color, borderRadius: 1 }} />
+      </View>
+    );
+  }
+  if (rank === 12) {
+    const dot = size * 0.18;
+    return (
+      <View style={{ width: size, alignItems: 'center' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: dot * 0.35, marginBottom: 1 }}>
+          {[0.5, 1, 0.5].map((lift, i) => (
+            <View
+              key={i}
+              style={{
+                width: dot,
+                height: dot,
+                borderRadius: dot / 2,
+                backgroundColor: color,
+                marginBottom: lift * dot * 0.6,
+              }}
+            />
+          ))}
+        </View>
+        <View style={{ width: size * 0.8, height: size * 0.18, borderRadius: size, backgroundColor: color }} />
+      </View>
+    );
+  }
+  return (
+    <View
+      style={{
+        width: size * 0.5,
+        height: size * 0.5,
+        margin: size * 0.12,
+        transform: [{ rotate: '45deg' }],
+        borderWidth: Math.max(1, size * 0.1),
+        borderColor: color,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <View style={{ width: size * 0.16, height: size * 0.16, backgroundColor: color }} />
     </View>
   );
 }
@@ -245,34 +507,42 @@ export function CardBack({ width }: { width: number }) {
   );
 }
 
-const styles = {
-  ...StyleSheet.create({
-    card: { overflow: 'hidden', boxShadow: '0px 2px 4px rgba(0, 0, 0, 0.35)' },
-    faceCard: { backgroundColor: cardColors.face, borderWidth: 1, borderColor: cardColors.faceEdge },
-    backCard: { backgroundColor: cardColors.back, borderWidth: 1, borderColor: cardColors.backDeep },
-    selected: { borderColor: cardColors.gold, borderWidth: 2, boxShadow: '0px 6px 14px rgba(0, 0, 0, 0.45)' },
-    corner: { position: 'absolute', alignItems: 'center' },
-    cornerRank: { fontWeight: '800', letterSpacing: -0.5 },
-    center: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
-    courtPanel: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-    courtInner: { ...StyleSheet.absoluteFill, borderWidth: 1 },
-    courtLetter: { fontWeight: '900', fontFamily: 'Georgia, serif' },
-    backFrame: {
-      position: 'absolute',
-      borderColor: cardColors.backFrame,
-      justifyContent: 'space-evenly',
-      overflow: 'hidden',
-      backgroundColor: cardColors.back,
-    },
-    backRow: { flexDirection: 'row', justifyContent: 'space-evenly' },
-    backCenter: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
-  }),
-  /** The bottom-right corner: the same index, upside down. */
-  flipped: (width: number): ViewStyle => ({
-    left: undefined,
-    top: undefined,
-    right: width * 0.07,
-    bottom: width * 0.05,
-    transform: [{ rotate: '180deg' }],
-  }),
-};
+const styles = StyleSheet.create({
+  card: { overflow: 'hidden', boxShadow: '0px 2px 4px rgba(0, 0, 0, 0.35)' },
+  faceCard: {
+    backgroundColor: cardColors.face,
+    borderWidth: 1,
+    borderColor: cardColors.faceEdge,
+    // A printed finish: a fine white bevel at the edge and a faint shade towards the bottom.
+    boxShadow:
+      '0px 2px 4px rgba(0, 0, 0, 0.35), inset 0px 0px 0px 1.5px rgba(255, 255, 255, 0.95), inset 0px -10px 18px rgba(120, 95, 50, 0.07)',
+  },
+  backCard: { backgroundColor: cardColors.back, borderWidth: 1, borderColor: cardColors.backDeep },
+  selected: { borderColor: cardColors.gold, borderWidth: 2, boxShadow: '0px 6px 14px rgba(0, 0, 0, 0.45)' },
+  corner: { position: 'absolute', alignItems: 'center' },
+  cornerRank: { fontWeight: '800', letterSpacing: -1 },
+  ring: { position: 'absolute', borderWidth: 1 },
+  upsideDown: { transform: [{ rotate: '180deg' }] },
+  center: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+  courtPanel: {
+    position: 'absolute',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    overflow: 'hidden',
+    paddingVertical: 3,
+  },
+  courtInner: { ...StyleSheet.absoluteFill, borderWidth: 1 },
+  courtHalf: { alignItems: 'center' },
+  courtLetter: { fontWeight: '700', fontFamily: 'Georgia, "Times New Roman", serif' },
+  courtDivider: { flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch', paddingHorizontal: 4, gap: 3 },
+  courtLine: { flex: 1, height: 1, opacity: 0.5 },
+  backFrame: {
+    position: 'absolute',
+    borderColor: cardColors.backFrame,
+    justifyContent: 'space-evenly',
+    overflow: 'hidden',
+    backgroundColor: cardColors.back,
+  },
+  backRow: { flexDirection: 'row', justifyContent: 'space-evenly' },
+  backCenter: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+});

@@ -41,9 +41,9 @@ export function PishpirikTable({ model, onLeave }: Props) {
   const short = landscape && H < 560;
   const [confirmLeave, setConfirmLeave] = useState(false);
 
-  // Your cards: as big as the screen allows, four of them side by side.
+  // Your cards: as big as the screen allows; they overlap in a fan, so they can be large.
   const handWidth = Math.floor(
-    short ? Math.min(78, (H * 0.25) / CARD_RATIO) : landscape ? Math.min(104, H * 0.15) : Math.min(96, (W - 48) / 4.6),
+    short ? Math.min(88, (H * 0.27) / CARD_RATIO) : landscape ? Math.min(120, H * 0.17) : Math.min(100, (W - 40) / 3.5),
   );
   const around = seatsAround(view.seat, view.players.length);
   const opponents = [around.left, around.across, around.right].filter((s): s is number => s !== null);
@@ -453,35 +453,50 @@ function Status({ model, pt, compact }: { model: PishpirikTableModel; pt: Pishpi
   );
 }
 
-/** Your cards on a wooden tray, as in Gur. Tap one to pick it, tap again (or Play) to play it. */
+/** Your cards, held in a fan like a real hand. Tap one to pick it (it slides up), tap again or Play to play it. */
 function Hand({ model, cardWidth, pt }: { model: PishpirikTableModel; cardWidth: number; pt: PishpirikStrings }) {
   const { view, selected } = model;
+  const n = view.hand.length;
+  const cardH = cardWidth * CARD_RATIO;
+  const step = cardWidth * 0.64;
+  const spread = 6; // degrees between two cards
+  const mid = (n - 1) / 2;
+  const width = cardWidth + Math.max(0, n - 1) * step;
+  // Room above for a picked card to slide up, and below for the outer cards' tilt and drop.
+  const lift = cardWidth * 0.24;
+  const below = cardWidth * 0.2;
   return (
-    <View style={styles.tray}>
-      <View style={[styles.trayInner, { minHeight: cardWidth * CARD_RATIO + cardWidth * 0.3 + 16 }]}>
-        <View style={styles.handRow} testID="hand">
-          {view.hand.map((id) => (
+    <View style={[styles.handArea, { minHeight: cardH + lift + below }]}>
+      <View style={{ width, height: cardH + lift + below }} testID="hand">
+        {view.hand.map((id, i) => {
+          const off = i - mid;
+          return (
             <Card
               key={id}
               id={id}
               width={cardWidth}
+              rotate={off * spread}
               selected={selected === id}
               onPress={() => model.tap(id)}
               testID="hand-card"
+              style={[
+                styles.handCard,
+                { left: i * step, top: lift + off * off * cardWidth * 0.03, transformOrigin: '50% 110%' },
+              ]}
             />
-          ))}
-        </View>
-        {model.yourTurn && selected !== null && (
-          <Pressable
-            style={[styles.button, styles.playButton]}
-            onPress={() => model.play(selected)}
-            accessibilityRole="button"
-            testID="play"
-          >
-            <Text style={styles.buttonText}>{pt.play}</Text>
-          </Pressable>
-        )}
+          );
+        })}
       </View>
+      {model.yourTurn && selected !== null && (
+        <Pressable
+          style={[styles.button, styles.playButton]}
+          onPress={() => model.play(selected)}
+          accessibilityRole="button"
+          testID="play"
+        >
+          <Text style={styles.buttonDarkText}>{pt.play}</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -718,29 +733,8 @@ const styles = StyleSheet.create({
   statusMain: { color: colors.text, fontSize: 16, fontWeight: '800', textAlign: 'center' },
   statusMainCompact: { fontSize: 14 },
   statusError: { color: colors.danger, fontSize: 13, fontWeight: '700' },
-  tray: {
-    flex: 1,
-    backgroundColor: colors.wood,
-    borderRadius: 18,
-    padding: 8,
-    borderWidth: 2,
-    borderColor: colors.woodDark,
-    boxShadow: 'inset 0px -6px 0px rgba(0, 0, 0, 0.18)',
-  },
-  trayInner: {
-    flex: 1,
-    backgroundColor: colors.woodPlank,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    paddingBottom: 8,
-    paddingHorizontal: 8,
-    flexDirection: 'row',
-    gap: 12,
-    borderBottomWidth: 4,
-    borderBottomColor: colors.rackEdge,
-  },
-  handRow: { flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end', gap: 10 },
+  handArea: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 4 },
+  handCard: { position: 'absolute' },
   button: {
     borderRadius: 12,
     paddingHorizontal: 18,
@@ -748,7 +742,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  playButton: { backgroundColor: colors.accent, position: 'absolute', right: 10, top: 10 },
+  playButton: {
+    backgroundColor: cardColors.gold,
+    position: 'absolute',
+    right: 6,
+    bottom: 10,
+    boxShadow: '0px 3px 0px #A87A1C',
+  },
   buttonText: { color: colors.text, fontWeight: '800', fontSize: 15 },
   buttonDarkText: { color: '#2A1E05', fontWeight: '800', fontSize: 14 },
   buttonQuiet: { backgroundColor: colors.backdropPanel, borderWidth: 1, borderColor: colors.panelEdge },
