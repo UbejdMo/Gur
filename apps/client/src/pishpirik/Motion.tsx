@@ -17,17 +17,12 @@ import { seatsAround } from './model';
 /** Which way a seat lies from the middle of the table, as a rough unit vector (y grows downwards). */
 export type Direction = { x: number; y: number };
 
-export function seatDirection(view: PlayerView, seat: number, landscape: boolean): Direction {
+export function seatDirection(view: PlayerView, seat: number): Direction {
+  // Every screen seats the others the same way: left and right along the sides, across at the top.
   if (seat === view.seat) return { x: 0, y: 1 };
   const around = seatsAround(view.seat, view.players.length);
-  if (landscape) {
-    if (seat === around.left) return { x: -1, y: 0 };
-    if (seat === around.right) return { x: 1, y: 0 };
-    return { x: 0, y: -1 };
-  }
-  // Upright, everyone else sits along the top: left, across, right.
-  if (seat === around.left) return { x: -0.5, y: -1 };
-  if (seat === around.right) return { x: 0.5, y: -1 };
+  if (seat === around.left) return { x: -1, y: 0 };
+  if (seat === around.right) return { x: 1, y: 0 };
   return { x: 0, y: -1 };
 }
 

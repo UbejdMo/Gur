@@ -77,14 +77,17 @@ export function PishpirikTable({ model, onLeave }: Props) {
   const around = seatsAround(view.seat, view.players.length);
   const opponents = [around.left, around.across, around.right].filter((s): s is number => s !== null);
 
+  // Upright with 3 or 4 players, the players to your left and right sit along the sides of the
+  // table in slim upright plaques, the one across at the top: everyone around the table, not in a row.
+  const tallSides = !landscape && opponents.length > 1;
   // Captured cards lie on the felt next to their player, as at a real table, wherever there is
-  // room: not on short screens, and not beside the narrow seats of an upright phone with 3 or 4 players.
-  const stackedSeats = !landscape && opponents.length > 1;
+  // room: not on short screens, and not beside the slim side plaques of an upright phone.
   const pilesOnFelt = !short;
   const feltPileW = Math.round(handWidth * (landscape ? 0.42 : 0.36));
   const seat = (s: number, where: 'top' | 'side') => {
     const side = view.players[s]!.side;
-    const outside = pilesOnFelt && !stackedSeats && pileSeat(view, side) === s;
+    const tall = tallSides && where === 'side';
+    const outside = pilesOnFelt && !tall && pileSeat(view, side) === s;
     const place = (
       <Seat
         key={s}
@@ -94,7 +97,8 @@ export function PishpirikTable({ model, onLeave }: Props) {
         seat={s}
         compact={short || !landscape}
         slim={short && where === 'top'}
-        stacked={stackedSeats || (short && where === 'side')}
+        stacked={short && where === 'side'}
+        tall={tall}
         pileOutside={outside}
         pt={pt}
       />
@@ -136,20 +140,22 @@ export function PishpirikTable({ model, onLeave }: Props) {
                       </View>
                       <View style={styles.middleRow}>
                         <View style={styles.sideCol}>{around.left !== null && seat(around.left, 'side')}</View>
-                        <Center model={model} handWidth={handWidth} pt={pt} landscape yourPileOnFelt={pilesOnFelt} />
+                        <Center model={model} handWidth={handWidth} pt={pt} yourPileOnFelt={pilesOnFelt} />
                         <View style={styles.sideCol}>{around.right !== null && seat(around.right, 'side')}</View>
                       </View>
                     </>
                   ) : (
                     <>
-                      <View style={styles.portraitSeats}>{opponents.map((s) => seat(s, 'top'))}</View>
-                      <Center
-                        model={model}
-                        handWidth={handWidth}
-                        pt={pt}
-                        landscape={false}
-                        yourPileOnFelt={pilesOnFelt}
-                      />
+                      <View style={styles.portraitTop}>{around.across !== null && seat(around.across, 'top')}</View>
+                      {tallSides ? (
+                        <View style={styles.middleRow}>
+                          <View style={styles.sideColTall}>{around.left !== null && seat(around.left, 'side')}</View>
+                          <Center model={model} handWidth={handWidth} pt={pt} yourPileOnFelt={pilesOnFelt} column />
+                          <View style={styles.sideColTall}>{around.right !== null && seat(around.right, 'side')}</View>
+                        </View>
+                      ) : (
+                        <Center model={model} handWidth={handWidth} pt={pt} yourPileOnFelt={pilesOnFelt} />
+                      )}
                     </>
                   )}
                 </View>
@@ -293,6 +299,7 @@ function Seat({
   compact,
   slim,
   stacked,
+  tall,
   pileOutside,
   pt,
 }: {
@@ -304,6 +311,8 @@ function Seat({
   slim: boolean;
   /** Name on top, cards and captures below: for upright phones and the sides of short screens. */
   stacked?: boolean;
+  /** A slim upright plaque along a side of the table (upright phones with 3 or 4 players). */
+  tall?: boolean;
   /** The captured cards lie on the felt beside this place, not in it. */
   pileOutside?: boolean;
   pt: PishpirikStrings;
@@ -345,6 +354,27 @@ function Seat({
         {score}
         <MiniHand count={player.cardCount} width={13} />
         {captures(18)}
+      </View>
+    );
+  }
+  if (tall) {
+    return (
+      <View style={[styles.seat, styles.seatTall]} testID={`seat-${seat}`}>
+        {halo}
+        {avatar}
+        <Text style={styles.seatNameTall} numberOfLines={1}>
+          {names[seat]}
+          {partner ? ' ★' : ''}
+        </Text>
+        {score}
+        {player.cardCount > 0 && <MiniHand count={player.cardCount} width={12} />}
+        {holdsPile && (
+          <View style={styles.capturesTall}>
+            <CapturedPile view={view} side={player.side} cardW={22} pt={pt} />
+            <PishpirikChips view={view} side={player.side} />
+          </View>
+        )}
+        {turn && <ThinkingDots />}
       </View>
     );
   }
@@ -418,13 +448,14 @@ function Center({
   model,
   handWidth,
   pt,
-  landscape,
   yourPileOnFelt,
+  column,
 }: {
   model: PishpirikTableModel;
   handWidth: number;
   pt: PishpirikStrings;
-  landscape: boolean;
+  /** The deck above the pile, for the narrow middle between two side plaques. */
+  column?: boolean;
   /** Your captured cards lie in the felt's bottom-left corner (else in your panel, below the table). */
   yourPileOnFelt: boolean;
 }) {
@@ -439,15 +470,17 @@ function Center({
     );
   };
   // Table cards are a little smaller than your own, and must fit the space the felt leaves.
-  const fit = Math.min(handWidth * 0.9, (size.h * 0.62) / CARD_RATIO, size.w / 5);
+  const fit = column
+    ? Math.min(handWidth * 0.8, (size.h * 0.36) / CARD_RATIO, size.w / 2.6)
+    : Math.min(handWidth * 0.9, (size.h * 0.62) / CARD_RATIO, size.w / 5);
   const cardW = Math.max(30, Math.floor(fit));
   const deckW = Math.floor(cardW * 0.82);
   // Room for the pile beside the deck, keeping its tossed top card and the hidden cards' edge on the felt.
-  const pileW = Math.max(cardW, size.w - deckW - 56 - cardW * 0.4);
+  const pileW = Math.max(cardW, column ? size.w - cardW * 0.4 - 8 : size.w - deckW - 56 - cardW * 0.4);
 
   return (
     <View style={styles.center} onLayout={onLayout}>
-      <View style={styles.centerRow}>
+      <View style={column ? styles.centerColumn : styles.centerRow}>
         <Deck view={view} width={deckW} pt={pt} />
         <Pile
           model={model}
@@ -457,12 +490,12 @@ function Center({
           pt={pt}
           // How far a card travels from a seat to the pile, and back to a seat's captured cards.
           toward={(seat) => {
-            const d = seatDirection(view, seat, landscape);
+            const d = seatDirection(view, seat);
             return { x: d.x * size.w * 0.5, y: d.y * size.h * 0.8 };
           }}
           collectAt={(side) => {
             if (side === view.side && yourPileOnFelt) return { x: -size.w * 0.55, y: size.h * 0.5 };
-            const d = seatDirection(view, pileSeat(view, side), landscape);
+            const d = seatDirection(view, pileSeat(view, side));
             return { x: d.x * size.w * 0.5, y: d.y * size.h * 0.8 };
           }}
         />
@@ -928,7 +961,19 @@ const styles = StyleSheet.create({
   topRowShort: { minHeight: 0 },
   middleRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
   sideCol: { width: '20%', alignItems: 'center' },
-  portraitSeats: { flexDirection: 'row', justifyContent: 'center', gap: 6, paddingTop: 6 },
+  portraitTop: { alignItems: 'center', paddingTop: 6, minHeight: 20 },
+  sideColTall: { width: 78, alignItems: 'center' },
+  seatTall: {
+    minWidth: 0,
+    width: 76,
+    paddingHorizontal: 4,
+    paddingVertical: 8,
+    alignItems: 'center',
+    gap: 4,
+    borderRadius: 14,
+  },
+  seatNameTall: { color: ink.ivory, fontWeight: '700', fontSize: 12, fontFamily: serif, maxWidth: 68 },
+  capturesTall: { alignItems: 'center', gap: 4, marginTop: 2 },
   leave: {
     position: 'absolute',
     top: 12,
@@ -994,6 +1039,7 @@ const styles = StyleSheet.create({
   dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: ink.brassLight },
   center: { flex: 1, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
   centerRow: { flexDirection: 'row', alignItems: 'center', gap: 24 },
+  centerColumn: { alignItems: 'center', gap: 14 },
   deck: { alignItems: 'center', gap: 6 },
   deckText: {
     color: 'rgba(243, 235, 221, 0.6)',
