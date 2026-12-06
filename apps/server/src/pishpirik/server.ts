@@ -1,0 +1,276 @@
+/**
+ * The network side of Pishpirik: its own Socket.IO namespace, `/pishpirik`, on the game
+ * server's connection. Gur's events and lobbies (../server.ts) are untouched; a Gur app never
+ * sees any of this.
+ *
+ * Every request is answered with "ok" or with the reason it was refused. After any change to
+ * a lobby, each of its players is sent their own state; nobody is ever sent another hand.
+ * Accounts, the bad-word filter and reports work as in Gur, with the same Supabase checks.
+ */
+import type { Namespace, Server, Socket } from 'socket.io';
+import { LobbyError } from '../lobby';
+import type { SignedInPlayer } from '../lobby';
+import type { Ack } from '../protocol';
+import { PishpirikLobbies } from './lobbies';
+import type { PishpirikLobbiesConfig } from './lobbies';
+import type { PishpirikLobby } from './lobby';
+import type { PishpirikClientToServerEvents, PishpirikServerToClientEvents } from './protocol';
+
+export const PISHPIRIK_NAMESPACE = '/pishpirik';
+
+/** Which lobby and which player a connection speaks for. */
+interface Seat {
+  code?: string;
+  memberId?: string;
+}
+type PishpirikSocket = Socket<
+  PishpirikClientToServerEvents,
+  PishpirikServerToClientEvents,
+  Record<string, never>,
+  Seat
+>;
+type PishpirikNamespace = Namespace<
+  PishpirikClientToServerEvents,
+  PishpirikServerToClientEvents,
+  Record<string, never>,
+  Seat
+>;
+
+export interface PishpirikServerConfig extends Omit<PishpirikLobbiesConfig, 'onChange'> {
+  /** As in Gur's server: checks a sign-in token and returns who it is, or null. */
+  verify?: (token: string) => Promise<SignedInPlayer | null>;
+  /** Stars out the words on the owner's list; without it, chat is passed on as typed. */
+  starOut?: (text: string) => Promise<string>;
+  /** Files a report about a player at a table. Answers like `report_table_player`. */
+  reportPlayer?: (token: string, userId: string, why: string, note: string, said: string[]) => Promise<string>;
+  /** Blocks a player, with the blocker's token. */
+  blockPlayer?: (token: string, userId: string) => Promise<void>;
+  /** How often abandoned lobbies are cleared out. */
+  sweepEveryMs?: number;
+}
+
+export interface PishpirikServer {
+  lobbies: PishpirikLobbies;
+  /** Stops the clocks; the connections close with the game server's. */
+  dispose: () => void;
+}
+
+const room = (memberId: string) => `member:${memberId}`;
+
+/** Opens the `/pishpirik` namespace on the game server's Socket.IO server. */
+export function attachPishpirik(server: Server, config: PishpirikServerConfig = {}): PishpirikServer {
+  const io = server.of(PISHPIRIK_NAMESPACE) as unknown as PishpirikNamespace;
+
+  /** Sends each player of a lobby their own state. */
+  const send = (lobby: PishpirikLobby) => {
+    for (const id of lobby.memberIds()) io.to(room(id)).emit('state', lobby.stateFor(id));
+  };
+  const lobbies = new PishpirikLobbies({ ...config, onChange: send });
+
+  /** Runs a request and answers it; a refusal goes back as words, anything else is a server fault. */
+  const answer = <T>(reply: unknown, run: () => T | Promise<T>) => {
+    const respond = typeof reply === 'function' ? (reply as (a: Ack<T>) => void) : () => {};
+    const refuse = (e: unknown) => {
+      if (e instanceof LobbyError) {
+        respond({ ok: false, error: e.message });
+      } else {
+        console.error(e);
+        respond({ ok: false, error: 'Something went wrong on the server' });
+      }
+    };
+    try {
+      const result = run();
+      if (result instanceof Promise) result.then((extra) => respond({ ok: true, ...extra } as Ack<T>), refuse);
+      else respond({ ok: true, ...result } as Ack<T>);
+    } catch (e) {
+      refuse(e);
+    }
+  };
+
+  /** Who a request comes from, when it carries a sign-in token. Guests carry none. */
+  const identify = async (token: unknown): Promise<SignedInPlayer | undefined> => {
+    if (token === undefined || token === null || token === '' || !config.verify) return undefined;
+    const player = typeof token === 'string' && token.length < 5000 ? await config.verify(token) : null;
+    if (!player) throw new LobbyError('Your sign-in has expired. Please sign in again');
+    return player;
+  };
+
+  /** The lobby and player this connection speaks for. */
+  const seatOf = (socket: PishpirikSocket) => {
+    const { code, memberId } = socket.data;
+    if (!code || !memberId) throw new LobbyError('You are not in a lobby');
+    return { lobby: lobbies.find(code), memberId };
+  };
+
+  /** Lets go of the connection's seat. `forGood` is leaving; otherwise the seat is kept for a reconnect. */
+  const release = (socket: PishpirikSocket, forGood: boolean) => {
+    const { code, memberId } = socket.data;
+    socket.data.code = undefined;
+    socket.data.memberId = undefined;
+    if (!code || !memberId) return;
+    void socket.leave(room(memberId));
+    let lobby: PishpirikLobby;
+    try {
+      lobby = lobbies.find(code);
+    } catch {
+      return; // the lobby is already gone
+    }
+    if (!lobby.has(memberId)) return;
+    if (forGood) lobby.leave(memberId);
+    // The same player may still be connected from another tab or device.
+    else if (!io.adapter.rooms.get(room(memberId))?.size) lobby.setConnected(memberId, false);
+  };
+
+  const sit = (socket: PishpirikSocket, lobby: PishpirikLobby, memberId: string) => {
+    socket.data.code = lobby.code;
+    socket.data.memberId = memberId;
+    void socket.join(room(memberId));
+    lobby.setConnected(memberId, true);
+    socket.emit('state', lobby.stateFor(memberId));
+    socket.emit('chat', { lines: lobby.chatHistory(), reset: true });
+  };
+
+  /** Stars out bad words, if the owner's list can be reached in time; otherwise the text as it is. */
+  const clean = async (text: string): Promise<string> => {
+    if (!config.starOut) return text;
+    try {
+      const starred = await Promise.race([
+        config.starOut(text),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 2_000)),
+      ]);
+      return typeof starred === 'string' && starred ? starred : text;
+    } catch {
+      return text;
+    }
+  };
+
+  io.on('connection', (socket: PishpirikSocket) => {
+    socket.on('create', (request, reply) =>
+      answer(reply, async () => {
+        const player = await identify(request?.token);
+        release(socket, true);
+        const lobby = lobbies.create();
+        const memberId = lobby.join(request?.name, player);
+        if (request?.settings) lobby.setSettings(memberId, request.settings);
+        sit(socket, lobby, memberId);
+        return { code: lobby.code, memberId };
+      }),
+    );
+
+    socket.on('join', (request, reply) =>
+      answer(reply, async () => {
+        lobbies.find(request?.code);
+        const player = await identify(request?.token);
+        // Checking the sign-in took a moment: look the lobby up again, it may be gone.
+        const lobby = lobbies.find(request?.code);
+        // A signed-in player who is already in this lobby takes their own seat again.
+        const seat = player ? lobby.seatOfAccount(player.userId) : null;
+        if (seat !== socket.data.memberId) release(socket, true);
+        const memberId = seat ?? lobby.join(request?.name, player);
+        sit(socket, lobby, memberId);
+        return { code: lobby.code, memberId };
+      }),
+    );
+
+    socket.on('rejoin', (request, reply) =>
+      answer(reply, () => {
+        const lobby = lobbies.find(request?.code);
+        if (typeof request?.memberId !== 'string' || !lobby.has(request.memberId)) {
+          throw new LobbyError('You are no longer in that lobby');
+        }
+        if (socket.data.memberId !== request.memberId) release(socket, true);
+        sit(socket, lobby, request.memberId);
+      }),
+    );
+
+    socket.on('settings', (request, reply) =>
+      answer(reply, () => {
+        const { lobby, memberId } = seatOf(socket);
+        lobby.setSettings(memberId, request ?? {});
+      }),
+    );
+
+    socket.on('start', (reply) =>
+      answer(reply, () => {
+        const { lobby, memberId } = seatOf(socket);
+        lobby.start(memberId);
+      }),
+    );
+
+    socket.on('play', (request, reply) =>
+      answer(reply, () => {
+        const { lobby, memberId } = seatOf(socket);
+        lobby.play(memberId, request?.card);
+      }),
+    );
+
+    socket.on('showHidden', (reply) =>
+      answer(reply, () => {
+        const { lobby, memberId } = seatOf(socket);
+        lobby.showHidden(memberId);
+      }),
+    );
+
+    socket.on('next', (reply) =>
+      answer(reply, () => {
+        const { lobby, memberId } = seatOf(socket);
+        lobby.next(memberId);
+      }),
+    );
+
+    socket.on('leave', (reply) => answer(reply, () => release(socket, true)));
+
+    socket.on('say', (request, reply) =>
+      answer(reply, async () => {
+        const { lobby, memberId } = seatOf(socket);
+        const text = await clean(lobby.checkSay(memberId, request?.text));
+        // Cleaning took a moment: the lobby or the player may be gone.
+        const { lobby: still, memberId: same } = seatOf(socket);
+        if (still !== lobby || same !== memberId || !lobby.has(memberId))
+          throw new LobbyError('You are not in a lobby');
+        const line = lobby.say(memberId, text);
+        for (const id of lobby.memberIds()) io.to(room(id)).emit('chat', { lines: [line] });
+      }),
+    );
+
+    socket.on('report', (request, reply) =>
+      answer(reply, async () => {
+        const { lobby } = seatOf(socket);
+        const reporter = await identify(request?.token);
+        if (!reporter) throw new LobbyError('Sign in to report a player. You can mute them instead');
+        const target = lobby.chatAuthor(String(request?.chatId ?? ''));
+        if (!target.account)
+          throw new LobbyError('Only players who signed in can be reported. You can mute them instead');
+        if (target.account.userId === reporter.userId) throw new LobbyError('You cannot report yourself');
+        if (!config.reportPlayer) throw new LobbyError('Reporting is not available right now');
+        const note = typeof request?.note === 'string' ? request.note.trim().slice(0, 500) : '';
+        const status = await config.reportPlayer(
+          request.token as string,
+          target.account.userId,
+          String(request?.why ?? ''),
+          note,
+          target.said,
+        );
+        if (status === 'invalid') throw new LobbyError('Choose a reason, and keep the note under 500 characters');
+        if (status === 'too_many')
+          throw new LobbyError('You have sent a lot of reports today. Try again tomorrow, or write to us');
+        if (status !== 'sent') throw new LobbyError('The report could not be sent. Please try again');
+        if (request?.alsoBlock && config.blockPlayer)
+          await config.blockPlayer(request.token as string, target.account.userId);
+      }),
+    );
+
+    socket.on('disconnect', () => release(socket, false));
+  });
+
+  const sweeper = setInterval(() => lobbies.sweep(), config.sweepEveryMs ?? 60_000);
+  sweeper.unref();
+
+  return {
+    lobbies,
+    dispose: () => {
+      clearInterval(sweeper);
+      lobbies.dispose();
+    },
+  };
+}

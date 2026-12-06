@@ -14,6 +14,8 @@ import type { LobbiesConfig } from './lobbies';
 import { LobbyError, cleanName } from './lobby';
 import type { Lobby, SignedInPlayer } from './lobby';
 import type { Ack, ClientToServerEvents, ServerToClientEvents } from './protocol';
+import { attachPishpirik } from './pishpirik/server';
+import type { PishpirikServer } from './pishpirik/server';
 
 /** Which lobby and which player a connection speaks for, and whose app it is (signed-in players). */
 interface Seat {
@@ -55,6 +57,8 @@ export interface GameServerConfig extends Omit<LobbiesConfig, 'onChange'> {
 export interface GameServer {
   http: HttpServer;
   lobbies: Lobbies;
+  /** Pishpirik's lobbies, on their own namespace (./pishpirik/server.ts). */
+  pishpirik: PishpirikServer;
   /** Stops the clocks and closes every connection. */
   close: () => Promise<void>;
 }
@@ -84,6 +88,18 @@ export function createGameServer(config: GameServerConfig = {}): GameServer {
     for (const id of lobby.memberIds()) io.to(room(id)).emit('state', lobby.stateFor(id));
   };
   const lobbies = new Lobbies({ ...config, onChange: send });
+  // Pishpirik lives on its own namespace, `/pishpirik`: nothing above or below changes for Gur.
+  const pishpirik = attachPishpirik(io as unknown as Server, {
+    ...config,
+    takenElsewhere: (code) => {
+      try {
+        lobbies.find(code);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+  });
 
   /** Runs a request and answers it; a refusal goes back as words, anything else is a server fault. */
   const answer = <T>(reply: unknown, run: () => T | Promise<T>) => {
@@ -365,9 +381,11 @@ export function createGameServer(config: GameServerConfig = {}): GameServer {
   return {
     http,
     lobbies,
+    pishpirik,
     close: async () => {
       clearInterval(sweeper);
       lobbies.dispose();
+      pishpirik.dispose();
       await io.close();
     },
   };
