@@ -27,6 +27,12 @@ export interface Play {
   pishpirik: PishpirikKind | null;
 }
 
+/** A pishpirik's card: the lone card that was taken, and what kind of pishpirik it was. */
+export interface PishpirikCard {
+  card: CardId;
+  kind: PishpirikKind;
+}
+
 export interface Round {
   settings: Settings;
   dealer: number;
@@ -38,6 +44,8 @@ export interface Round {
   /** Pishpiriks and jack pishpiriks made by each side (section 10), before rrëzimi. */
   pishpiriks: number[];
   jackPishpiriks: number[];
+  /** The card each pishpirik was made on, by side, in order: laid face up under the side's captured cards (rule 10.6). */
+  pishpirikCards: PishpirikCard[][];
   /** The side that made the latest capture, or null before the first one. */
   lastCapture: number | null;
   /** The hidden cards, once a side has taken them with the first capture (rule 9.1). */
@@ -66,6 +74,7 @@ export function newRound(settings: Settings, dealer: number, deck: readonly Card
     captured: emptyPerSide(settings, () => []),
     pishpiriks: emptyPerSide(settings, () => 0),
     jackPishpiriks: emptyPerSide(settings, () => 0),
+    pishpirikCards: emptyPerSide(settings, () => []),
     lastCapture: null,
     hiddenTaken: null,
     lastPlay: null,
@@ -126,6 +135,7 @@ export function playCard(round: Round, seat: number, card: CardId): Round {
   let captured = round.captured;
   let pishpiriks = round.pishpiriks;
   let jackPishpiriks = round.jackPishpiriks;
+  let pishpirikCards = round.pishpirikCards;
   let lastCapture = round.lastCapture;
   let hiddenTaken = round.hiddenTaken;
   let play: Play;
@@ -137,6 +147,7 @@ export function playCard(round: Round, seat: number, card: CardId): Round {
     if (hidden.length > 0) hiddenTaken = { seat, side, cards: hidden, shown: false };
     if (kind === 'normal') pishpiriks = pishpiriks.map((n, s) => (s === side ? n + 1 : n));
     if (kind === 'jack') jackPishpiriks = jackPishpiriks.map((n, s) => (s === side ? n + 1 : n));
+    if (kind) pishpirikCards = pishpirikCards.map((ps, s) => (s === side ? [...ps, { card: pile[0]!, kind }] : ps));
     play = { seat, card, taken, tookHidden: hidden.length > 0, pishpirik: kind };
     pile = [];
     hidden = [];
@@ -153,6 +164,7 @@ export function playCard(round: Round, seat: number, card: CardId): Round {
     captured,
     pishpiriks,
     jackPishpiriks,
+    pishpirikCards,
     lastCapture,
     hiddenTaken,
     lastPlay: play,

@@ -224,18 +224,25 @@ function CardFace({ id, width, height }: { id: CardId; width: number; height: nu
 
   let middle: ReactNode;
   if (small) {
+    // Small cards (in a player's captured pile, on short screens) show their rank and suit big in the middle.
     middle = (
-      <View style={styles.center}>
+      <View style={[styles.center, { paddingTop: width * 0.14 }]}>
         <Text
           selectable={false}
           style={{
             color: ink,
-            fontSize: Math.round(width * 0.46),
-            lineHeight: Math.round(width * 0.54),
-            marginTop: width * 0.12,
+            fontSize: Math.round(width * 0.4),
+            lineHeight: Math.round(width * 0.44),
+            fontWeight: '800',
           }}
         >
-          {court ? label : symbol}
+          {label}
+        </Text>
+        <Text
+          selectable={false}
+          style={{ color: ink, fontSize: Math.round(width * 0.34), lineHeight: Math.round(width * 0.38) }}
+        >
+          {symbol}
         </Text>
       </View>
     );

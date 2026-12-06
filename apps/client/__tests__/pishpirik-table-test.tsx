@@ -110,6 +110,41 @@ describe('the Pishpirik table', () => {
     expect(screen.queryByTestId('pishpirik-banner')).toBeNull();
   });
 
+  it('rule 10.6: the pishpirik card lies face up under your captured cards', async () => {
+    const game = fixed(DEFAULT_SETTINGS);
+    const lone: Game = {
+      ...game,
+      round: { ...game.round, cards: { ...game.round.cards, hidden: [], pile: [c('5C')] }, lastCapture: 1 },
+    };
+    await render(<Harness game={() => lone} />);
+    expect(screen.queryByTestId('pishpirik-card-0')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: '5 of hearts' }));
+    await fireEvent.press(screen.getByRole('button', { name: '5 of hearts' }));
+    expect(screen.getByTestId('pishpirik-card-0')).toHaveProp('accessibilityLabel', '5 of clubs');
+    expect(screen.getByTestId('captured-0')).toHaveTextContent('2');
+  });
+
+  it('a capture is swept off the table, then the pile is empty again', async () => {
+    await render(<Harness game={() => fixed(DEFAULT_SETTINGS)} />);
+    const hidden = { includeHiddenElements: true };
+    expect(screen.queryByTestId('sweep', hidden)).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: '7 of spades' }));
+    await fireEvent.press(screen.getByRole('button', { name: '7 of spades' }));
+    expect(screen.getByTestId('sweep', hidden)).toBeTruthy();
+    expect(screen.queryByTestId('pile-top')).toBeNull();
+    await act(() => jest.advanceTimersByTime(1200)); // the bot plays meanwhile
+    expect(screen.queryByTestId('sweep', hidden)).toBeNull();
+    expect(screen.getByTestId('pile-top')).toHaveProp('accessibilityLabel', '9 of diamonds');
+  });
+
+  it('in teams the captured cards lie at one place per team: by you, and by one opponent', async () => {
+    await render(<Harness game={() => fixed({ ...DEFAULT_SETTINGS, mode: 'teams' })} />);
+    expect(screen.getAllByTestId('captured-pile-0')).toHaveLength(1);
+    expect(screen.getAllByTestId('captured-pile-1')).toHaveLength(1);
+    expect(within(screen.getByTestId('seat-2')).queryByTestId('captured-pile-0')).toBeNull();
+    expect(within(screen.getByTestId('seat-1')).getByTestId('captured-pile-1')).toBeOnTheScreen();
+  });
+
   it('leaving asks first', async () => {
     const onLeave = jest.fn();
     await render(<Harness game={() => fixed(DEFAULT_SETTINGS)} onLeave={onLeave} />);
@@ -151,7 +186,6 @@ describe('the Pishpirik table', () => {
     await render(<Harness game={() => fixed(DEFAULT_SETTINGS)} />);
     expect(screen.getByTestId('status')).toHaveTextContent(/Radha jote/);
     expect(screen.getByRole('button', { name: '7 pik' })).toBeOnTheScreen();
-    setLanguage('en');
   });
 });
 

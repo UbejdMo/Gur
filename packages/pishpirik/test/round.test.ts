@@ -200,6 +200,22 @@ describe('pishpirik', () => {
     expect(r.lastPlay?.pishpirik).toBeNull();
   });
 
+  it('rule 10.6: the card a pishpirik was made on is kept face up for the side that made it, in order', () => {
+    const r = play(cleared(['7S JS 5H 6H', '7D JD 5C 6C']), [0, '7S'], [1, '7D'], [0, 'JS'], [1, 'JD']);
+    expect(r.pishpirikCards).toEqual([
+      [],
+      [
+        { card: c('7S'), kind: 'normal' },
+        { card: c('JS'), kind: 'jack' },
+      ],
+    ]);
+  });
+
+  it('rule 10.6: an ordinary capture adds no pishpirik card', () => {
+    const r = play(cleared(['9S QD 5H 6H', 'JD KD 5C 6C']), [0, '9S'], [1, 'JD']);
+    expect(r.pishpirikCards).toEqual([[], []]);
+  });
+
   it('rule 10.4: the first capture is never a pishpirik, because the hidden cards are under the top card', () => {
     const r = play(base(), [0, '7S']);
     expect(r.pishpiriks).toEqual([0, 0]);
