@@ -49,6 +49,15 @@ describe('what a player can see', () => {
     expect(v.sides.map((s) => s.score)).toEqual([0, 0]);
   });
 
+  it('rules 10.6 and 16.5: every player sees the card of each pishpirik, under the side that made it', () => {
+    const made: Game = {
+      ...g,
+      round: { ...g.round, pishpirikCards: [[], [{ card: c('7S'), kind: 'normal' }]] },
+    };
+    expect(playerView(made, 0).sides.map((s) => s.pishpirikCards)).toEqual([[], [{ card: c('7S'), kind: 'normal' }]]);
+    expect(playerView(made, 1).sides[1]!.pishpirikCards).toEqual([{ card: c('7S'), kind: 'normal' }]);
+  });
+
   it('rule 16.6: card points only come with the results, at the end of a round', () => {
     const v = playerView(g, 0);
     expect(v.results).toEqual([]);

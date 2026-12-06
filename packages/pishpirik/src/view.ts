@@ -6,7 +6,7 @@
  */
 import type { CardId } from './cards';
 import type { Game } from './game';
-import type { PishpirikKind } from './round';
+import type { PishpirikCard, PishpirikKind } from './round';
 import type { RoundScore } from './score';
 import { sideOf } from './settings';
 import type { Settings } from './settings';
@@ -25,6 +25,8 @@ export interface SideView {
   captured: number;
   pishpiriks: number;
   jackPishpiriks: number;
+  /** The card of each pishpirik, face up under the side's captured cards for everyone to see (rule 10.6). */
+  pishpirikCards: PishpirikCard[];
 }
 
 export interface PlayView {
@@ -87,6 +89,7 @@ export function playerView(game: Game, seat: number): PlayerView {
       captured: round.captured[s]!.length,
       pishpiriks: round.pishpiriks[s]!,
       jackPishpiriks: round.jackPishpiriks[s]!,
+      pishpirikCards: round.pishpirikCards[s]!.map((p) => ({ ...p })),
     })),
     roundNumber: game.roundNumber,
     dealer: round.dealer,

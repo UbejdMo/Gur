@@ -110,6 +110,8 @@ Rules marked **(option)** are chosen before the game (see section 14). Everythin
 
 10.5. **(option)** The last card played in the round can make a pishpirik when the option "Last card counts as pishpirik" is on (the default). When it is off, that capture is an ordinary capture.
 
+10.6. The card a pishpirik was made on (the lone card that was taken) is laid face up and crosswise under the captured cards of the side that made it, so every player can see which pishpiriks each side has. They stay there until the round ends.
+
 **Examples.**
 
 - The pile is a lone 7♥, and you play 7♠: pishpirik, 10 points.
@@ -193,13 +195,13 @@ Chosen before the game, in the setup for a game against bots (remembered on the 
 
 16.1. Their own hand.
 
-16.2. The whole pile: the top card fully visible, the cards under it fanned so every card's rank and suit can be read. The 3 hidden cards are never shown until someone captures them (section 9).
+16.2. The whole pile: the top card fully visible, the cards under it overlapped so only their corner shows, enough to read every card's rank and suit. The 3 hidden cards are never shown until someone captures them (section 9).
 
 16.3. For every other player: their name, how many cards they hold (as card backs), and their total score.
 
 16.4. How many cards are left in the deck.
 
-16.5. For every side: how many cards it has captured and how many pishpiriks and jack pishpiriks it has made, live during the round.
+16.5. For every side: how many cards it has captured and how many pishpiriks and jack pishpiriks it has made, live during the round, with the card of each pishpirik face up under its captured cards (rule 10.6).
 
 16.6. Card points and the majority are only shown at the end of the round, in the results.
 

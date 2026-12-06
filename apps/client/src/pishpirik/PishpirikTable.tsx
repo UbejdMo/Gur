@@ -6,8 +6,10 @@ import type { CardId, PlayerView } from '@gur/pishpirik';
 import { Avatar } from '@/components/Avatar';
 import { avatarColor, initialOf } from '@/components/PlayerPanel';
 import { colors } from '@/theme';
+import { CapturedPile, PishpirikChips } from './Captured';
 import { CARD_RATIO, Card, cardColors, cardShort } from './Card';
 import { seatsAround } from './model';
+import { SWEEP_MS, Sparks, Sweep, Thrown, pileSeat, seatDirection } from './Motion';
 import type { PishpirikTableModel } from './model';
 import { Results } from './Results';
 import { usePT } from './strings';
@@ -27,9 +29,9 @@ export function sideName(view: PlayerView, names: readonly string[], side: numbe
     .join(' & ');
 }
 
-/** A small, steady tilt for each card on the pile, so it looks tossed rather than lined up. */
+/** A small, steady tilt for each card on the pile, so it looks tossed rather than lined up; small enough to keep every corner readable. */
 function tilt(id: CardId): number {
-  return (((id * 37) % 9) - 4) * 1.1;
+  return (((id * 37) % 7) - 3) * 0.6;
 }
 
 /** The Pishpirik table, drawn from one player's view. Works for 2, 3 and 4 players and every screen size. */
@@ -48,18 +50,35 @@ export function PishpirikTable({ model, onLeave }: Props) {
   const around = seatsAround(view.seat, view.players.length);
   const opponents = [around.left, around.across, around.right].filter((s): s is number => s !== null);
 
-  const seat = (s: number, where: 'top' | 'side') => (
-    <Seat
-      key={s}
-      view={view}
-      names={names}
-      seat={s}
-      compact={short || !landscape}
-      slim={short && where === 'top'}
-      stacked={(!landscape && opponents.length > 1) || (short && where === 'side')}
-      pt={pt}
-    />
-  );
+  // Captured cards lie on the felt next to their player, as at a real table, wherever there is
+  // room: not on short screens, and not beside the narrow seats of an upright phone with 3 or 4 players.
+  const stackedSeats = !landscape && opponents.length > 1;
+  const pilesOnFelt = !short;
+  const feltPileW = Math.round(handWidth * (landscape ? 0.42 : 0.36));
+  const seat = (s: number, where: 'top' | 'side') => {
+    const side = view.players[s]!.side;
+    const outside = pilesOnFelt && !stackedSeats && pileSeat(view, side) === s;
+    const place = (
+      <Seat
+        key={s}
+        view={view}
+        names={names}
+        seat={s}
+        compact={short || !landscape}
+        slim={short && where === 'top'}
+        stacked={stackedSeats || (short && where === 'side')}
+        pileOutside={outside}
+        pt={pt}
+      />
+    );
+    if (!outside) return place;
+    return (
+      <View key={s} style={where === 'top' ? styles.seatWithPileRow : styles.seatWithPileCol}>
+        {place}
+        <CapturedPile view={view} side={side} cardW={feltPileW} pt={pt} />
+      </View>
+    );
+  };
 
   return (
     <View style={styles.root} testID="pishpirik-table">
@@ -72,14 +91,14 @@ export function PishpirikTable({ model, onLeave }: Props) {
               </View>
               <View style={styles.middleRow}>
                 <View style={styles.sideCol}>{around.left !== null && seat(around.left, 'side')}</View>
-                <Center model={model} handWidth={handWidth} pt={pt} />
+                <Center model={model} handWidth={handWidth} pt={pt} landscape yourPileOnFelt={pilesOnFelt} />
                 <View style={styles.sideCol}>{around.right !== null && seat(around.right, 'side')}</View>
               </View>
             </>
           ) : (
             <>
               <View style={styles.portraitSeats}>{opponents.map((s) => seat(s, 'top'))}</View>
-              <Center model={model} handWidth={handWidth} pt={pt} />
+              <Center model={model} handWidth={handWidth} pt={pt} landscape={false} yourPileOnFelt={pilesOnFelt} />
             </>
           )}
         </View>
@@ -92,13 +111,18 @@ export function PishpirikTable({ model, onLeave }: Props) {
         >
           <Text style={styles.leaveText}>✕</Text>
         </Pressable>
+        {pilesOnFelt && (
+          <View style={styles.yourPile}>
+            <CapturedPile view={view} side={view.side} cardW={feltPileW} pt={pt} />
+          </View>
+        )}
         <PishpirikBanner model={model} pt={pt} />
         <HiddenCards model={model} pt={pt} short={short} />
       </View>
 
       <View style={[styles.bottom, landscape && styles.bottomWide]}>
         <View style={[styles.youCol, landscape && { width: short ? 220 : 280 }]}>
-          <YouPanel model={model} pt={pt} compact={short} />
+          <YouPanel model={model} pt={pt} compact={short} pileInside={!pilesOnFelt} />
           <Status model={model} pt={pt} compact={short} />
         </View>
         <Hand model={model} cardWidth={handWidth} pt={pt} />
@@ -124,37 +148,6 @@ export function PishpirikTable({ model, onLeave }: Props) {
           </View>
         </View>
       )}
-    </View>
-  );
-}
-
-/** Captured cards and pishpiriks of a side: a pill with a little stack and the count, then gold chips. */
-function Captures({ view, side, pt }: { view: PlayerView; side: number; pt: PishpirikStrings }) {
-  const s = view.sides[side]!;
-  return (
-    <View style={styles.captures}>
-      <View style={styles.capturedPill} accessibilityLabel={pt.captured(s.captured)}>
-        <View style={styles.capturedStack}>
-          <View style={[styles.capturedSheet, { left: 3, top: 0 }]} />
-          <View style={[styles.capturedSheet, { left: 0, top: 3 }]} />
-        </View>
-        <Text style={styles.capturedText} testID={`captured-${side}`}>
-          {s.captured}
-        </Text>
-      </View>
-      {s.pishpiriks > 0 && <Chip label="P" count={s.pishpiriks} testID={`pishpiriks-${side}`} />}
-      {s.jackPishpiriks > 0 && <Chip label="J" count={s.jackPishpiriks} testID={`jack-pishpiriks-${side}`} />}
-    </View>
-  );
-}
-
-function Chip({ label, count, testID }: { label: string; count: number; testID?: string }) {
-  return (
-    <View style={styles.chip} testID={testID}>
-      <Text style={styles.chipText}>
-        {label}
-        {count > 1 ? ` ×${count}` : ''}
-      </Text>
     </View>
   );
 }
@@ -185,6 +178,7 @@ function Seat({
   compact,
   slim,
   stacked,
+  pileOutside,
   pt,
 }: {
   view: PlayerView;
@@ -194,11 +188,22 @@ function Seat({
   slim: boolean;
   /** Name on top, cards and captures below: for upright phones and the sides of short screens. */
   stacked?: boolean;
+  /** The captured cards lie on the felt beside this place, not in it. */
+  pileOutside?: boolean;
   pt: PishpirikStrings;
 }) {
   const player = view.players[seat]!;
   const turn = view.status === 'playing' && view.current === seat;
   const partner = view.settings.mode === 'teams' && player.side === view.side;
+  // In teams one partner's place holds the team's captured cards.
+  const holdsPile = pileSeat(view, player.side) === seat;
+  const captures = (cardW: number) =>
+    holdsPile ? (
+      <View style={styles.captures}>
+        {!pileOutside && <CapturedPile view={view} side={player.side} cardW={cardW} pt={pt} />}
+        <PishpirikChips view={view} side={player.side} />
+      </View>
+    ) : null;
   const name = (
     <Text style={[styles.seatName, compact && styles.seatNameSmall]} numberOfLines={1}>
       {names[seat]}
@@ -220,7 +225,7 @@ function Seat({
         {name}
         <Text style={styles.seatScore}>{pt.score(view.sides[player.side]!.score)}</Text>
         <MiniHand count={player.cardCount} width={13} />
-        <Captures view={view} side={player.side} pt={pt} />
+        {captures(18)}
       </View>
     );
   }
@@ -236,7 +241,7 @@ function Seat({
         </View>
         <View style={[styles.seatHead, styles.wrap]}>
           {player.cardCount > 0 && <MiniHand count={player.cardCount} width={14} />}
-          <Captures view={view} side={player.side} pt={pt} />
+          {captures(24)}
         </View>
         {turn && <ThinkingDots />}
       </View>
@@ -252,7 +257,7 @@ function Seat({
         </View>
         <MiniHand count={player.cardCount} width={compact ? 18 : 22} />
       </View>
-      <Captures view={view} side={player.side} pt={pt} />
+      {captures(compact ? 26 : 32)}
       {turn && <ThinkingDots />}
     </View>
   );
@@ -269,7 +274,20 @@ function ThinkingDots() {
 }
 
 /** The middle of the table: the deck and the pile. */
-function Center({ model, handWidth, pt }: { model: PishpirikTableModel; handWidth: number; pt: PishpirikStrings }) {
+function Center({
+  model,
+  handWidth,
+  pt,
+  landscape,
+  yourPileOnFelt,
+}: {
+  model: PishpirikTableModel;
+  handWidth: number;
+  pt: PishpirikStrings;
+  landscape: boolean;
+  /** Your captured cards lie in the felt's bottom-left corner (else in your panel, below the felt). */
+  yourPileOnFelt: boolean;
+}) {
   const { view } = model;
   // Until the space is measured (the first frame, or tests), assume a medium-sized table.
   const [measured, setSize] = useState<{ w: number; h: number } | null>(null);
@@ -301,7 +319,23 @@ function Center({ model, handWidth, pt }: { model: PishpirikTableModel; handWidt
       )}
       <View style={styles.centerRow}>
         <Deck view={view} width={deckW} pt={pt} />
-        <Pile view={view} cardW={cardW} maxW={pileW} maxH={size.h} pt={pt} />
+        <Pile
+          model={model}
+          cardW={cardW}
+          maxW={pileW}
+          maxH={size.h}
+          pt={pt}
+          // How far a card travels from a seat to the pile, and back to a seat's captured cards.
+          toward={(seat) => {
+            const d = seatDirection(view, seat, landscape);
+            return { x: d.x * size.w * 0.5, y: d.y * size.h * 0.8 };
+          }}
+          collectAt={(side) => {
+            if (side === view.side && yourPileOnFelt) return { x: -size.w * 0.55, y: size.h * 0.5 };
+            const d = seatDirection(view, pileSeat(view, side), landscape);
+            return { x: d.x * size.w * 0.5, y: d.y * size.h * 0.8 };
+          }}
+        />
       </View>
     </View>
   );
@@ -325,37 +359,72 @@ function Deck({ view, width, pt }: { view: PlayerView; width: number; pt: Pishpi
   );
 }
 
-/** The pile, every card readable (rule 16.2): fanned in a row, in more rows when it grows. The hidden cards peek out below. */
+type Capture = { id: number; cards: CardId[]; backs: number; seat: number; side: number; pishpirik: boolean };
+
+/**
+ * The pile (rule 16.2): the top card whole, the cards under it overlapped so only their corner
+ * shows, in more rows when it grows. The hidden cards peek out below. A card played lands with a
+ * throw from its player; a capture is swept off to the capturer's cards.
+ */
 function Pile({
-  view,
+  model,
   cardW,
   maxW,
   maxH,
   pt,
+  toward,
+  collectAt,
 }: {
-  view: PlayerView;
+  model: PishpirikTableModel;
   cardW: number;
   maxW: number;
   maxH: number;
   pt: PishpirikStrings;
+  /** From a seat to the pile, in points: where a thrown card comes from. */
+  toward: (seat: number) => { x: number; y: number };
+  /** From the pile to where a side's captured cards lie. */
+  collectAt: (side: number) => { x: number; y: number };
 }) {
+  const { view } = model;
   const cards = view.pile;
   const cardH = cardW * CARD_RATIO;
-  const minStep = cardW * 0.36;
-  const perRow = Math.max(1, Math.floor((maxW - cardW) / minStep) + 1);
-  const rows: CardId[][] = [];
-  for (let i = 0; i < cards.length; i += perRow) rows.push(cards.slice(i, i + perRow));
-  const rowStep = rows.length > 1 ? Math.min(cardH * 0.42, (maxH - 24 - cardH) / (rows.length - 1)) : 0;
-  const longest = Math.max(1, ...rows.map((r) => r.length));
-  const step = longest > 1 ? Math.min(cardW * 0.6, (maxW - cardW) / (longest - 1)) : 0;
-  const width = cardW + (longest - 1) * step + (view.hiddenCount > 0 ? cardW * 0.3 : 0);
-  const height = cardH + (rows.length - 1) * rowStep;
+  const step = cardW * 0.27; // just the corner: rank and suit
+  const perRow = Math.max(1, Math.floor((maxW - cardW) / step) + 1);
+  const rows = Math.max(1, Math.ceil(cards.length / perRow));
+  const rowStep = rows > 1 ? Math.max(cardH * 0.3, Math.min(cardH * 0.4, (maxH - 24 - cardH) / (rows - 1))) : 0;
+  const longest = Math.min(Math.max(1, cards.length), perRow);
   const offsetX = view.hiddenCount > 0 ? cardW * 0.3 : 0;
+  const width = Math.max(offsetX + cardW + (longest - 1) * step, cardW * 1.3);
+  const height = cardH + (rows - 1) * rowStep;
 
+  // A new capture: remember it while rendering, so the sweep plays out even as play goes on.
+  const last = view.lastPlay;
+  const captureId = last && last.takenCount > 0 ? model.moves : null;
+  const [seen, setSeen] = useState<number | null>(captureId);
+  const [sweep, setSweep] = useState<Capture | null>(null);
+  if (last && captureId !== null && captureId !== seen) {
+    setSeen(captureId);
+    setSweep({
+      id: captureId,
+      cards: last.taken.slice(last.tookHidden && last.taken.length === last.takenCount ? 3 : 0),
+      backs: last.tookHidden ? 3 : 0,
+      seat: last.seat,
+      side: view.players[last.seat]!.side,
+      pishpirik: last.pishpirik !== null,
+    });
+  }
+  const sweepId = sweep?.id ?? null;
+  useEffect(() => {
+    if (sweepId === null) return;
+    const id = setTimeout(() => setSweep((s) => (s?.id === sweepId ? null : s)), SWEEP_MS);
+    return () => clearTimeout(id);
+  }, [sweepId]);
+
+  const thrown = last && last.takenCount === 0 ? last.card : null;
   return (
     <View style={styles.pileBox} testID="pile">
-      <View style={{ width: Math.max(width, cardW * 1.3), height }}>
-        {cards.length === 0 && view.hiddenCount === 0 && (
+      <View style={{ width, height }}>
+        {cards.length === 0 && view.hiddenCount === 0 && !sweep && (
           <View
             style={[styles.emptySlot, styles.pileSlot, { width: cardW, height: cardH, borderRadius: cardW * 0.09 }]}
           />
@@ -368,17 +437,40 @@ function Pile({
             style={{ position: 'absolute', left: i * 4, top: 2 + i * 2 }}
           />
         ))}
-        {rows.map((row, r) =>
-          row.map((id, i) => (
-            <Card
+        {cards.map((id, n) => {
+          const top = n === cards.length - 1;
+          return (
+            <Thrown
               key={id}
-              id={id}
-              width={cardW}
-              rotate={tilt(id)}
-              testID={r === rows.length - 1 && i === row.length - 1 ? 'pile-top' : 'pile-card'}
-              style={{ position: 'absolute', left: offsetX + i * step, top: r * rowStep }}
+              from={top && id === thrown ? toward(last!.seat) : null}
+              style={{
+                position: 'absolute',
+                left: offsetX + (n % perRow) * step,
+                top: Math.floor(n / perRow) * rowStep,
+              }}
+            >
+              <Card
+                id={id}
+                width={cardW}
+                rotate={top ? tilt(id) * 2 : tilt(id)}
+                testID={top ? 'pile-top' : 'pile-card'}
+                style={top ? styles.pileTop : undefined}
+              />
+            </Thrown>
+          );
+        })}
+        {sweep && (
+          <View style={{ position: 'absolute', left: width / 2, top: cardH / 2, width: 0, height: 0 }}>
+            <Sweep
+              key={sweep.id}
+              cards={sweep.cards}
+              backs={sweep.backs}
+              cardW={cardW}
+              from={toward(sweep.seat)}
+              to={collectAt(sweep.side)}
+              pishpirik={sweep.pishpirik}
             />
-          )),
+          </View>
         )}
       </View>
       {view.hiddenCount > 0 && <Text style={styles.pileNote}>{pt.hiddenUnder(view.hiddenCount)}</Text>}
@@ -387,7 +479,18 @@ function Pile({
 }
 
 /** Your own place: score, captures, and the clock while it is your turn. */
-function YouPanel({ model, pt, compact }: { model: PishpirikTableModel; pt: PishpirikStrings; compact: boolean }) {
+function YouPanel({
+  model,
+  pt,
+  compact,
+  pileInside,
+}: {
+  model: PishpirikTableModel;
+  pt: PishpirikStrings;
+  compact: boolean;
+  /** Your captured cards are shown here (on short screens), not on the felt. */
+  pileInside: boolean;
+}) {
   const { view } = model;
   const turn = model.yourTurn;
   return (
@@ -403,7 +506,7 @@ function YouPanel({ model, pt, compact }: { model: PishpirikTableModel; pt: Pish
           <Text style={styles.seatName}>{pt.you}</Text>
           <Text style={styles.seatScore}>{pt.score(view.sides[view.side]!.score)}</Text>
         </View>
-        <Captures view={view} side={view.side} pt={pt} />
+        <PishpirikChips view={view} side={view.side} />
         {model.secondsLeft !== null && (
           <View style={styles.clock} accessibilityLabel={pt.secondsLeft(model.secondsLeft)} testID="clock">
             <View
@@ -416,6 +519,7 @@ function YouPanel({ model, pt, compact }: { model: PishpirikTableModel; pt: Pish
           </View>
         )}
       </View>
+      {pileInside && <CapturedPile view={view} side={view.side} cardW={compact ? 20 : 28} pt={pt} />}
     </View>
   );
 }
@@ -576,7 +680,20 @@ function PishpirikBanner({ model, pt }: { model: PishpirikTableModel; pt: Pishpi
   const who = active.seat === model.view.seat ? pt.you : model.names[active.seat]!;
   return (
     <View style={styles.bannerWrap} pointerEvents="none">
-      <Animated.View style={[styles.banner, { transform: [{ scale }] }]} testID="pishpirik-banner">
+      <Sparks key={active.id} size={active.kind === 'jack' ? 260 : 210} count={active.kind === 'jack' ? 22 : 16} />
+      <Animated.View
+        style={[
+          styles.banner,
+          active.kind === 'jack' && styles.bannerJack,
+          {
+            transform: [
+              { scale },
+              { rotate: scale.interpolate({ inputRange: [0.6, 1], outputRange: ['-14deg', '0deg'] }) },
+            ],
+          },
+        ]}
+        testID="pishpirik-banner"
+      >
         <Text style={styles.bannerTitle}>{active.kind === 'jack' ? pt.jackPishpirik : pt.pishpirik}</Text>
         <Text style={styles.bannerSub}>
           {who} · +{active.kind === 'jack' ? JACK_PISHPIRIK_POINTS : PISHPIRIK_POINTS}
@@ -646,36 +763,10 @@ const styles = StyleSheet.create({
   seatNameSmall: { fontSize: 13 },
   seatScore: { color: colors.accent, fontWeight: '700', fontSize: 12 },
   captures: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', rowGap: 4 },
-  capturedPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(0, 0, 0, 0.35)',
-    borderRadius: 999,
-    paddingLeft: 6,
-    paddingRight: 9,
-    paddingVertical: 3,
-  },
-  capturedStack: { width: 14, height: 17 },
-  capturedSheet: {
-    position: 'absolute',
-    width: 11,
-    height: 14,
-    borderRadius: 2,
-    backgroundColor: cardColors.face,
-    borderWidth: 1,
-    borderColor: cardColors.faceEdge,
-  },
-  capturedText: { color: colors.text, fontSize: 12, fontWeight: '800' },
-  chip: {
-    backgroundColor: cardColors.gold,
-    borderRadius: 999,
-    paddingHorizontal: 7,
-    paddingVertical: 1,
-    borderWidth: 1,
-    borderColor: cardColors.goldDeep,
-  },
-  chipText: { color: '#3A2A05', fontWeight: '900', fontSize: 11 },
+  seatWithPileRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  seatWithPileCol: { alignItems: 'center', gap: 10 },
+  yourPile: { position: 'absolute', left: 18, bottom: 16 },
+  pileTop: { boxShadow: '0px 4px 10px rgba(0, 0, 0, 0.35)' },
   dots: { position: 'absolute', bottom: 6, right: 8, flexDirection: 'row', gap: 3 },
   dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: colors.accent, opacity: 0.85 },
   center: { flex: 1, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
@@ -803,6 +894,7 @@ const styles = StyleSheet.create({
     borderColor: '#FFF1C4',
     boxShadow: '0px 10px 40px rgba(0, 0, 0, 0.5), 0px 0px 0px 6px rgba(227, 179, 65, 0.35)',
   },
+  bannerJack: { backgroundColor: '#F4D27A', borderColor: '#FFFFFF' },
   bannerTitle: { color: '#3A2A05', fontWeight: '900', fontSize: 30, letterSpacing: 0.5 },
   bannerSub: { color: '#5A4210', fontWeight: '800', fontSize: 16 },
 });
