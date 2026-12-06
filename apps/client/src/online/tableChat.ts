@@ -67,10 +67,10 @@ export type TableChatView = {
   speech: readonly ({ id: number; text: string } | null)[];
 };
 
-/** The chat at your table as you see it. */
 /** What the chat needs to know about a table: Gur's lobby, or any other game's with the same three things. */
 export type ChatTable = Pick<LobbyState, 'code' | 'members' | 'you'>;
 
+/** The chat at your table as you see it. */
 export function useTableChat(lobby: ChatTable, chat: readonly TableLine[]): TableChatView {
   const memory = useSyncExternalStore(tableChatMemory.subscribe, tableChatMemory.get, tableChatMemory.get);
   const mine = lobby.members[lobby.you]?.chatId;
