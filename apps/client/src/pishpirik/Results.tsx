@@ -113,18 +113,27 @@ export function Results({ model, onHome }: { model: PishpirikTableModel; onHome:
               ))}
             </Appear>
           </View>
+          {/* Online, the next round also starts by itself; only the host can start it sooner. */}
+          {!over && model.nextRoundIn !== undefined && model.nextRoundIn !== null && (
+            <Text style={styles.note} testID="next-round-in">
+              {pt.nextRoundIn(model.nextRoundIn)}
+            </Text>
+          )}
+          {over && model.canAdvance === false && <Text style={styles.note}>{pt.waitingHostNext}</Text>}
           <View style={styles.buttons}>
             <Pressable style={[styles.button, leatherButton]} onPress={onHome} accessibilityRole="button">
               <Text style={styles.quietText}>{pt.home}</Text>
             </Pressable>
-            <Pressable
-              style={[styles.button, brassButton]}
-              onPress={over ? model.playAgain : model.nextRound}
-              accessibilityRole="button"
-              testID={over ? 'play-again' : 'next-round'}
-            >
-              <Text style={styles.goldText}>{over ? pt.playAgain : pt.nextRound}</Text>
-            </Pressable>
+            {model.canAdvance !== false && (
+              <Pressable
+                style={[styles.button, brassButton]}
+                onPress={over ? model.playAgain : model.nextRound}
+                accessibilityRole="button"
+                testID={over ? 'play-again' : 'next-round'}
+              >
+                <Text style={styles.goldText}>{over ? (model.playAgainLabel ?? pt.playAgain) : pt.nextRound}</Text>
+              </Pressable>
+            )}
           </View>
         </Pop>
       </ScrollView>

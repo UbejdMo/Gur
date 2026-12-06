@@ -3,7 +3,7 @@
  * (the switch in the top bar), but live here, next to the game, so Gur's dictionaries stay as they are.
  */
 import type { Mode } from '@gur/pishpirik';
-import { useLanguage } from '@/i18n';
+import { language, translateRefusal, useLanguage } from '@/i18n';
 import type { Language } from '@/i18n';
 
 const en = {
@@ -57,6 +57,39 @@ const en = {
   leaveYes: 'Leave',
   stay: 'Stay',
   secondsLeft: (n: number) => `${n}s`,
+  // Online
+  playFriends: 'Play with friends',
+  playFriendsHint: 'Make a table and share its code',
+  orBots: 'or play against bots below',
+  onlineTitle: 'Play with friends',
+  yourName: 'Your name',
+  namePlaceholder: 'Your name',
+  createLobby: 'Make a table',
+  joinWithCode: 'Join with a code',
+  codePlaceholder: 'Code',
+  join: 'Join',
+  backToBots: 'Back',
+  connecting: 'Connecting to the server…',
+  waking: 'The server is waking up. This can take a minute.',
+  lobbyTitle: 'Your table',
+  shareCode: 'Share this code with your friends',
+  copyCode: 'Copy',
+  copied: 'Copied',
+  players: (n: number, of: number) => `Players ${n}/${of}`,
+  host: 'Host',
+  bot2: 'Bot',
+  away: 'Away',
+  emptySeat: 'Empty seat',
+  fillWithBots: 'Fill empty seats with bots',
+  startGame: 'Start the game',
+  waitingForHost: (name: string) => `Waiting for ${name} to start`,
+  needPlayers: (n: number) => (n === 1 ? 'Waiting for 1 more player' : `Waiting for ${n} more players`),
+  tooMany: 'Too many players for this mode',
+  leaveLobby: 'Leave',
+  nextRoundIn: (n: number) => `Next round in ${n}s`,
+  waitingHostNext: 'The host goes back to the table',
+  backToLobby: 'Back to the table',
+  offline: 'Connection lost. Trying again…',
   // Results
   roundOver: (n: number) => `Round ${n} is over`,
   gameOver: 'Game over',
@@ -133,6 +166,38 @@ const sq: PishpirikStrings = {
   leaveYes: 'Dil',
   stay: 'Qëndro',
   secondsLeft: (n) => `${n}s`,
+  playFriends: 'Luaj me shokët',
+  playFriendsHint: 'Hap një tavolinë dhe ndaje kodin',
+  orBots: 'ose luaj kundër botëve më poshtë',
+  onlineTitle: 'Luaj me shokët',
+  yourName: 'Emri yt',
+  namePlaceholder: 'Emri yt',
+  createLobby: 'Hap një tavolinë',
+  joinWithCode: 'Hyr me kod',
+  codePlaceholder: 'Kodi',
+  join: 'Hyr',
+  backToBots: 'Prapa',
+  connecting: 'Po lidhemi me serverin…',
+  waking: 'Serveri po zgjohet. Mund të zgjasë një minutë.',
+  lobbyTitle: 'Tavolina jote',
+  shareCode: 'Ndaje këtë kod me shokët',
+  copyCode: 'Kopjo',
+  copied: 'U kopjua',
+  players: (n, of) => `Lojtarët ${n}/${of}`,
+  host: 'Mikpritësi',
+  bot2: 'Bot',
+  away: 'Larg',
+  emptySeat: 'Vend i lirë',
+  fillWithBots: 'Mbushi vendet e lira me botë',
+  startGame: 'Fillo lojën',
+  waitingForHost: (name) => `Duke pritur që ${name} ta fillojë`,
+  needPlayers: (n) => (n === 1 ? 'Duke pritur edhe 1 lojtar' : `Duke pritur edhe ${n} lojtarë`),
+  tooMany: 'Ka shumë lojtarë për këtë mënyrë',
+  leaveLobby: 'Dil',
+  nextRoundIn: (n) => `Raundi tjetër pas ${n}s`,
+  waitingHostNext: 'Mikpritësi kthehet në tavolinë',
+  backToLobby: 'Kthehu te tavolina',
+  offline: 'Lidhja u ndërpre. Po provojmë prapë…',
   roundOver: (n) => `Raundi ${n} mbaroi`,
   gameOver: 'Loja mbaroi',
   youWin: 'Fitove!',
@@ -161,4 +226,28 @@ export const PISHPIRIK_STRINGS: Record<Language, PishpirikStrings> = { en, sq };
 /** The Pishpirik texts in the app's current language; the component draws again when it changes. */
 export function usePT(): PishpirikStrings {
   return PISHPIRIK_STRINGS[useLanguage()];
+}
+
+/**
+ * Pishpirik's own refusals in Albanian: the ones its server and engine have that Gur's do not.
+ * The rest are the same words as Gur's, and Gur's dictionary has them.
+ */
+const SQ_REFUSALS: Record<string, string> = {
+  'Too many players for this mode. Choose a bigger one': 'Ka shumë lojtarë për këtë mënyrë. Zgjidh një më të madhe',
+  'Not enough players for this mode. Invite friends, or turn on bots':
+    'Nuk ka mjaft lojtarë për këtë mënyrë. Fto shokët, ose ndizi botët',
+  'Only the player who took the hidden cards can show them': 'Vetëm ai që i mori letrat e fshehura mund t’i tregojë',
+  'The round is over': 'Raundi ka mbaruar',
+  'The round is not over yet': 'Raundi ende s’ka mbaruar',
+  'The round is not over, or the game has ended': 'Raundi s’ka mbaruar, ose loja ka përfunduar',
+};
+
+/** A refusal from the server or the engine, in the app's language. */
+export function pishpirikRefusal(message: string): string {
+  if (language() === 'en') return message;
+  const own = SQ_REFUSALS[message];
+  if (own) return own;
+  const card = /^You do not have (.+)$/.exec(message);
+  if (card) return `Nuk e ke ${card[1]}`;
+  return translateRefusal(message);
 }

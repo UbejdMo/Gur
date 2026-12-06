@@ -1,0 +1,253 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { DEFAULT_SETTINGS, createGameWithDeck, play, playerView } from '@gur/pishpirik';
+import type { Game } from '@gur/pishpirik';
+import type { PishpirikLobbyState } from '@gur/server/pishpirik';
+import type { PishpirikSnapshot } from '@/online/connection';
+import { OnlinePishpirik } from '@/pishpirik/online/OnlinePishpirik';
+import { pishpirikRefusal } from '@/pishpirik/strings';
+import { setLanguage } from '@/i18n';
+import { c, deck } from '../test-utils/pishpirik';
+
+// The test reads the game server's and the engine's source (Jest runs in Node; the app's types don't know it).
+declare const __dirname: string;
+declare function require(module: 'node:fs'): {
+  readFileSync(path: string, encoding: 'utf8'): string;
+  readdirSync(path: string): string[];
+};
+const { readFileSync, readdirSync } = require('node:fs');
+const join = (...parts: string[]) => parts.join('/');
+
+jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn() }, Redirect: () => null }));
+
+/** A stand-in for the line to the server: the test sets what the server said and answers requests. */
+jest.mock('@/online/connection', () => {
+  let snapshot: PishpirikSnapshot = { status: 'idle', lobby: null, clockOffset: 0, notice: null, chat: [] };
+  const listeners = new Set<() => void>();
+  return {
+    pishpirikOnline: {
+      subscribe: (l: () => void) => {
+        listeners.add(l);
+        return () => listeners.delete(l);
+      },
+      get: () => snapshot,
+      set: (change: Partial<PishpirikSnapshot>) => {
+        snapshot = { ...snapshot, ...change };
+        for (const l of [...listeners]) l();
+      },
+      savedName: jest.fn(() => 'Ana'),
+      hasSavedSession: jest.fn(() => false),
+      resume: jest.fn(async () => false),
+      create: jest.fn(async () => ({ ok: true, code: 'PQRST' })),
+      join: jest.fn(async () => ({ ok: false, error: 'No lobby has that code. Check it and try again' })),
+      settings: jest.fn(async () => ({ ok: true })),
+      start: jest.fn(async () => ({ ok: true })),
+      play: jest.fn(async () => ({ ok: true })),
+      showHidden: jest.fn(async () => ({ ok: true })),
+      next: jest.fn(async () => ({ ok: true })),
+      say: jest.fn(async () => ({ ok: true })),
+      report: jest.fn(async () => ({ ok: true })),
+      leave: jest.fn(async () => {}),
+    },
+  };
+});
+
+type FakeLine = {
+  set: (change: Partial<PishpirikSnapshot>) => void;
+  savedName: jest.Mock;
+  hasSavedSession: jest.Mock;
+  resume: jest.Mock;
+  create: jest.Mock;
+  join: jest.Mock;
+  settings: jest.Mock;
+  start: jest.Mock;
+  play: jest.Mock;
+  next: jest.Mock;
+  leave: jest.Mock;
+};
+const line = () => (jest.requireMock('@/online/connection') as { pishpirikOnline: FakeLine }).pishpirikOnline;
+
+/** 1v1, Ben deals, so Ana (seat 0) plays first: pile 7H on 3 hidden cards; Ana holds 7S 9S QD 5H. */
+const fixed = (): Game =>
+  createGameWithDeck(DEFAULT_SETTINGS, ['Ana', 'Ben'], 1, deck('2C 3C 4C 7H 7S 9S QD 5H 9D KD 5C 6C'));
+
+function lobby(over: Partial<PishpirikLobbyState> = {}): PishpirikLobbyState {
+  return {
+    code: 'PQRST',
+    kind: 'friends',
+    you: 0,
+    members: ['Ana', 'Ben'].map((name, i) => ({
+      name,
+      bot: false,
+      connected: true,
+      host: i === 0,
+      avatarUrl: null,
+      publicId: null,
+      chatId: `chat-${name}`,
+    })),
+    settings: { ...DEFAULT_SETTINGS, fillWithBots: false },
+    game: null,
+    turnEndsAt: null,
+    nextRoundAt: null,
+    now: Date.now(),
+    ...over,
+  };
+}
+
+afterEach(() => jest.useRealTimers());
+beforeEach(() => {
+  // Fake time: the table's animations then only move when the test says so.
+  jest.useFakeTimers();
+  jest.clearAllMocks();
+  setLanguage('en');
+  line().set({ status: 'online', lobby: null, notice: null, chat: [] });
+});
+
+describe('Pishpirik with friends: before the table', () => {
+  it('makes a table under your name', async () => {
+    await render(<OnlinePishpirik onBack={() => {}} />);
+    expect(screen.getByLabelText('Your name')).toHaveDisplayValue('Ana');
+    await fireEvent.changeText(screen.getByLabelText('Your name'), 'Drita');
+    await fireEvent.press(screen.getByTestId('create-table'));
+    expect(line().create).toHaveBeenCalledWith('Drita');
+  });
+
+  it('joins by code, and shows a refusal in the player’s language', async () => {
+    setLanguage('sq');
+    await render(<OnlinePishpirik onBack={() => {}} />);
+    await fireEvent.changeText(screen.getByLabelText('Kodi'), 'zzzzz');
+    await fireEvent.press(screen.getByTestId('join-table'));
+    expect(line().join).toHaveBeenCalledWith('zzzzz', 'Ana');
+    expect(screen.getByRole('alert')).toHaveTextContent('Asnjë dhomë nuk e ka këtë kod. Kontrolloje dhe provo përsëri');
+  });
+
+  it('goes back into the table from an earlier visit', async () => {
+    line().hasSavedSession.mockReturnValue(true);
+    await render(<OnlinePishpirik onBack={() => {}} />);
+    expect(line().resume).toHaveBeenCalled();
+  });
+});
+
+describe('Pishpirik with friends: the waiting room', () => {
+  it('the host sees the code, the players, the options and Start', async () => {
+    line().set({ lobby: lobby() });
+    await render(<OnlinePishpirik onBack={() => {}} />);
+    expect(screen.getByTestId('pp-lobby-code')).toHaveTextContent('PQRST');
+    expect(screen.getAllByTestId('pp-member')).toHaveLength(2);
+    await fireEvent.press(screen.getByRole('radio', { name: '151 points' }));
+    expect(line().settings).toHaveBeenCalledWith({ target: 151 });
+    await fireEvent.press(screen.getByTestId('pp-start'));
+    expect(line().start).toHaveBeenCalled();
+  });
+
+  it('with too few players for the mode, says how many are missing until bots fill the seats', async () => {
+    line().set({ lobby: lobby({ settings: { ...DEFAULT_SETTINGS, mode: 'four', fillWithBots: false } }) });
+    await render(<OnlinePishpirik onBack={() => {}} />);
+    expect(screen.getByTestId('pp-lobby-status')).toHaveTextContent('Waiting for 2 more players');
+    expect(screen.getAllByText('Empty seat')).toHaveLength(2);
+    await act(() =>
+      line().set({ lobby: lobby({ settings: { ...DEFAULT_SETTINGS, mode: 'four', fillWithBots: true } }) }),
+    );
+    expect(screen.queryByTestId('pp-lobby-status')).toBeNull();
+    expect(screen.getAllByText('Bot')).toHaveLength(2);
+  });
+
+  it('a friend waits for the host, cannot change the options, and can leave', async () => {
+    line().set({ lobby: lobby({ you: 1 }) });
+    await render(<OnlinePishpirik onBack={() => {}} />);
+    expect(screen.getByTestId('pp-lobby-status')).toHaveTextContent('Waiting for Ana to start');
+    expect(screen.queryByTestId('pp-start')).toBeNull();
+    expect(screen.getByRole('radio', { name: '151 points' })).toBeDisabled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Leave' }));
+    expect(line().leave).toHaveBeenCalled();
+  });
+});
+
+describe('Pishpirik with friends: the game', () => {
+  it('draws the table from the server, plays a card on the second tap, and shows the clock', async () => {
+    const game = fixed();
+    const now = Date.now();
+    line().set({ lobby: lobby({ game: playerView(game, 0), turnEndsAt: now + 15_000 }) });
+    await render(<OnlinePishpirik onBack={() => {}} />);
+    expect(within(screen.getByTestId('hand')).getAllByRole('button')).toHaveLength(4);
+    expect(screen.getByTestId('clock')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: '9 of spades' }));
+    expect(line().play).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: '9 of spades' }));
+    expect(line().play).toHaveBeenCalledWith(c('9S'));
+    // the server's new state arrives: Ana's card is on the pile, and it is Ben's turn
+    await act(() => line().set({ lobby: lobby({ game: playerView(play(game, 0, c('9S')), 0) }) }));
+    expect(screen.getByTestId('status')).toHaveTextContent(/You played 9♠.*Ben is thinking/);
+  });
+
+  it('a card refused by the server says why', async () => {
+    line().play.mockResolvedValueOnce({ ok: false, error: 'It is not your turn' });
+    line().set({ lobby: lobby({ game: playerView(fixed(), 0) }) });
+    await render(<OnlinePishpirik onBack={() => {}} />);
+    await fireEvent.press(screen.getByRole('button', { name: '9 of spades' }));
+    await fireEvent.press(screen.getByRole('button', { name: '9 of spades' }));
+    expect(screen.getByTestId('status')).toHaveTextContent(/It is not your turn/);
+  });
+
+  it('shows a lost connection over the table', async () => {
+    line().set({ status: 'offline', lobby: lobby({ game: playerView(fixed(), 0) }) });
+    await render(<OnlinePishpirik onBack={() => {}} />);
+    expect(screen.getByTestId('table-notice')).toHaveTextContent(/Connection lost/);
+  });
+
+  it('after a round a friend sees the countdown to the next one; only the host can start it sooner', async () => {
+    const game = fixed();
+    const last: Game = {
+      ...game,
+      round: {
+        ...game.round,
+        current: 0,
+        cards: { hands: [[c('7S')], [c('5D')]], stock: [], hidden: [], pile: [c('9H'), c('7H')] },
+        lastCapture: 1,
+      },
+    };
+    const over = play(play(last, 0, c('7S')), 1, c('5D'));
+    expect(over.status).toBe('roundOver');
+    line().set({ lobby: lobby({ you: 1, game: playerView(over, 1), nextRoundAt: Date.now() + 9_000 }) });
+    await render(<OnlinePishpirik onBack={() => {}} />);
+    const results = within(screen.getByTestId('results'));
+    expect(results.getByTestId('next-round-in')).toHaveTextContent('Next round in 9s');
+    expect(results.queryByTestId('next-round')).toBeNull();
+  });
+});
+
+describe("Pishpirik's refusals", () => {
+  const ROOT = join(__dirname, '..', '..', '..');
+  function refusalsIn(dir: string, kind: string): string[] {
+    const found = new Set<string>();
+    for (const file of readdirSync(dir).filter((f) => f.endsWith('.ts'))) {
+      const text = readFileSync(join(dir, file), 'utf8');
+      for (const m of text.matchAll(new RegExp(`${kind}\\(\\s*([\\s\\S]*?)\\)`, 'g'))) {
+        for (const s of m[1]!.matchAll(/'([^']+)'/g)) found.add(s[1]!);
+      }
+    }
+    return [...found];
+  }
+  // Checks only a program error could break: a player never sees these.
+  const INTERNAL = [
+    'A deck must hold each of the 52 cards exactly once',
+    'A game needs 2 to 4 players',
+    'Cards are dealt again only when every hand is empty',
+    'Options must be on or off',
+    'The deck is empty: the round is over',
+    'The target score must be 101, 121 or 151',
+    'Unknown game mode',
+  ];
+
+  it('every refusal a player can get from Pishpirik’s server or engine has an Albanian text', () => {
+    setLanguage('sq');
+    const all = [
+      ...refusalsIn(join(ROOT, 'apps', 'server', 'src', 'pishpirik'), 'LobbyError'),
+      ...refusalsIn(join(ROOT, 'packages', 'pishpirik', 'src'), 'RuleError'),
+    ].filter((m) => m.includes(' ') && !INTERNAL.includes(m));
+    expect(all.length).toBeGreaterThan(20);
+    expect(all.filter((m) => pishpirikRefusal(m) === m)).toEqual([]);
+    expect(pishpirikRefusal('You do not have 7♠')).toBe('Nuk e ke 7♠');
+    setLanguage('en');
+    expect(pishpirikRefusal('It is not your turn')).toBe('It is not your turn');
+  });
+});

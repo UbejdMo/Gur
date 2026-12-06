@@ -4,6 +4,11 @@ import type { LayoutChangeEvent } from 'react-native';
 import { JACK_PISHPIRIK_POINTS, PISHPIRIK_POINTS, seatsOf } from '@gur/pishpirik';
 import type { CardId, PishpirikKind, PlayerView } from '@gur/pishpirik';
 import { avatarColor, initialOf } from '@/components/PlayerPanel';
+import { SpeechBubble } from '@/components/SpeechBubble';
+import { TableChat } from '@/components/TableChat';
+import type { TableLine } from '@/online/connection';
+import { useTableChat } from '@/online/tableChat';
+import type { ChatTable } from '@/online/tableChat';
 import { CapturedPile, PishpirikChips } from './Captured';
 import { CARD_RATIO, Card, cardShort } from './Card';
 import { brassButton, ink, leatherButton, material, medallion, serif, shadow, tableTilt } from './look';
@@ -15,6 +20,10 @@ import { usePT } from './strings';
 import type { PishpirikStrings } from './strings';
 
 type Props = { model: PishpirikTableModel; onLeave: () => void };
+
+type Speech = { id: number; text: string } | null;
+const NO_TABLE: ChatTable = { code: '', members: [], you: 0 };
+const NO_LINES: readonly TableLine[] = [];
 
 /** The colour of a side: in teams one colour per team, otherwise the seat's own colour. */
 export function sideColor(view: PlayerView, seat: number): string {
@@ -68,6 +77,8 @@ export function PishpirikTable({ model, onLeave }: Props) {
   const short = landscape && H < 560;
   const [confirmLeave, setConfirmLeave] = useState(false);
   const moment = usePishpirikMoment(model, 1800);
+  // Online: what each player just said pops up over their place.
+  const { speech } = useTableChat(model.chat?.table ?? NO_TABLE, model.chat?.lines ?? NO_LINES);
   const shake = useShake(moment?.id ?? null);
 
   // Your cards: as big as the screen allows; they overlap in a fan, so they can be large.
@@ -100,6 +111,8 @@ export function PishpirikTable({ model, onLeave }: Props) {
         stacked={short && where === 'side'}
         tall={tall}
         pileOutside={outside}
+        speech={speech[s] ?? null}
+        speechBelow={where === 'top'}
         pt={pt}
       />
     );
@@ -182,10 +195,32 @@ export function PishpirikTable({ model, onLeave }: Props) {
       >
         <Text style={styles.leaveText}>✕</Text>
       </Pressable>
+      {model.chat && (
+        <View style={styles.chatButton}>
+          <TableChat
+            lobby={model.chat.table}
+            chat={model.chat.lines}
+            onSay={model.chat.say}
+            onReport={model.chat.report}
+            small={short}
+          />
+        </View>
+      )}
+      {model.notice && (
+        <View style={styles.notice} pointerEvents="none" testID="table-notice">
+          <Text style={styles.noticeText}>{model.notice}</Text>
+        </View>
+      )}
 
       <View style={[styles.bottom, landscape && styles.bottomWide]}>
         <View style={[styles.youCol, landscape && { width: short ? 220 : 280 }]}>
-          <YouPanel model={model} pt={pt} compact={short} pileInside={!pilesOnFelt} />
+          <YouPanel
+            model={model}
+            pt={pt}
+            compact={short}
+            pileInside={!pilesOnFelt}
+            speech={speech[view.seat] ?? null}
+          />
           <Status model={model} pt={pt} compact={short} />
         </View>
         <Hand model={model} cardWidth={handWidth} pt={pt} />
@@ -301,6 +336,8 @@ function Seat({
   stacked,
   tall,
   pileOutside,
+  speech,
+  speechBelow,
   pt,
 }: {
   view: PlayerView;
@@ -315,6 +352,9 @@ function Seat({
   tall?: boolean;
   /** The captured cards lie on the felt beside this place, not in it. */
   pileOutside?: boolean;
+  /** What this player just said (online), popping up over their place. */
+  speech?: Speech;
+  speechBelow?: boolean;
   pt: PishpirikStrings;
 }) {
   const player = view.players[seat]!;
@@ -344,7 +384,12 @@ function Seat({
     />
   );
   const score = <Text style={styles.seatScore}>{pt.score(view.sides[player.side]!.score)}</Text>;
-  const halo = turn ? <Halo radius={slim ? 12 : 16} /> : null;
+  const halo = (
+    <>
+      {turn && <Halo radius={slim ? 12 : 16} />}
+      {speech && <SpeechBubble key={speech.id} text={speech.text} below={speechBelow} />}
+    </>
+  );
   if (slim) {
     return (
       <View style={[styles.seat, styles.seatSlim]} testID={`seat-${seat}`}>
@@ -659,12 +704,15 @@ function YouPanel({
   pt,
   compact,
   pileInside,
+  speech,
 }: {
   model: PishpirikTableModel;
   pt: PishpirikStrings;
   compact: boolean;
   /** Your captured cards are shown here (on short screens), not on the felt. */
   pileInside: boolean;
+  /** What you just said (online). */
+  speech: Speech;
 }) {
   const { view } = model;
   const turn = model.yourTurn;
@@ -672,8 +720,9 @@ function YouPanel({
   return (
     <View style={[styles.you, compact && styles.youCompact]} testID="you">
       {turn && <Halo radius={14} />}
+      {speech && <SpeechBubble key={speech.id} text={speech.text} />}
       <Medallion
-        name={pt.you}
+        name={model.names[view.seat] ?? pt.you}
         url={model.avatars?.[view.seat] ?? null}
         size={compact ? 32 : 42}
         color={sideColor(view, view.seat)}
@@ -986,6 +1035,19 @@ const styles = StyleSheet.create({
     ...leatherButton,
   },
   leaveText: { color: ink.ivory, fontSize: 15, fontWeight: '800' },
+  chatButton: { position: 'absolute', top: 12, right: 12 },
+  notice: {
+    position: 'absolute',
+    top: 14,
+    alignSelf: 'center',
+    backgroundColor: 'rgba(60, 18, 12, 0.92)',
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderWidth: 1,
+    borderColor: ink.danger,
+  },
+  noticeText: { color: ink.ivory, fontSize: 13, fontWeight: '700' },
   seat: {
     backgroundColor: '#1E1712',
     backgroundImage: material.plaque,
