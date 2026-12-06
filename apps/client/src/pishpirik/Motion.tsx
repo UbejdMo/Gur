@@ -17,17 +17,12 @@ import { seatsAround } from './model';
 /** Which way a seat lies from the middle of the table, as a rough unit vector (y grows downwards). */
 export type Direction = { x: number; y: number };
 
-export function seatDirection(view: PlayerView, seat: number, landscape: boolean): Direction {
+export function seatDirection(view: PlayerView, seat: number): Direction {
+  // Every screen seats the others the same way: left and right along the sides, across at the top.
   if (seat === view.seat) return { x: 0, y: 1 };
   const around = seatsAround(view.seat, view.players.length);
-  if (landscape) {
-    if (seat === around.left) return { x: -1, y: 0 };
-    if (seat === around.right) return { x: 1, y: 0 };
-    return { x: 0, y: -1 };
-  }
-  // Upright, everyone else sits along the top: left, across, right.
-  if (seat === around.left) return { x: -0.5, y: -1 };
-  if (seat === around.right) return { x: 0.5, y: -1 };
+  if (seat === around.left) return { x: -1, y: 0 };
+  if (seat === around.right) return { x: 1, y: 0 };
   return { x: 0, y: -1 };
 }
 
@@ -255,3 +250,214 @@ const styles = StyleSheet.create({
   sparks: { position: 'absolute', left: '50%', top: '50%', width: 0, height: 0 },
   spark: { position: 'absolute', borderRadius: 2 },
 });
+
+/** A card dealt in: it slides from the table into place, turning, one after another. */
+export function DealIn({
+  index,
+  from,
+  children,
+  style,
+}: {
+  /** Its place in the deal: later cards come a little later. */
+  index: number;
+  /** Where it comes from, in points from where it lands. */
+  from: { x: number; y: number };
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const [t] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.timing(t, {
+      toValue: 1,
+      duration: 420,
+      delay: index * 90,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    }).start();
+    // Runs once, when the card is dealt.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <Animated.View
+      style={[
+        style,
+        {
+          opacity: t.interpolate({ inputRange: [0, 0.25, 1], outputRange: [0, 1, 1] }),
+          transform: [
+            { translateX: t.interpolate({ inputRange: [0, 1], outputRange: [from.x, 0] }) },
+            { translateY: t.interpolate({ inputRange: [0, 1], outputRange: [from.y, 0] }) },
+            { rotate: t.interpolate({ inputRange: [0, 1], outputRange: ['-35deg', '0deg'] }) },
+            { scale: t.interpolate({ inputRange: [0, 1], outputRange: [0.55, 1] }) },
+          ],
+        },
+      ]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+/** A soft glow that breathes, for whoever's turn it is. */
+export function Halo({ radius, color = 'rgba(243, 214, 140, 0.9)' }: { radius: number; color?: string }) {
+  const [t] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(t, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.sin), useNativeDriver: false }),
+        Animated.timing(t, { toValue: 0, duration: 900, easing: Easing.inOut(Easing.sin), useNativeDriver: false }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [t]);
+  return (
+    <Animated.View
+      {...decorative}
+      style={[
+        StyleSheet.absoluteFill,
+        {
+          borderRadius: radius,
+          borderWidth: 1.5,
+          borderColor: color,
+          boxShadow: `0px 0px 18px ${color}, inset 0px 0px 10px rgba(243, 214, 140, 0.25)`,
+          opacity: t.interpolate({ inputRange: [0, 1], outputRange: [0.45, 1] }),
+        },
+      ]}
+    />
+  );
+}
+
+/** A quick shake, for the whole table when a pishpirik lands: returns a translateX to put on it. */
+export function useShake(trigger: number | null): Animated.Value {
+  const [x] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (trigger === null) return;
+    const step = (to: number, duration: number) =>
+      Animated.timing(x, { toValue: to, duration, easing: Easing.inOut(Easing.quad), useNativeDriver: false });
+    Animated.sequence([step(7, 50), step(-7, 70), step(5, 60), step(-3, 60), step(0, 60)]).start();
+  }, [trigger, x]);
+  return x;
+}
+
+/** A burst of warm light over the felt, fading out. */
+export function Flash({ strength = 0.55 }: { strength?: number }) {
+  const [t] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.sequence([
+      Animated.timing(t, { toValue: 1, duration: 90, useNativeDriver: false }),
+      Animated.timing(t, { toValue: 0, duration: 650, easing: Easing.out(Easing.quad), useNativeDriver: false }),
+    ]).start();
+  }, [t]);
+  return (
+    <Animated.View
+      {...decorative}
+      style={[
+        StyleSheet.absoluteFill,
+        {
+          backgroundImage:
+            'radial-gradient(ellipse at 50% 50%, rgba(255, 236, 180, 0.95) 0%, rgba(255, 210, 120, 0.35) 30%, rgba(255, 200, 100, 0) 65%)',
+          opacity: t.interpolate({ inputRange: [0, 1], outputRange: [0, strength] }),
+        },
+      ]}
+    />
+  );
+}
+
+/** Gold leaf falling: for winning the game. */
+export function GoldLeaf({ count = 26 }: { count?: number }) {
+  return (
+    <View {...decorative} style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}>
+      {Array.from({ length: count }, (_, i) => (
+        <Leaf key={i} seed={i} />
+      ))}
+    </View>
+  );
+}
+
+function Leaf({ seed }: { seed: number }) {
+  const [t] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.timing(t, {
+      toValue: 1,
+      duration: 2600 + ((seed * 397) % 1800),
+      delay: (seed * 113) % 900,
+      easing: Easing.in(Easing.quad),
+      useNativeDriver: false,
+    }).start();
+  }, [t, seed]);
+  const left = (seed * 53) % 100;
+  const w = 6 + (seed % 4) * 2;
+  const sway = (seed % 2 ? 1 : -1) * (18 + (seed % 5) * 6);
+  return (
+    <Animated.View
+      style={{
+        position: 'absolute',
+        left: `${left}%`,
+        top: -20,
+        width: w,
+        height: w * 0.6,
+        borderRadius: 1,
+        backgroundImage: 'linear-gradient(135deg, #FFF0BE 0%, #E3B341 50%, #A87A1C 100%)',
+        backgroundColor: '#E3B341',
+        opacity: t.interpolate({ inputRange: [0, 0.1, 0.85, 1], outputRange: [0, 1, 1, 0] }),
+        transform: [
+          { translateY: t.interpolate({ inputRange: [0, 1], outputRange: [0, 900] }) },
+          { translateX: t.interpolate({ inputRange: [0, 0.33, 0.66, 1], outputRange: [0, sway, -sway, sway * 0.5] }) },
+          { rotate: t.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${(seed % 2 ? 1 : -1) * 540}deg`] }) },
+        ],
+      }}
+    />
+  );
+}
+
+/** Fades and slides in after a delay: for rows that arrive one after another. */
+export function Appear({
+  delay = 0,
+  children,
+  style,
+}: {
+  delay?: number;
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const [t] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.timing(t, {
+      toValue: 1,
+      duration: 360,
+      delay,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    }).start();
+  }, [t, delay]);
+  return (
+    <Animated.View
+      style={[
+        style,
+        {
+          opacity: t,
+          transform: [{ translateY: t.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }],
+        },
+      ]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+/** A number that counts up to its value, like a score being added up. */
+export function useCountUp(to: number, from: number, delay = 0, duration = 700): number {
+  const [shown, setShown] = useState(from);
+  useEffect(() => {
+    if (from === to) return;
+    const start = Date.now() + delay;
+    const id = setInterval(() => {
+      const k = Math.min(1, Math.max(0, (Date.now() - start) / duration));
+      const eased = 1 - (1 - k) * (1 - k);
+      setShown(Math.round(from + (to - from) * eased));
+      if (k >= 1) clearInterval(id);
+    }, 30);
+    return () => clearInterval(id);
+  }, [to, from, delay, duration]);
+  return from === to ? to : shown;
+}

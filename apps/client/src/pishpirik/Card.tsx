@@ -59,26 +59,32 @@ type Props = {
   /** Turned this many degrees (cards tossed on the pile). */
   rotate?: number;
   onPress?: () => void;
+  /** Rises a little under the mouse (on the web), like a card you are about to pick. */
+  hoverLift?: boolean;
   disabled?: boolean;
   testID?: string;
   style?: StyleProp<ViewStyle>;
 };
 
-export function Card({ id, width, selected, rotate = 0, onPress, disabled, testID, style }: Props) {
+export function Card({ id, width, selected, rotate = 0, onPress, hoverLift, disabled, testID, style }: Props) {
   const pt = usePT();
   const height = Math.round(width * CARD_RATIO);
-  const box: ViewStyle = {
+  const box = (hovered: boolean): ViewStyle => ({
     width,
     height,
     borderRadius: Math.max(4, width * 0.09),
-    transform: [{ translateY: selected ? -Math.round(width * 0.22) : 0 }, { rotate: `${rotate}deg` }],
-  };
+    transform: [
+      { translateY: selected ? -Math.round(width * 0.22) : hovered ? -Math.round(width * 0.08) : 0 },
+      { rotate: `${rotate}deg` },
+    ],
+  });
   const body = id === undefined ? <CardBack width={width} /> : <CardFace id={id} width={width} height={height} />;
   const label = id === undefined ? pt.hiddenCard : cardLabel(id, pt);
-  const outer = [
+  const outer = (hovered: boolean) => [
     styles.card,
-    box,
+    box(hovered),
     id === undefined ? styles.backCard : styles.faceCard,
+    hovered && !selected && styles.hovered,
     selected && styles.selected,
     style,
   ];
@@ -91,14 +97,15 @@ export function Card({ id, width, selected, rotate = 0, onPress, disabled, testI
         accessibilityLabel={label}
         accessibilityState={{ selected: !!selected, disabled: !!disabled }}
         testID={testID}
-        style={outer}
+        // `hovered` comes from react-native-web; phones never set it.
+        style={(state) => outer(!!hoverLift && !disabled && !!(state as { hovered?: boolean }).hovered)}
       >
         {body}
       </Pressable>
     );
   }
   return (
-    <View style={outer} accessibilityLabel={label} accessibilityRole="image" testID={testID}>
+    <View style={outer(false)} accessibilityLabel={label} accessibilityRole="image" testID={testID}>
       {body}
     </View>
   );
@@ -510,22 +517,42 @@ export function CardBack({ width }: { width: number }) {
           </View>
         </View>
       </View>
+      <View style={styles.sheen} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { overflow: 'hidden', boxShadow: '0px 2px 4px rgba(0, 0, 0, 0.35)' },
+  card: { overflow: 'hidden', boxShadow: '0px 1px 1px rgba(0, 0, 0, 0.3), 0px 3px 7px rgba(0, 0, 0, 0.3)' },
   faceCard: {
     backgroundColor: cardColors.face,
+    // Card stock: warm paper, a touch lighter where the lamp falls.
+    backgroundImage:
+      'linear-gradient(165deg, #FFFEFA 0%, #FBF6EA 55%, #F1E8D4 100%), radial-gradient(ellipse at 30% 10%, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0) 60%)',
     borderWidth: 1,
     borderColor: cardColors.faceEdge,
     // A printed finish: a fine white bevel at the edge and a faint shade towards the bottom.
     boxShadow:
-      '0px 2px 4px rgba(0, 0, 0, 0.35), inset 0px 0px 0px 1.5px rgba(255, 255, 255, 0.95), inset 0px -10px 18px rgba(120, 95, 50, 0.07)',
+      '0px 1px 1px rgba(0, 0, 0, 0.3), 0px 3px 7px rgba(0, 0, 0, 0.3), inset 0px 0px 0px 1.5px rgba(255, 255, 255, 0.9), inset 0px -10px 18px rgba(120, 95, 50, 0.08)',
   },
-  backCard: { backgroundColor: cardColors.back, borderWidth: 1, borderColor: cardColors.backDeep },
-  selected: { borderColor: cardColors.gold, borderWidth: 2, boxShadow: '0px 6px 14px rgba(0, 0, 0, 0.45)' },
+  backCard: {
+    backgroundColor: cardColors.back,
+    backgroundImage: 'linear-gradient(160deg, #8E2636 0%, #7B1F2C 45%, #5E1622 100%)',
+    borderWidth: 1,
+    borderColor: cardColors.backDeep,
+  },
+  selected: {
+    borderColor: cardColors.gold,
+    borderWidth: 2,
+    boxShadow:
+      '0px 14px 26px rgba(0, 0, 0, 0.55), 0px 0px 0px 3px rgba(227, 179, 65, 0.35), 0px 0px 22px rgba(255, 214, 120, 0.45)',
+  },
+  hovered: { boxShadow: '0px 10px 20px rgba(0, 0, 0, 0.45), 0px 0px 0px 1px rgba(227, 179, 65, 0.5)' },
+  sheen: {
+    ...StyleSheet.absoluteFill,
+    backgroundImage:
+      'linear-gradient(125deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.04) 28%, rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, 0.12) 100%)',
+  },
   corner: { position: 'absolute', alignItems: 'center' },
   cornerRank: { fontWeight: '800', letterSpacing: -1 },
   ring: { position: 'absolute', borderWidth: 1 },
