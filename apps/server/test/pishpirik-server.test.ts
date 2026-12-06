@@ -111,7 +111,11 @@ describe('Pishpirik on the game server', () => {
     expect(await ask((reply) => mover.socket.emit('play', { card }, reply))).toEqual({ ok: true });
     const seen = await until(other.seen, (s) => s.game!.lastPlay?.card === card);
     expect(seen.game!.players[mover.seen.state!.you]!.cardCount).toBe(3);
-    expect(await ask((reply) => mover.socket.emit('showHidden', reply))).toMatchObject({ ok: false });
+    // only who took the hidden cards can show them: the other player has not played yet
+    expect(await ask((reply) => other.socket.emit('showHidden', reply))).toEqual({
+      ok: false,
+      error: 'Only the player who took the hidden cards can show them',
+    });
     expect(await ask((reply) => ana.socket.emit('next', reply))).toEqual({
       ok: false,
       error: 'The round is still being played',
