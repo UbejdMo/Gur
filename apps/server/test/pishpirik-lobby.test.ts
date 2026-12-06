@@ -1,0 +1,376 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { TURN_SECONDS, seededRng } from '@gur/pishpirik';
+import { LobbyError, realScheduler } from '../src/lobby';
+import { PishpirikLobbies } from '../src/pishpirik/lobbies';
+import { DEFAULT_LOBBY_SETTINGS, PishpirikLobby } from '../src/pishpirik/lobby';
+import type { PishpirikLobbyConfig } from '../src/pishpirik/lobby';
+
+/** A Pishpirik lobby on fake time, with a counter for how often it told its players something changed. */
+function makeLobby(config: Partial<PishpirikLobbyConfig> = {}) {
+  let ids = 0;
+  const seen = { changes: 0 };
+  const lobby = new PishpirikLobby({
+    code: 'PQRST',
+    rng: seededRng(7),
+    scheduler: realScheduler,
+    newId: () => `id-${++ids}`,
+    onChange: () => seen.changes++,
+    botDelayMs: [1000, 1000],
+    nextRoundDelayMs: 5000,
+    ...config,
+  });
+  return { lobby, seen };
+}
+
+/** Two friends in a started 1v1 game. */
+function started(config: Partial<PishpirikLobbyConfig> = {}) {
+  const made = makeLobby(config);
+  const ana = made.lobby.join('Ana');
+  const ben = made.lobby.join('Ben');
+  made.lobby.start(ana);
+  const ids = [ana, ben];
+  return { ...made, ana, ben, ids };
+}
+
+/** The player whose turn it is plays the first card in their hand. */
+function playFirst(lobby: PishpirikLobby, ids: string[]) {
+  const seat = lobby.stateFor(ids[0]!).game!.current;
+  const id = ids[seat]!;
+  lobby.play(id, lobby.stateFor(id).game!.hand[0]);
+}
+
+const refusal = (run: () => unknown) => {
+  try {
+    run();
+  } catch (e) {
+    expect(e).toBeInstanceOf(LobbyError);
+    return (e as Error).message;
+  }
+  throw new Error('It was not refused');
+};
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+
+describe('a Pishpirik lobby: who is here', () => {
+  it('the first player is the host; everyone sees who is here and the default options', () => {
+    const { lobby } = makeLobby();
+    const ana = lobby.join('Ana');
+    const ben = lobby.join('  Ben ');
+    const state = lobby.stateFor(ben);
+    expect(state).toMatchObject({ code: 'PQRST', kind: 'friends', you: 1, game: null, turnEndsAt: null });
+    expect(state.members.map((m) => [m.name, m.host])).toEqual([
+      ['Ana', true],
+      ['Ben', false],
+    ]);
+    expect(state.settings).toEqual(DEFAULT_LOBBY_SETTINGS);
+    expect(lobby.memberIds()).toEqual([ana, ben]);
+    expect(lobby.has(ana)).toBe(true);
+    expect(lobby.has('nobody')).toBe(false);
+  });
+
+  it('two players never share a name, a lobby holds four, and a started game takes nobody new', () => {
+    const { lobby } = makeLobby();
+    const ana = lobby.join('Ana');
+    lobby.join('ana');
+    lobby.join('Ana');
+    expect(lobby.stateFor(ana).members.map((m) => m.name)).toEqual(['Ana', 'ana 2', 'Ana 3']);
+    lobby.join('Dea');
+    expect(refusal(() => lobby.join('Eli'))).toBe('This lobby is full');
+    lobby.setSettings(ana, { mode: 'four' });
+    lobby.start(ana);
+    expect(refusal(() => lobby.join('Eli'))).toBe('This game has already started');
+  });
+
+  it('a signed-in player goes by their profile and can find their own seat again', () => {
+    const { lobby } = makeLobby();
+    const account = { userId: 'u-1', username: 'Drita', publicId: '12345678', avatarUrl: 'https://x/a.png' };
+    const id = lobby.join('whatever', account);
+    expect(lobby.stateFor(id).members[0]).toMatchObject({ name: 'Drita', avatarUrl: 'https://x/a.png' });
+    expect(lobby.seatOfAccount('u-1')).toBe(id);
+    expect(lobby.seatOfAccount('u-2')).toBeNull();
+  });
+
+  it('leaving before the game frees the seat and passes on the host; an empty lobby is abandoned', () => {
+    const { lobby } = makeLobby();
+    const ana = lobby.join('Ana');
+    const ben = lobby.join('Ben');
+    lobby.leave(ana);
+    expect(lobby.stateFor(ben).members).toHaveLength(1);
+    expect(lobby.stateFor(ben).members[0]!.host).toBe(true);
+    expect(refusal(() => lobby.stateFor(ana))).toBe('You are not in this lobby');
+    lobby.leave(ben);
+    expect(lobby.abandoned).toBe(true);
+  });
+
+  it('knows how long nobody has been connected', () => {
+    const { lobby } = makeLobby();
+    const ana = lobby.join('Ana');
+    expect(lobby.emptyFor()).toBe(0);
+    lobby.setConnected(ana, false);
+    lobby.setConnected(ana, false);
+    vi.advanceTimersByTime(3000);
+    expect(lobby.emptyFor()).toBe(3000);
+    lobby.setConnected(ana, true);
+    expect(lobby.emptyFor()).toBe(0);
+  });
+});
+
+describe('a Pishpirik lobby: before the game', () => {
+  it('only the host changes the options, and only to real ones', () => {
+    const { lobby } = makeLobby();
+    const ana = lobby.join('Ana');
+    const ben = lobby.join('Ben');
+    lobby.setSettings(ana, {
+      mode: 'teams',
+      target: 151,
+      lastCardPishpirik: false,
+      rrezimi: false,
+      fillWithBots: true,
+    });
+    expect(lobby.stateFor(ben).settings).toEqual({
+      mode: 'teams',
+      target: 151,
+      lastCardPishpirik: false,
+      rrezimi: false,
+      fillWithBots: true,
+    });
+    expect(refusal(() => lobby.setSettings(ben, { target: 101 }))).toBe(
+      'Only the player who created the lobby can do that',
+    );
+    for (const bad of [{ mode: 'five' }, { target: 100 }, { rrezimi: 'yes' }, null] as never[]) {
+      expect(refusal(() => lobby.setSettings(ana, bad))).toBe('That option is not valid');
+    }
+  });
+
+  it('the mode decides how many play: too many is refused, too few needs bots', () => {
+    const { lobby } = makeLobby();
+    const ana = lobby.join('Ana');
+    lobby.join('Ben');
+    lobby.join('Cen');
+    expect(refusal(() => lobby.start(ana))).toBe('Too many players for this mode. Choose a bigger one');
+    lobby.setSettings(ana, { mode: 'four' });
+    expect(refusal(() => lobby.start(ana))).toBe('Not enough players for this mode. Invite friends, or turn on bots');
+    lobby.setSettings(ana, { fillWithBots: true });
+    lobby.start(ana);
+    const state = lobby.stateFor(ana);
+    expect(state.members.map((m) => [m.name, m.bot])).toEqual([
+      ['Ana', false],
+      ['Ben', false],
+      ['Cen', false],
+      ['Bot 1', true],
+    ]);
+    expect(state.game!.players).toHaveLength(4);
+    expect(refusal(() => lobby.start(ana))).toBe('This game has already started');
+    expect(refusal(() => lobby.setSettings(ana, { target: 101 }))).toBe('The options cannot change during a game');
+  });
+});
+
+describe('a Pishpirik lobby: the game', () => {
+  it('each player sees only their own hand, never the deck or the other hand', () => {
+    const { lobby, ana, ben } = started();
+    const a = lobby.stateFor(ana).game!;
+    const b = lobby.stateFor(ben).game!;
+    expect(a.seat).toBe(0);
+    expect(b.seat).toBe(1);
+    expect(a.hand).toHaveLength(4);
+    expect(a.hand.some((c) => b.hand.includes(c))).toBe(false);
+    expect(JSON.stringify(a)).not.toContain('stock"');
+    expect(a.players[1]!.cardCount).toBe(4);
+  });
+
+  it('plays a card for the player whose turn it is; refuses out of turn, cards you do not have, and nonsense', () => {
+    const { lobby, ids } = started();
+    const current = lobby.stateFor(ids[0]!).game!.current;
+    const mover = ids[current]!;
+    const other = ids[1 - current]!;
+    const hand = lobby.stateFor(mover).game!.hand;
+    expect(refusal(() => lobby.play(other, lobby.stateFor(other).game!.hand[0]))).toBe('It is not your turn');
+    const notMine = [...Array(52).keys()].find((c) => !hand.includes(c))!;
+    expect(refusal(() => lobby.play(mover, notMine))).toMatch(/^You do not have /);
+    for (const bad of [-1, 52, 1.5, '7', null]) {
+      expect(refusal(() => lobby.play(mover, bad))).toBe('That move is not valid');
+    }
+    lobby.play(mover, hand[0]);
+    expect(lobby.stateFor(mover).game!.hand).toHaveLength(3);
+    expect(lobby.stateFor(other).game!.lastPlay!.card).toBe(hand[0]);
+  });
+
+  it('refuses moves before the game, and from players who are not here', () => {
+    const { lobby } = makeLobby();
+    const ana = lobby.join('Ana');
+    expect(refusal(() => lobby.play(ana, 1))).toBe('The game has not started yet');
+    expect(refusal(() => lobby.showHidden(ana))).toBe('The game has not started yet');
+    expect(refusal(() => lobby.play('nobody', 1))).toBe('You are not in this lobby');
+  });
+
+  it('only the player who took the hidden cards can show them', () => {
+    const { lobby, ids } = started();
+    expect(refusal(() => lobby.showHidden(ids[0]!))).toBe('Only the player who took the hidden cards can show them');
+    for (let i = 0; i < 60 && !lobby.stateFor(ids[0]!).game!.hidden; i++) playFirst(lobby, ids);
+    const hidden = lobby.stateFor(ids[0]!).game!.hidden!;
+    expect(hidden).not.toBeNull();
+    const taker = ids[hidden.seat]!;
+    const other = ids[1 - hidden.seat]!;
+    expect(lobby.stateFor(other).game!.hidden!.cards).toBeNull();
+    lobby.showHidden(taker);
+    expect(lobby.stateFor(other).game!.hidden!.cards).toHaveLength(3);
+  });
+
+  it('a player whose time runs out has their best card played for them; the clock starts again each turn', () => {
+    const { lobby, ids } = started();
+    const before = lobby.stateFor(ids[0]!);
+    expect(before.turnEndsAt).toBe(Date.now() + TURN_SECONDS * 1000);
+    vi.advanceTimersByTime(TURN_SECONDS * 1000 - 1);
+    expect(lobby.stateFor(ids[0]!).game!.lastPlay).toBeNull();
+    vi.advanceTimersByTime(1);
+    const after = lobby.stateFor(ids[0]!);
+    expect(after.game!.lastPlay!.seat).toBe(before.game!.current);
+    expect(after.game!.current).not.toBe(before.game!.current);
+    expect(after.turnEndsAt).toBe(Date.now() + TURN_SECONDS * 1000);
+  });
+
+  it('bots play their own turns', () => {
+    const { lobby } = makeLobby();
+    const ana = lobby.join('Ana');
+    lobby.setSettings(ana, { fillWithBots: true });
+    lobby.start(ana);
+    const game = lobby.stateFor(ana).game!;
+    if (game.current === 0) lobby.play(ana, game.hand[0]);
+    expect(lobby.stateFor(ana).turnEndsAt).toBeNull();
+    vi.advanceTimersByTime(1000);
+    expect(lobby.stateFor(ana).game!.current).toBe(0);
+    expect(lobby.stateFor(ana).game!.lastPlay!.seat).toBe(1);
+  });
+
+  it('a player who left, or dropped while others play, is played for at once; back in time, their own clock runs', () => {
+    const { lobby, ids, seen } = started({ awayDelayMs: 500 });
+    const current = lobby.stateFor(ids[0]!).game!.current;
+    const away = ids[current]!;
+    const other = ids[1 - current]!;
+    lobby.setConnected(away, false);
+    lobby.setConnected(away, true);
+    expect(lobby.stateFor(other).turnEndsAt).not.toBeNull();
+    // dropped before their next turn: played for quickly
+    lobby.play(away, lobby.stateFor(away).game!.hand[0]);
+    lobby.setConnected(away, false);
+    lobby.play(other, lobby.stateFor(other).game!.hand[0]);
+    expect(lobby.stateFor(other).turnEndsAt).toBeNull();
+    const changes = seen.changes;
+    vi.advanceTimersByTime(500);
+    expect(seen.changes).toBeGreaterThan(changes);
+    expect(lobby.stateFor(other).game!.current).toBe(1 - current);
+    // leaving for good: the seat stays and is played for
+    lobby.leave(other);
+    expect(lobby.stateFor(away).members[1 - current]!.connected).toBe(false);
+    expect(lobby.has(other)).toBe(false);
+  });
+
+  it('after a round the results stay up, then the next round deals itself; the host may start it sooner', () => {
+    const { lobby, ids, ana, ben } = started();
+    expect(refusal(() => lobby.next(ana))).toBe('The round is still being played');
+    for (let i = 0; i < 60 && lobby.stateFor(ana).game!.status === 'playing'; i++) playFirst(lobby, ids);
+    const over = lobby.stateFor(ana);
+    expect(over.game!.status).toBe('roundOver');
+    expect(over.nextRoundAt).toBe(Date.now() + 5000);
+    expect(refusal(() => lobby.next(ben))).toBe('Only the player who created the lobby can do that');
+    vi.advanceTimersByTime(5000);
+    expect(lobby.stateFor(ana).game!.roundNumber).toBe(2);
+    for (let i = 0; i < 60 && lobby.stateFor(ana).game!.status === 'playing'; i++) playFirst(lobby, ids);
+    lobby.next(ana);
+    expect(lobby.stateFor(ana).game!.roundNumber).toBe(3);
+    expect(lobby.stateFor(ana).nextRoundAt).toBeNull();
+  });
+
+  it('plays to the end; then the host takes everybody back to the lobby, bots gone', () => {
+    const { lobby } = makeLobby({ botDelayMs: [10, 10], nextRoundDelayMs: 10 });
+    const ana = lobby.join('Ana');
+    lobby.setSettings(ana, { fillWithBots: true, target: 101 });
+    lobby.start(ana);
+    for (let i = 0; i < 5000 && lobby.stateFor(ana).game!.status !== 'over'; i++) {
+      vi.advanceTimersByTime(TURN_SECONDS * 1000);
+    }
+    const end = lobby.stateFor(ana);
+    expect(end.game!.status).toBe('over');
+    expect(end.game!.winners.length).toBeGreaterThan(0);
+    lobby.next(ana);
+    expect(lobby.stateFor(ana)).toMatchObject({ game: null });
+    expect(lobby.stateFor(ana).members.map((m) => m.name)).toEqual(['Ana']);
+  });
+});
+
+describe('a Pishpirik lobby: the chat', () => {
+  it('tidies a line, keeps it, and knows who said what', () => {
+    const { lobby } = makeLobby();
+    const ana = lobby.join('Ana');
+    const text = lobby.checkSay(ana, '  hello   there ');
+    expect(text).toBe('hello there');
+    const line = lobby.say(ana, text);
+    expect(line).toMatchObject({ id: 1, seat: 0, name: 'Ana', text: 'hello there' });
+    expect(lobby.chatHistory()).toEqual([line]);
+    expect(lobby.chatAuthor(line.from)).toEqual({ account: null, said: ['hello there'] });
+    expect(refusal(() => lobby.chatAuthor('nobody'))).toBe('That player is not at this table');
+  });
+
+  it('refuses nothing, too much, and too fast', () => {
+    const { lobby } = makeLobby();
+    const ana = lobby.join('Ana');
+    expect(refusal(() => lobby.checkSay(ana, '   '))).toBe('Type something first');
+    expect(refusal(() => lobby.checkSay(ana, 42))).toBe('Type something first');
+    expect(refusal(() => lobby.checkSay(ana, 'x'.repeat(201)))).toBe('Keep it under 200 characters');
+    for (let i = 0; i < 5; i++) lobby.say(ana, lobby.checkSay(ana, `line ${i}`));
+    expect(refusal(() => lobby.checkSay(ana, 'one more'))).toBe('Slow down a little');
+    vi.advanceTimersByTime(10_001);
+    expect(lobby.checkSay(ana, 'one more')).toBe('one more');
+  });
+});
+
+describe('the Pishpirik lobbies', () => {
+  it('give every lobby its own code, never one another game uses, and find it however it is typed', () => {
+    const taken = new Set<string>();
+    let calls = 0;
+    const lobbies = new PishpirikLobbies({
+      rng: seededRng(1),
+      onChange: () => {},
+      takenElsewhere: (code) => {
+        calls++;
+        // the first code it tries is taken by a Gur lobby
+        if (calls === 1) {
+          taken.add(code);
+          return true;
+        }
+        return false;
+      },
+    });
+    const lobby = lobbies.create();
+    expect(taken.has(lobby.code)).toBe(false);
+    expect(lobbies.has(lobby.code)).toBe(true);
+    expect(lobbies.find(` ${lobby.code.toLowerCase()} `)).toBe(lobby);
+    expect(() => lobbies.find('ZZZZZ')).toThrow('No lobby has that code. Check it and try again');
+    expect(lobbies.size).toBe(1);
+  });
+
+  it('refuse new lobbies when full, and clear out abandoned and long-empty ones', () => {
+    const changed: string[] = [];
+    const lobbies = new PishpirikLobbies({
+      maxLobbies: 2,
+      emptyTtlMs: 1000,
+      onChange: (l) => changed.push(l.code),
+    });
+    const first = lobbies.create();
+    const ana = first.join('Ana');
+    expect(changed).toEqual([first.code]);
+    const second = lobbies.create();
+    second.join('Ben');
+    expect(() => lobbies.create()).toThrow('The server is full right now. Please try again later');
+    first.leave(ana); // abandoned: removed at once
+    expect(lobbies.size).toBe(1);
+    second.setConnected(second.memberIds()[0]!, false);
+    vi.advanceTimersByTime(1000);
+    lobbies.sweep();
+    expect(lobbies.size).toBe(0);
+    lobbies.create();
+    lobbies.dispose();
+    expect(lobbies.size).toBe(0);
+  });
+});

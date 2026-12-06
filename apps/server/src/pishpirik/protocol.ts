@@ -1,0 +1,81 @@
+/**
+ * What the app and the server say to each other about Pishpirik. Types only: the app imports
+ * this file for its types (`@gur/server/pishpirik`) and nothing else from the server.
+ *
+ * Pishpirik has its own Socket.IO namespace, `/pishpirik`, next to Gur's: its own lobbies and
+ * its own events, so nothing Gur's app sends or receives changes. The same rules hold: the app
+ * sends intentions ("I play the 7 of spades"), the server checks them with `@gur/pishpirik` and
+ * sends every player their own view. A player never receives another player's hand, the order
+ * of the deck, or hidden cards they did not take.
+ */
+import type { CardId, PlayerView, Settings } from '@gur/pishpirik';
+import type { Ack, ChatLine, MemberView } from '../protocol';
+
+export type { Ack, ChatLine, MemberView };
+
+/** The options of a Pishpirik lobby: the game's own settings, and bots for empty seats. */
+export interface PishpirikLobbySettings extends Settings {
+  /** Empty seats are filled with bots when the game starts, up to the mode's number of players. */
+  fillWithBots: boolean;
+}
+
+/** Everything one player sees: the lobby, and their view of the game once it has started. */
+export interface PishpirikLobbyState {
+  /** The code friends type in to join. */
+  code: string;
+  /** 'friends': a lobby somebody created; its leader chooses the options and starts the game. */
+  kind: 'friends' | 'public';
+  /** Your place in `members`. In a game it is also your seat. */
+  you: number;
+  members: MemberView[];
+  settings: PishpirikLobbySettings;
+  /** Null while waiting in the lobby. */
+  game: PlayerView | null;
+  /** When the current player's time runs out, on the server's clock (milliseconds). Null for bots. */
+  turnEndsAt: number | null;
+  /** When the next round starts by itself, on the server's clock. Null unless a round just ended. */
+  nextRoundAt: number | null;
+  /** The server's clock when this was sent, so the app can correct for a clock that is off. */
+  now: number;
+}
+
+type Reply<T = unknown> = (answer: Ack<T>) => void;
+
+export interface PishpirikClientToServerEvents {
+  /** Open a new lobby. `memberId` is your key to it: keep it to get back in after a dropped connection. */
+  create: (
+    request: { name: string; settings?: Partial<PishpirikLobbySettings>; token?: string | null },
+    reply: Reply<{ code: string; memberId: string }>,
+  ) => void;
+  /** Join a friend's lobby by its code. `token` as in Gur: a signed-in player goes by their profile. */
+  join: (
+    request: { code: string; name: string; token?: string | null },
+    reply: Reply<{ code: string; memberId: string }>,
+  ) => void;
+  /** Come back after losing the connection. */
+  rejoin: (request: { code: string; memberId: string }, reply: Reply) => void;
+  /** Host only, before the game starts. */
+  settings: (request: Partial<PishpirikLobbySettings>, reply: Reply) => void;
+  /** Host only. */
+  start: (reply: Reply) => void;
+  /** Plays a card from your hand. */
+  play: (request: { card: CardId }, reply: Reply) => void;
+  /** The player who took the hidden cards shows them to everyone (rule 9.3). */
+  showHidden: (reply: Reply) => void;
+  /** Host only: the next round now, or back to the lobby once the game is over. */
+  next: (reply: Reply) => void;
+  leave: (reply: Reply) => void;
+  /** Says something to the table: up to 200 characters, or one emoji. */
+  say: (request: { text: string }, reply: Reply) => void;
+  /** Reports a player at your table (their `chatId`), as in Gur. Both of you must have an account. */
+  report: (
+    request: { chatId: string; why: string; note?: string; alsoBlock?: boolean; token?: string | null },
+    reply: Reply,
+  ) => void;
+}
+
+export interface PishpirikServerToClientEvents {
+  state: (state: PishpirikLobbyState) => void;
+  /** New chat lines at your table; `reset` means these are all of them (on joining). */
+  chat: (update: { lines: ChatLine[]; reset?: boolean }) => void;
+}

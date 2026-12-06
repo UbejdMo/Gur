@@ -8,6 +8,9 @@
   "exports": {
     "./protocol": {
       "types": "./src/protocol.ts"
+    },
+    "./pishpirik": {
+      "types": "./src/pishpirik/protocol.ts"
     }
   },
   "scripts": {
@@ -20,6 +23,7 @@
   },
   "dependencies": {
     "@gur/engine": "workspace:*",
+    "@gur/pishpirik": "workspace:*",
     "socket.io": "4.8.4"
   },
   "devDependencies": {

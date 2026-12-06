@@ -117,6 +117,9 @@ importers:
       '@gur/engine':
         specifier: workspace:*
         version: link:../../packages/engine
+      '@gur/pishpirik':
+        specifier: workspace:*
+        version: link:../../packages/pishpirik
       socket.io:
         specifier: 4.8.4
         version: 4.8.4
