@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import type React from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, useWindowDimensions } from 'react-native';
-import type { Ack, LobbyState } from '@gur/server/protocol';
+import type { Ack } from '@gur/server/protocol';
 import { useAccount } from '@/account';
 import { REPORT_REASONS } from '@/account/messages';
 import type { ReportReason } from '@/account/messages';
 import type { TableLine } from '@/online/connection';
 import { EMOJIS, isEmoji, tableChatMemory, useTableChat } from '@/online/tableChat';
+import type { ChatTable } from '@/online/tableChat';
 import { ChatIcon } from './icons';
 import { avatarColor } from './PlayerPanel';
 import { Popover } from './Popover';
@@ -14,7 +15,8 @@ import { colors } from '@/theme';
 import { useT } from '@/i18n';
 
 type Props = {
-  lobby: LobbyState;
+  /** Gur's lobby or Pishpirik's: the chat only uses its code, its members and your place. */
+  lobby: ChatTable;
   chat: readonly TableLine[];
   onSay: (text: string) => Promise<Ack>;
   onReport: (chatId: string, why: string, note: string, alsoBlock: boolean) => Promise<Ack>;
