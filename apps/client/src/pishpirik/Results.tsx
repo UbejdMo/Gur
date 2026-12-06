@@ -1,11 +1,15 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { seatsOf, sideCountOf } from '@gur/pishpirik';
-import { colors } from '@/theme';
-import { cardColors } from './Card';
+import { brassButton, ink, leatherButton, material, serif } from './look';
 import type { PishpirikTableModel } from './model';
+import { Appear, GoldLeaf, Pop, useCountUp } from './Motion';
 import { usePT } from './strings';
 
-/** The results after a round, with card points (rule 16.6), and the winner at the end of the game. */
+/**
+ * The results after a round, with card points (rule 16.6), and the winner at the end of the game:
+ * a leather scorecard with a brass edge. The rows arrive one by one and the totals count up;
+ * winning the game brings down gold leaf.
+ */
 export function Results({ model, onHome }: { model: PishpirikTableModel; onHome: () => void }) {
   const pt = usePT();
   const { view, names } = model;
@@ -28,7 +32,7 @@ export function Results({ model, onHome }: { model: PishpirikTableModel; onHome:
         ? pt.sharedWinners(view.winners.map(sideLabel).join(', '))
         : pt.winner(sideLabel(view.winners[0]!));
 
-  const rows: { label: string; value: (s: number) => string; strong?: boolean }[] = [
+  const rows: { label: string; value: (s: number) => string }[] = [
     { label: pt.cardsRow, value: (s) => String(result.sides[s]!.cards) },
     { label: pt.cardPoints, value: (s) => String(result.sides[s]!.cardPoints) },
     { label: pt.majority, value: (s) => (result.sides[s]!.majority ? `+${result.sides[s]!.majority}` : '–') },
@@ -41,56 +45,80 @@ export function Results({ model, onHome }: { model: PishpirikTableModel; onHome:
         return knocked ? `${made} (${pt.knockedDown(knocked)})` : made;
       },
     },
-    { label: pt.roundPoints, value: (s) => String(result.sides[s]!.total), strong: true },
-    { label: pt.total, value: (s) => String(view.sides[s]!.score), strong: true },
   ];
+  const step = 110;
 
   return (
     <View style={styles.overlay} testID="results">
+      {over && youWon && <GoldLeaf />}
       <ScrollView contentContainerStyle={styles.scroll} style={styles.scrollBox}>
-        <View style={styles.panel}>
-          {over && <Text style={styles.crown}>♛</Text>}
+        <Pop from={0.88} style={styles.panel}>
+          <View style={styles.frame} pointerEvents="none" />
+          {over && (
+            <Pop from={2.4}>
+              <Text style={styles.crown}>♛</Text>
+            </Pop>
+          )}
           <Text style={[styles.title, over && styles.titleOver]} accessibilityRole="header">
             {headline}
           </Text>
+          <View style={styles.rule}>
+            <View style={styles.ruleLine} />
+            <Text style={styles.ruleMark}>◆</Text>
+            <View style={styles.ruleLine} />
+          </View>
           {result.voided && <Text style={styles.note}>{pt.voided}</Text>}
           <View style={styles.table}>
             <View style={styles.row}>
               <Text style={[styles.cell, styles.labelCell]} />
               {sides.map((s) => (
-                <Text
-                  key={s}
-                  style={[
-                    styles.cell,
-                    styles.head,
-                    s === view.side && styles.mine,
-                    view.winners.includes(s) && styles.winner,
-                  ]}
-                  numberOfLines={2}
-                >
+                <Text key={s} style={[styles.cell, styles.head, s === view.side && styles.mine]} numberOfLines={2}>
+                  {view.winners.includes(s) ? '♛ ' : ''}
                   {sideLabel(s)}
                 </Text>
               ))}
             </View>
-            {rows.map((row) => (
-              <View key={row.label} style={[styles.row, row.strong && styles.rowStrong]}>
+            {rows.map((row, i) => (
+              <Appear key={row.label} delay={150 + i * step} style={styles.row}>
                 <Text style={[styles.cell, styles.labelCell]} numberOfLines={1}>
                   {row.label}
                 </Text>
                 {sides.map((s) => (
-                  <Text key={s} style={[styles.cell, styles.value, row.strong && styles.valueStrong]}>
+                  <Text key={s} style={[styles.cell, styles.value]}>
                     {row.value(s)}
                   </Text>
                 ))}
-              </View>
+              </Appear>
             ))}
+            <Appear delay={150 + rows.length * step} style={[styles.row, styles.rowStrong]}>
+              <Text style={[styles.cell, styles.labelCell, styles.labelStrong]} numberOfLines={1}>
+                {pt.roundPoints}
+              </Text>
+              {sides.map((s) => (
+                <Counted key={s} to={result.sides[s]!.total} from={0} delay={150 + rows.length * step} />
+              ))}
+            </Appear>
+            <Appear delay={150 + (rows.length + 1) * step} style={[styles.row, styles.rowStrong, styles.rowTotal]}>
+              <Text style={[styles.cell, styles.labelCell, styles.labelStrong]} numberOfLines={1}>
+                {pt.total}
+              </Text>
+              {sides.map((s) => (
+                <Counted
+                  key={s}
+                  to={view.sides[s]!.score}
+                  from={view.sides[s]!.score - result.sides[s]!.total}
+                  delay={150 + (rows.length + 1) * step}
+                  big
+                />
+              ))}
+            </Appear>
           </View>
           <View style={styles.buttons}>
-            <Pressable style={[styles.button, styles.quiet]} onPress={onHome} accessibilityRole="button">
+            <Pressable style={[styles.button, leatherButton]} onPress={onHome} accessibilityRole="button">
               <Text style={styles.quietText}>{pt.home}</Text>
             </Pressable>
             <Pressable
-              style={[styles.button, styles.gold]}
+              style={[styles.button, brassButton]}
               onPress={over ? model.playAgain : model.nextRound}
               accessibilityRole="button"
               testID={over ? 'play-again' : 'next-round'}
@@ -98,53 +126,84 @@ export function Results({ model, onHome }: { model: PishpirikTableModel; onHome:
               <Text style={styles.goldText}>{over ? pt.playAgain : pt.nextRound}</Text>
             </Pressable>
           </View>
-        </View>
+        </Pop>
       </ScrollView>
     </View>
   );
 }
 
+/** A score in the table that counts up from where it was. */
+function Counted({ to, from, delay, big }: { to: number; from: number; delay: number; big?: boolean }) {
+  const shown = useCountUp(to, from, delay + 150);
+  return (
+    <Text
+      style={[styles.cell, styles.value, styles.valueStrong, big && styles.valueBig]}
+      accessibilityLabel={String(to)}
+    >
+      {shown}
+    </Text>
+  );
+}
+
 const styles = StyleSheet.create({
-  overlay: { ...StyleSheet.absoluteFill, backgroundColor: colors.overlay },
+  overlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(5, 4, 3, 0.72)' },
   scrollBox: { flex: 1 },
   scroll: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 10 },
   panel: {
-    backgroundColor: colors.backdropPanel,
+    backgroundColor: '#1E1712',
+    backgroundImage: `radial-gradient(ellipse at 50% 0%, rgba(255, 210, 140, 0.12) 0%, rgba(0, 0, 0, 0) 60%), ${material.panel}`,
     borderRadius: 20,
-    paddingHorizontal: 18,
-    paddingVertical: 14,
+    paddingHorizontal: 20,
+    paddingVertical: 16,
     gap: 10,
-    borderWidth: 2,
-    borderColor: cardColors.gold,
+    borderWidth: 1.5,
+    borderColor: ink.brass,
     maxWidth: 640,
     width: '100%',
     alignItems: 'center',
-    boxShadow: '0px 16px 48px rgba(0, 0, 0, 0.5)',
+    boxShadow: '0px 24px 60px rgba(0, 0, 0, 0.7), 0px 0px 0px 4px rgba(212, 174, 98, 0.15)',
   },
-  crown: { color: cardColors.gold, fontSize: 30, lineHeight: 32 },
-  title: { color: colors.text, fontSize: 20, fontWeight: '900', textAlign: 'center' },
-  titleOver: { fontSize: 26, color: cardColors.gold },
-  note: { color: colors.textMuted, fontSize: 13, textAlign: 'center' },
+  frame: {
+    ...StyleSheet.absoluteFill,
+    margin: 5,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(212, 174, 98, 0.25)',
+  },
+  crown: {
+    color: ink.brassLight,
+    fontSize: 34,
+    lineHeight: 38,
+    textShadowColor: 'rgba(255, 214, 120, 0.8)',
+    textShadowRadius: 14,
+    textShadowOffset: { width: 0, height: 0 },
+  },
+  title: { color: ink.ivory, fontSize: 22, fontWeight: '700', textAlign: 'center', fontFamily: serif },
+  titleOver: { fontSize: 28, color: ink.brassLight },
+  rule: { flexDirection: 'row', alignItems: 'center', gap: 8, width: '60%' },
+  ruleLine: { flex: 1, height: 1, backgroundColor: 'rgba(212, 174, 98, 0.4)' },
+  ruleMark: { color: ink.brass, fontSize: 8 },
+  note: { color: ink.ivoryMuted, fontSize: 13, textAlign: 'center' },
   table: { width: '100%' },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.07)',
-    paddingVertical: 4,
+    borderBottomColor: 'rgba(212, 174, 98, 0.12)',
+    paddingVertical: 5,
   },
-  rowStrong: { backgroundColor: 'rgba(242, 193, 78, 0.08)' },
-  cell: { flex: 1, textAlign: 'center', color: colors.text, fontSize: 13 },
-  labelCell: { flex: 1.4, textAlign: 'left', color: colors.textMuted, paddingLeft: 6 },
-  head: { fontWeight: '800', fontSize: 13 },
-  mine: { color: colors.accent },
-  winner: { textDecorationLine: 'underline' },
+  rowStrong: { backgroundColor: 'rgba(212, 174, 98, 0.08)' },
+  rowTotal: { borderBottomWidth: 0, borderRadius: 8, backgroundColor: 'rgba(212, 174, 98, 0.14)' },
+  cell: { flex: 1, textAlign: 'center', color: ink.ivory, fontSize: 13 },
+  labelCell: { flex: 1.4, textAlign: 'left', color: ink.ivoryMuted, paddingLeft: 6 },
+  labelStrong: { color: ink.ivory, fontWeight: '700' },
+  head: { fontWeight: '700', fontSize: 13, fontFamily: serif },
+  mine: { color: ink.brassLight },
   value: { fontWeight: '600' },
-  valueStrong: { fontWeight: '900', fontSize: 15 },
-  buttons: { flexDirection: 'row', gap: 10, marginTop: 4 },
-  button: { borderRadius: 12, paddingHorizontal: 20, paddingVertical: 10 },
-  quiet: { backgroundColor: colors.backdrop, borderWidth: 1, borderColor: colors.panelEdge },
-  quietText: { color: colors.text, fontWeight: '700', fontSize: 15 },
-  gold: { backgroundColor: cardColors.gold },
-  goldText: { color: '#2A1E05', fontWeight: '900', fontSize: 15 },
+  valueStrong: { fontWeight: '800', fontSize: 15 },
+  valueBig: { fontSize: 17, color: ink.brassLight },
+  buttons: { flexDirection: 'row', gap: 10, marginTop: 6 },
+  button: { borderRadius: 12, paddingHorizontal: 22, paddingVertical: 11 },
+  quietText: { color: ink.ivory, fontWeight: '700', fontSize: 15 },
+  goldText: { color: '#2A1E05', fontWeight: '800', fontSize: 15, letterSpacing: 0.3 },
 });
