@@ -22,6 +22,13 @@ export function translated(answer: Ack): Ack {
   return answer.ok ? answer : { ok: false, error: pishpirikRefusal(answer.error) };
 }
 
+/** The sides with the most points in the last round: who won a public table's one round. */
+export function roundWinners(view: PlayerView): number[] {
+  const totals = view.results.at(-1)?.sides.map((s) => s.total) ?? [];
+  const best = Math.max(...totals);
+  return totals.flatMap((t, side) => (t === best ? [side] : []));
+}
+
 /** Changes with every card played or dealt: counts the plays, so the table can tell one from the next. */
 function playKey(view: PlayerView): string {
   const inHands = view.players.reduce((n, p) => n + p.cardCount, 0);
@@ -76,6 +83,7 @@ export function useOnlinePishpirikTable(
       ? Math.max(0, Math.ceil((lobby.nextRoundAt - now) / 1000))
       : null;
   const host = lobby.members[lobby.you]?.host ?? false;
+  const isPublic = lobby.kind === 'public';
 
   const play = (card: CardId) => {
     setSelected(null);
@@ -111,7 +119,10 @@ export function useOnlinePishpirikTable(
       });
     },
     nextRound: () => void pishpirikOnline.next(),
-    playAgain: () => void pishpirikOnline.next(),
+    // A public table: a new one with whoever is looking. With friends: back to the table's lobby.
+    playAgain: isPublic
+      ? () => void pishpirikOnline.find(pishpirikOnline.savedName())
+      : () => void pishpirikOnline.next(),
     chat: {
       table: lobby,
       lines: snapshot.chat,
@@ -119,9 +130,10 @@ export function useOnlinePishpirikTable(
       report: async (chatId, why, note, alsoBlock) =>
         translated(await pishpirikOnline.report(chatId, why, note, alsoBlock)),
     },
-    canAdvance: host,
+    canAdvance: isPublic || host,
     nextRoundIn,
-    playAgainLabel: pt.backToLobby,
+    playAgainLabel: isPublic ? pt.playAgain : pt.backToLobby,
+    tableWinners: isPublic && view.status !== 'playing' ? roundWinners(view) : null,
     notice: snapshot.status === 'offline' ? pt.offline : null,
   };
 }

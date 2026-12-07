@@ -1,0 +1,95 @@
+import { spawn } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
+import { expect, test } from '@playwright/test';
+import type { Browser, Page } from '@playwright/test';
+
+// Pishpirik's "Play online", like Gur's (e2e/online.spec.ts): strangers are matched on the
+// server, so these tests get a game server of their own (one per worker), and a public table
+// waits 3 seconds here instead of 30.
+let server: ChildProcess | undefined;
+let url = '';
+
+test.beforeAll(async () => {
+  const port = 3400 + test.info().parallelIndex;
+  url = `http://localhost:${port}`;
+  server = spawn('node', ['../server/dist/index.js'], {
+    env: { ...process.env, PORT: String(port), MATCH_WAIT_SECONDS: '3', SUPABASE_URL: '', SUPABASE_KEY: '' },
+    stdio: 'ignore',
+  });
+  for (let i = 0; i < 100; i++) {
+    try {
+      if ((await fetch(`${url}/health`)).ok) return;
+    } catch {
+      // not up yet
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error('The game server for these tests did not start');
+});
+
+test.afterAll(() => {
+  server?.kill();
+});
+
+/** A guest in a browser of their own, on Pishpirik's online page, pointed at this file's server. */
+async function guest(browser: Browser, contextOptions: Parameters<Browser['newContext']>[0]): Promise<Page> {
+  const context = await browser.newContext(contextOptions);
+  await context.addInitScript((address) => {
+    Object.assign(window, { __GUR_SERVER__: address, __GUR_ACCOUNTS__: null });
+  }, url);
+  const page = await context.newPage();
+  await page.goto('/pishpirik/online');
+  return page;
+}
+
+async function findPlayers(page: Page, name: string) {
+  await page.getByLabel('Your name').fill(name);
+  await page.getByTestId('find-players').click();
+}
+
+test('two strangers looking for a Pishpirik table play 1v1 once the wait is over, then can play again', async ({
+  browser,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  const ana = await guest(browser, testInfo.project.use);
+  const ben = await guest(browser, testInfo.project.use);
+
+  await findPlayers(ana, 'Ana');
+  await expect(ana.getByRole('heading', { name: 'Looking for players' })).toBeVisible();
+  await expect(ana.getByTestId('pp-public-status')).toHaveText('Waiting for another player…');
+  await findPlayers(ben, 'Ben');
+  await expect(ana.getByTestId('pp-member')).toHaveCount(2);
+  await expect(ben.getByTestId('pp-public-status')).toContainText('Starts in');
+
+  // the table starts by itself: 1v1, four cards each
+  for (const page of [ana, ben]) await expect(page.getByTestId('hand-card')).toHaveCount(4, { timeout: 15_000 });
+
+  // play the round out: whoever's turn it is plays their first card
+  const results = ana.getByTestId('results');
+  for (let i = 0; i < 80 && !(await results.isVisible()); i++) {
+    for (const page of [ana, ben]) {
+      if (
+        /Your turn/.test(
+          await page
+            .getByTestId('status')
+            .innerText()
+            .catch(() => ''),
+        )
+      ) {
+        const card = page.getByTestId('hand-card').first();
+        await card.click().catch(() => {});
+        await card.click().catch(() => {});
+      }
+    }
+    await ana.waitForTimeout(150);
+  }
+  await expect(results).toBeVisible({ timeout: 30_000 });
+  await expect(results.getByRole('heading')).toContainText(/win/);
+  const again = results.getByRole('button', { name: 'Play again' });
+  await expect(again).toBeInViewport({ ratio: 1 });
+  await expect(results.getByRole('button', { name: 'Home' })).toBeInViewport({ ratio: 1 });
+
+  // Play again: a new table, looking for players
+  await again.click();
+  await expect(ana.getByRole('heading', { name: 'Looking for players' })).toBeVisible();
+});

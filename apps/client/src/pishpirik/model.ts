@@ -49,6 +49,11 @@ export type PishpirikTableModel = {
   playAgainLabel?: string;
   /** Something wrong with the connection, shown over the table. */
   notice?: string | null;
+  /**
+   * A public table plays one round: once it is over, the sides with the most points that round.
+   * The results then show the winner, as at the end of a game. Null until then.
+   */
+  tableWinners?: number[] | null;
 };
 
 /**

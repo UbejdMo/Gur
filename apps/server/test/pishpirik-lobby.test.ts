@@ -374,3 +374,100 @@ describe('the Pishpirik lobbies', () => {
     expect(lobbies.size).toBe(0);
   });
 });
+
+describe('a public Pishpirik table ("Play online")', () => {
+  const open = (config: Partial<PishpirikLobbyConfig> = {}) =>
+    makeLobby({ open: true, matchWaitMs: 30_000, ...config });
+
+  it('has no host, takes no options, and nobody starts it', () => {
+    const { lobby } = open();
+    const ana = lobby.join('Ana');
+    const state = lobby.stateFor(ana);
+    expect(state.kind).toBe('public');
+    expect(state.members[0]!.host).toBe(false);
+    for (const run of [() => lobby.setSettings(ana, { target: 151 }), () => lobby.start(ana), () => lobby.next(ana)]) {
+      expect(refusal(run)).toBe('This table starts by itself');
+    }
+  });
+
+  it('a player alone waits with no clock; with two the clock runs, and they play 1v1 when it is up', () => {
+    const { lobby } = open();
+    const ana = lobby.join('Ana');
+    expect(lobby.stateFor(ana).startsAt).toBeNull();
+    vi.advanceTimersByTime(60_000);
+    expect(lobby.stateFor(ana).game).toBeNull();
+    const ben = lobby.join('Ben');
+    expect(lobby.stateFor(ana).startsAt).toBe(Date.now() + 30_000);
+    // Ben going away stops the clock; coming back starts it again
+    lobby.setConnected(ben, false);
+    expect(lobby.stateFor(ana).startsAt).toBeNull();
+    lobby.setConnected(ben, true);
+    vi.advanceTimersByTime(30_000);
+    const state = lobby.stateFor(ana);
+    expect(state.game!.settings.mode).toBe('1v1');
+    expect(state.startsAt).toBeNull();
+    expect(state.members.map((m) => m.bot)).toEqual([false, false]);
+  });
+
+  it('three play each for themselves; four start at once; who is not here loses their seat', () => {
+    const three = open();
+    const t = ['Ana', 'Ben', 'Cen'].map((n) => three.lobby.join(n));
+    vi.advanceTimersByTime(30_000);
+    expect(three.lobby.stateFor(t[0]!).game!.settings.mode).toBe('three');
+
+    const { lobby } = open();
+    const ana = lobby.join('Ana');
+    lobby.join('Ben');
+    lobby.join('Cen');
+    const dea = lobby.join('Dea');
+    expect(lobby.stateFor(ana).game!.settings.mode).toBe('four');
+    expect(lobby.stateFor(dea).you).toBe(3);
+
+    const away = open();
+    const a = away.lobby.join('Ana');
+    away.lobby.join('Ben');
+    const cen = away.lobby.join('Cen');
+    away.lobby.setConnected(cen, false);
+    vi.advanceTimersByTime(30_000);
+    const state = away.lobby.stateFor(a);
+    expect(state.game!.settings.mode).toBe('1v1');
+    expect(state.members.map((m) => m.name)).toEqual(['Ana', 'Ben']);
+  });
+
+  it('plays one round: its results are the end, with no next round', () => {
+    const { lobby } = open();
+    const ids = [lobby.join('Ana'), lobby.join('Ben')];
+    vi.advanceTimersByTime(30_000);
+    for (let i = 0; i < 60 && lobby.stateFor(ids[0]!).game!.status === 'playing'; i++) playFirst(lobby, ids);
+    const state = lobby.stateFor(ids[0]!);
+    expect(state.game!.status).toBe('roundOver');
+    expect(state.nextRoundAt).toBeNull();
+    vi.advanceTimersByTime(60_000);
+    expect(lobby.stateFor(ids[0]!).game!.roundNumber).toBe(1);
+  });
+
+  it('the registry finds the fullest waiting table, your own from another device, and skips started, full or empty ones', () => {
+    const lobbies = new PishpirikLobbies({ onChange: () => {}, lobby: { matchWaitMs: 30_000 } });
+    expect(lobbies.findOpen()).toBeNull();
+    const friends = lobbies.create();
+    friends.join('Fia');
+    expect(lobbies.findOpen()).toBeNull();
+    const small = lobbies.create(true);
+    small.join('Ana');
+    const big = lobbies.create(true);
+    big.join('Ben');
+    big.join('Cen');
+    expect(lobbies.findOpen()).toBe(big);
+    const account = { userId: 'u-9', username: 'Gent', publicId: '99999999', avatarUrl: null };
+    small.join('x', account);
+    expect(lobbies.findOpen('u-9')).toBe(small);
+    // started: four sat down
+    big.join('Dea');
+    big.join('Eda');
+    expect(big.waiting).toBe(false);
+    // nobody connected at the small one any more
+    for (const id of small.memberIds()) small.setConnected(id, false);
+    expect(lobbies.findOpen()).toBeNull();
+    lobbies.dispose();
+  });
+});

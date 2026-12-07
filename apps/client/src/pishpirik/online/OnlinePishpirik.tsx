@@ -5,6 +5,8 @@
  */
 import { useEffect, useState } from 'react';
 import {
+  Animated,
+  Easing,
   Platform,
   Pressable,
   ScrollView,
@@ -22,6 +24,7 @@ import { avatarColor, initialOf } from '@/components/PlayerPanel';
 import { TableChat } from '@/components/TableChat';
 import { pishpirikOnline } from '@/online/connection';
 import type { PishpirikSnapshot } from '@/online/connection';
+import { Card } from '../Card';
 import { brassButton, ink, leatherButton, material, medallion, serif } from '../look';
 import { Appear, Pop } from '../Motion';
 import { PishpirikTable } from '../PishpirikTable';
@@ -48,6 +51,7 @@ export function OnlinePishpirik({ onBack }: { onBack: () => void }) {
       <OnlineGame snapshot={snapshot} lobby={lobby as PishpirikLobbyState & { game: PlayerView }} onLeave={leave} />
     );
   }
+  if (lobby?.kind === 'public') return <PublicWaiting snapshot={snapshot} lobby={lobby} onLeave={leave} />;
   if (lobby) return <LobbyRoom snapshot={snapshot} lobby={lobby} onLeave={leave} />;
   return <OnlineHome snapshot={snapshot} busy={resuming} onBack={onBack} />;
 }
@@ -71,14 +75,18 @@ function OnlineHome({ snapshot, busy, onBack }: { snapshot: PishpirikSnapshot; b
   const [name, setName] = useState(() => pishpirikOnline.savedName());
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [working, setWorking] = useState<'create' | 'join' | null>(null);
+  const [working, setWorking] = useState<'find' | 'create' | 'join' | null>(null);
   const waking = working !== null && snapshot.status === 'connecting';
 
-  const run = async (kind: 'create' | 'join') => {
+  const run = async (kind: 'find' | 'create' | 'join') => {
     setError(null);
     setWorking(kind);
     const answer = translated(
-      kind === 'create' ? await pishpirikOnline.create(name) : await pishpirikOnline.join(code, name),
+      kind === 'find'
+        ? await pishpirikOnline.find(name)
+        : kind === 'create'
+          ? await pishpirikOnline.create(name)
+          : await pishpirikOnline.join(code, name),
     );
     setWorking(null);
     if (!answer.ok) setError(answer.error);
@@ -107,19 +115,30 @@ function OnlineHome({ snapshot, busy, onBack }: { snapshot: PishpirikSnapshot; b
             />
             <Pressable
               style={[styles.button, brassButton, (busy || working !== null) && styles.disabled]}
-              onPress={() => void run('create')}
+              onPress={() => void run('find')}
               disabled={busy || working !== null}
               accessibilityRole="button"
-              testID="create-table"
+              testID="find-players"
             >
-              <Text style={styles.brassText}>{pt.createLobby}</Text>
+              <Text style={styles.brassText}>{pt.findPlayers}</Text>
             </Pressable>
+            <Text style={styles.hint}>{pt.findHint}</Text>
             <View style={styles.or}>
               <View style={styles.orLine} />
               <Text style={styles.orText}>◆</Text>
               <View style={styles.orLine} />
             </View>
-            <Text style={styles.label}>{pt.joinWithCode}</Text>
+            <Text style={styles.label}>{pt.playFriends}</Text>
+            <Pressable
+              style={[styles.button, leatherButton, (busy || working !== null) && styles.disabled]}
+              onPress={() => void run('create')}
+              disabled={busy || working !== null}
+              accessibilityRole="button"
+              testID="create-table"
+            >
+              <Text style={styles.leatherText}>{pt.createLobby}</Text>
+            </Pressable>
+            <Text style={styles.subLabel}>{pt.joinWithCode}</Text>
             <View style={styles.codeRow}>
               <TextInput
                 value={code}
@@ -163,6 +182,132 @@ function OnlineHome({ snapshot, busy, onBack }: { snapshot: PishpirikSnapshot; b
         </Pressable>
       </Footer>
     </Room>
+  );
+}
+
+/**
+ * A public table waiting for players, as in Gur: whoever has sat down so far, and the countdown
+ * once there are two (it starts at once with four). Nobody leads it, and there are no options.
+ */
+function PublicWaiting({
+  snapshot,
+  lobby,
+  onLeave,
+}: {
+  snapshot: PishpirikSnapshot;
+  lobby: PishpirikLobbyState;
+  onLeave: () => void;
+}) {
+  const pt = usePT();
+  const [now, setNow] = useState(() => Date.now() + snapshot.clockOffset);
+  useEffect(() => {
+    if (lobby.startsAt === null) return;
+    const id = setInterval(() => setNow(Date.now() + snapshot.clockOffset), 250);
+    return () => clearInterval(id);
+  }, [lobby.startsAt, snapshot.clockOffset]);
+  const seconds = lobby.startsAt === null ? null : Math.max(0, Math.ceil((lobby.startsAt - now) / 1000));
+  return (
+    <Room>
+      <View style={styles.topRight}>
+        <TableChat
+          lobby={lobby}
+          chat={snapshot.chat}
+          onSay={async (text) => translated(await pishpirikOnline.say(text))}
+          onReport={async (chatId, why, note, alsoBlock) =>
+            translated(await pishpirikOnline.report(chatId, why, note, alsoBlock))
+          }
+        />
+      </View>
+      <ScrollView contentContainerStyle={styles.homeContent}>
+        <Appear>
+          <Text style={styles.title} accessibilityRole="header">
+            {pt.lookingTitle}
+          </Text>
+        </Appear>
+        <Searching />
+        <Text style={styles.footerNote} testID="pp-public-status">
+          {seconds === null ? pt.lookingAlone : pt.startsIn(seconds)}
+        </Text>
+        <Appear delay={80} style={styles.board}>
+          <View style={styles.felt}>
+            <Text style={styles.label}>{pt.atTable(lobby.members.length)}</Text>
+            <View style={styles.seats}>
+              {Array.from({ length: 4 }, (_, i) => {
+                const m = lobby.members[i];
+                if (!m) {
+                  return (
+                    <View key={`empty${i}`} style={[styles.seat, styles.seatEmpty]}>
+                      <Text style={styles.seatEmptyText}>{pt.emptySeat}</Text>
+                    </View>
+                  );
+                }
+                const color = avatarColor(i);
+                return (
+                  <Pop key={m.chatId} from={0.8} style={styles.seat}>
+                    <View testID="pp-member" style={styles.seatInner}>
+                      <View style={[styles.medal, { backgroundImage: medallion(color), backgroundColor: color }]}>
+                        <Text style={styles.medalText}>{initialOf(m.name)}</Text>
+                      </View>
+                      <Text style={[styles.seatName, styles.seatNames]} numberOfLines={1}>
+                        {m.name}
+                        {i === lobby.you ? ` (${pt.you})` : ''}
+                      </Text>
+                    </View>
+                  </Pop>
+                );
+              })}
+            </View>
+          </View>
+        </Appear>
+      </ScrollView>
+      <Footer>
+        <Pressable style={[styles.button, leatherButton]} onPress={onLeave} accessibilityRole="button">
+          <Text style={styles.leatherText}>{pt.leaveLobby}</Text>
+        </Pressable>
+      </Footer>
+    </Room>
+  );
+}
+
+/** Three cards turning over one after another, while the table fills. */
+function Searching() {
+  const [t] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.timing(t, { toValue: 3, duration: 1800, easing: Easing.inOut(Easing.quad), useNativeDriver: false }),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [t]);
+  return (
+    <View style={styles.searching} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {[0, 1, 2].map((i) => (
+        <Animated.View
+          key={i}
+          style={{
+            transform: [
+              { perspective: 400 },
+              {
+                rotateY: t.interpolate({
+                  inputRange: [0, i, i + 0.5, i + 1, 3],
+                  outputRange: ['0deg', '0deg', '90deg', '0deg', '0deg'],
+                  extrapolate: 'clamp',
+                }),
+              },
+              {
+                translateY: t.interpolate({
+                  inputRange: [0, i, i + 0.5, i + 1, 3],
+                  outputRange: [0, 0, -10, 0, 0],
+                  extrapolate: 'clamp',
+                }),
+              },
+            ],
+          }}
+        >
+          <Card width={44} rotate={(i - 1) * 8} />
+        </Animated.View>
+      ))}
+    </View>
   );
 }
 
@@ -422,6 +567,9 @@ const styles = StyleSheet.create({
     boxShadow: 'inset 0px 0px 40px rgba(0, 0, 0, 0.55)',
   },
   label: { color: ink.ivory, fontSize: 16, fontWeight: '700', fontFamily: serif },
+  subLabel: { color: ink.ivoryMuted, fontSize: 14, fontWeight: '700' },
+  hint: { color: ink.ivoryMuted, fontSize: 13, textAlign: 'center', marginTop: -4 },
+  searching: { flexDirection: 'row', gap: 10, marginVertical: 6 },
   input: {
     backgroundColor: 'rgba(10, 8, 6, 0.65)',
     borderWidth: 1,

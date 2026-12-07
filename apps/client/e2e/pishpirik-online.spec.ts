@@ -4,8 +4,7 @@ import { SERVER_PORT } from '../playwright.config';
 
 /**
  * Pishpirik with friends, two players in browsers of their own against the game server the tests
- * started (playwright.config.ts). Pishpirik is hidden until launch: without the switch
- * (EXPO_PUBLIC_PISHPIRIK) the app sends them home, and the test is skipped.
+ * started (playwright.config.ts).
  */
 async function player(browser: Browser, contextOptions: Parameters<Browser['newContext']>[0]): Promise<Page> {
   const context = await browser.newContext(contextOptions);
@@ -13,15 +12,7 @@ async function player(browser: Browser, contextOptions: Parameters<Browser['newC
     (window as unknown as { __GUR_SERVER__: string }).__GUR_SERVER__ = url;
   }, `http://localhost:${SERVER_PORT}`);
   const page = await context.newPage();
-  await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Play against bots' })).toBeVisible();
-  await page.evaluate(() => {
-    history.pushState(null, '', '/pishpirik/online');
-    dispatchEvent(new PopStateEvent('popstate'));
-  });
-  await page.waitForTimeout(500);
-  const off = await page.getByRole('button', { name: 'Play against bots' }).isVisible();
-  test.skip(off, 'Pishpirik is switched off in this build (EXPO_PUBLIC_PISHPIRIK)');
+  await page.goto('/pishpirik/online');
   return page;
 }
 

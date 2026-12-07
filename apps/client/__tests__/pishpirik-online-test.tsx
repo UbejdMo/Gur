@@ -38,6 +38,7 @@ jest.mock('@/online/connection', () => {
       hasSavedSession: jest.fn(() => false),
       resume: jest.fn(async () => false),
       create: jest.fn(async () => ({ ok: true, code: 'PQRST' })),
+      find: jest.fn(async () => ({ ok: true, code: 'PUBLC' })),
       join: jest.fn(async () => ({ ok: false, error: 'No lobby has that code. Check it and try again' })),
       settings: jest.fn(async () => ({ ok: true })),
       start: jest.fn(async () => ({ ok: true })),
@@ -57,6 +58,7 @@ type FakeLine = {
   hasSavedSession: jest.Mock;
   resume: jest.Mock;
   create: jest.Mock;
+  find: jest.Mock;
   join: jest.Mock;
   settings: jest.Mock;
   start: jest.Mock;
@@ -88,6 +90,7 @@ function lobby(over: Partial<PishpirikLobbyState> = {}): PishpirikLobbyState {
     game: null,
     turnEndsAt: null,
     nextRoundAt: null,
+    startsAt: null,
     now: Date.now(),
     ...over,
   };
@@ -109,6 +112,12 @@ describe('Pishpirik with friends: before the table', () => {
     await fireEvent.changeText(screen.getByLabelText('Your name'), 'Drita');
     await fireEvent.press(screen.getByTestId('create-table'));
     expect(line().create).toHaveBeenCalledWith('Drita');
+  });
+
+  it('finds players to play with, under your name', async () => {
+    await render(<OnlinePishpirik onBack={() => {}} />);
+    await fireEvent.press(screen.getByTestId('find-players'));
+    expect(line().find).toHaveBeenCalledWith('Ana');
   });
 
   it('joins by code, and shows a refusal in the player’s language', async () => {
@@ -212,6 +221,49 @@ describe('Pishpirik with friends: the game', () => {
     const results = within(screen.getByTestId('results'));
     expect(results.getByTestId('next-round-in')).toHaveTextContent('Next round in 9s');
     expect(results.queryByTestId('next-round')).toBeNull();
+  });
+});
+
+describe('Play online: a public table', () => {
+  it('while it fills shows who sat down, and waits; with two the countdown runs', async () => {
+    const one = lobby({
+      kind: 'public',
+      members: lobby()
+        .members.slice(0, 1)
+        .map((m) => ({ ...m, host: false })),
+    });
+    line().set({ lobby: one });
+    await render(<OnlinePishpirik onBack={() => {}} />);
+    expect(screen.getByRole('header', { name: 'Looking for players' })).toBeOnTheScreen();
+    expect(screen.getByTestId('pp-public-status')).toHaveTextContent('Waiting for another player…');
+    expect(screen.getAllByTestId('pp-member')).toHaveLength(1);
+    expect(screen.queryByTestId('pp-start')).toBeNull();
+    await act(() => line().set({ lobby: lobby({ kind: 'public', startsAt: Date.now() + 20_000 }) }));
+    await act(() => jest.advanceTimersByTime(300));
+    expect(screen.getByTestId('pp-public-status')).toHaveTextContent('Starts in 20s');
+    await fireEvent.press(screen.getByRole('button', { name: 'Leave' }));
+    expect(line().leave).toHaveBeenCalled();
+  });
+
+  it('its one round is the end: the winner, and Play again finds a new table', async () => {
+    const game = fixed();
+    const last: Game = {
+      ...game,
+      round: {
+        ...game.round,
+        current: 0,
+        cards: { hands: [[c('7S')], [c('5D')]], stock: [], hidden: [], pile: [c('9H'), c('7H')] },
+        lastCapture: 1,
+      },
+    };
+    const over = play(play(last, 0, c('7S')), 1, c('5D'));
+    line().set({ lobby: lobby({ kind: 'public', you: 1, game: playerView(over, 1) }) });
+    await render(<OnlinePishpirik onBack={() => {}} />);
+    const results = within(screen.getByTestId('results'));
+    expect(results.getByRole('header')).toHaveTextContent(/win/);
+    expect(results.queryByTestId('next-round-in')).toBeNull();
+    await fireEvent.press(results.getByRole('button', { name: 'Play again' }));
+    expect(line().find).toHaveBeenCalledWith('Ana');
   });
 });
 

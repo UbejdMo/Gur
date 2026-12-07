@@ -24,11 +24,12 @@ import {
   showHiddenCards,
   timeoutMove,
 } from '@gur/pishpirik';
-import type { CardId, Game, Rng } from '@gur/pishpirik';
+import type { CardId, Game, Mode, Rng } from '@gur/pishpirik';
 import {
   CHAT_KEPT,
   CHAT_PER_10S,
   LobbyError,
+  MATCH_WAIT_MS,
   MAX_CHAT_LENGTH,
   MAX_NAME_LENGTH,
   MAX_PLAYERS,
@@ -52,7 +53,14 @@ export interface PishpirikLobbyConfig {
   awayDelayMs?: number;
   /** How long the results stay up before the next round starts by itself. */
   nextRoundDelayMs?: number;
+  /** A public table ("Play online"), as in Gur: no leader, no bots, one round, it starts by itself. */
+  open?: boolean;
+  /** How long a public table waits, once two players are there, for a third and fourth before it starts. */
+  matchWaitMs?: number;
 }
+
+/** At a public table the mode follows from how many sat down: each plays for themselves. */
+const PUBLIC_MODES: Record<number, Mode> = { 2: '1v1', 3: 'three', 4: 'four' };
 
 export const DEFAULT_LOBBY_SETTINGS: PishpirikLobbySettings = { ...GAME_DEFAULTS, fillWithBots: false };
 
@@ -72,6 +80,8 @@ interface Member {
 
 export class PishpirikLobby {
   readonly code: string;
+  /** A public table: no leader, one round, no bots, and it starts by itself. */
+  readonly isOpen: boolean;
   private members: Member[] = [];
   private hostId: string | null = null;
   private settings: PishpirikLobbySettings = { ...DEFAULT_LOBBY_SETTINGS };
@@ -82,6 +92,9 @@ export class PishpirikLobby {
   private turnEndsAt: number | null = null;
   private nextRoundTimer: unknown = null;
   private nextRoundAt: number | null = null;
+  private waitTimer: unknown = null;
+  /** A public table still waiting: when it starts without waiting for a fourth. */
+  private startsAt: number | null = null;
   /** When the last connected player went away; null while somebody is here. */
   private emptySince: number | null;
   /** The chat, newest last, at most CHAT_KEPT lines. */
@@ -96,6 +109,7 @@ export class PishpirikLobby {
 
   constructor(private readonly config: PishpirikLobbyConfig) {
     this.code = config.code;
+    this.isOpen = config.open === true;
     this.botDelayMs = config.botDelayMs ?? [1500, 4000];
     this.awayDelayMs = config.awayDelayMs ?? 1500;
     this.nextRoundDelayMs = config.nextRoundDelayMs ?? 12_000;
@@ -118,9 +132,60 @@ export class PishpirikLobby {
       chatId: this.config.newId(),
     };
     this.members.push(member);
-    this.hostId ??= member.id;
-    this.changed();
+    if (!this.isOpen) this.hostId ??= member.id;
+    this.settle();
     return member.id;
+  }
+
+  // ---------- a public table ----------
+
+  /** Still waiting for players, before the game. */
+  get waiting(): boolean {
+    return this.game === null;
+  }
+
+  /** How many seats are taken. */
+  get size(): number {
+    return this.members.length;
+  }
+
+  /** How many players are here (connected) right now. */
+  get here(): number {
+    return this.humans().filter((m) => m.connected).length;
+  }
+
+  /**
+   * After somebody sat down, left, dropped or came back. At a public table that is waiting, as in
+   * Gur: four players start at once; with two or three the clock runs, from when the second
+   * player came, so a third or fourth can still sit down; with one the clock stops.
+   */
+  private settle(): void {
+    if (this.isOpen && !this.game) {
+      if (this.here >= MAX_PLAYERS) return this.begin();
+      if (this.here >= 2 && this.waitTimer === null) {
+        const wait = this.config.matchWaitMs ?? MATCH_WAIT_MS;
+        this.startsAt = this.config.scheduler.now() + wait;
+        this.waitTimer = this.config.scheduler.set(() => this.waitOver(), wait);
+      } else if (this.here < 2) {
+        this.clearWaitTimer();
+      }
+    }
+    this.changed();
+  }
+
+  /** The time at a public table is up: the two or three players who are here play. */
+  private waitOver(): void {
+    this.waitTimer = null;
+    this.startsAt = null;
+    if (this.game) return;
+    if (this.here >= 2) return this.begin();
+    this.changed();
+  }
+
+  private clearWaitTimer(): void {
+    if (this.waitTimer !== null) this.config.scheduler.clear(this.waitTimer);
+    this.waitTimer = null;
+    this.startsAt = null;
   }
 
   /** The seat a signed-in player already has in this lobby (their secret id), or null. */
@@ -147,7 +212,7 @@ export class PishpirikLobby {
     ) {
       this.turnKey = null;
     }
-    this.changed();
+    this.settle();
   }
 
   /** The player goes for good. Before the game their place is freed; during it the game plays on for them. */
@@ -161,8 +226,8 @@ export class PishpirikLobby {
     } else {
       this.members = this.members.filter((m) => m !== member);
     }
-    if (this.hostId === memberId) this.hostId = this.humans()[0]?.id ?? null;
-    this.changed();
+    if (this.hostId === memberId && !this.isOpen) this.hostId = this.humans()[0]?.id ?? null;
+    this.settle();
   }
 
   /** Nobody is left who could come back: the lobby can be thrown away. */
@@ -183,6 +248,7 @@ export class PishpirikLobby {
   // ---------- before the game ----------
 
   setSettings(memberId: string, change: Partial<PishpirikLobbySettings>): void {
+    this.assertNotOpen(memberId);
     this.assertHost(memberId);
     if (this.game) throw new LobbyError('The options cannot change during a game');
     if (typeof change !== 'object' || change === null) throw new LobbyError('That option is not valid');
@@ -205,8 +271,19 @@ export class PishpirikLobby {
   }
 
   start(memberId: string): void {
+    this.assertNotOpen(memberId);
     this.assertHost(memberId);
     if (this.game) throw new LobbyError('This game has already started');
+    this.begin();
+  }
+
+  /** Seats the players (and bots) and deals. At a public table, players who are not here lose their seat. */
+  private begin(): void {
+    this.clearWaitTimer();
+    if (this.isOpen) {
+      this.members = this.members.filter((m) => m.connected);
+      this.settings = { ...this.settings, mode: PUBLIC_MODES[this.members.length]! };
+    }
     const need = playerCountOf(this.settings.mode);
     if (this.members.length > need) throw new LobbyError('Too many players for this mode. Choose a bigger one');
     const seats = [...this.members];
@@ -254,6 +331,7 @@ export class PishpirikLobby {
 
   /** Host only: the next round now, or back to the lobby once the game is over. */
   next(memberId: string): void {
+    this.assertNotOpen(memberId);
     this.assertHost(memberId);
     if (!this.game || this.game.status === 'playing') throw new LobbyError('The round is still being played');
     if (this.game.status === 'roundOver') {
@@ -272,7 +350,7 @@ export class PishpirikLobby {
     if (you === -1) throw new LobbyError('You are not in this lobby');
     return {
       code: this.code,
-      kind: 'friends',
+      kind: this.isOpen ? 'public' : 'friends',
       you,
       members: this.members.map((m) => ({
         name: m.name,
@@ -288,6 +366,7 @@ export class PishpirikLobby {
       game: this.game ? playerView(this.game, you) : null,
       turnEndsAt: this.turnEndsAt,
       nextRoundAt: this.nextRoundAt,
+      startsAt: this.startsAt,
       now: this.config.scheduler.now(),
     };
   }
@@ -348,6 +427,7 @@ export class PishpirikLobby {
   dispose(): void {
     this.clearTurnTimer();
     this.clearNextRoundTimer();
+    this.clearWaitTimer();
   }
 
   // ---------- the clock ----------
@@ -394,7 +474,8 @@ export class PishpirikLobby {
       }
     }
 
-    if (game?.status === 'roundOver') {
+    // A public table plays one round: its results are the end.
+    if (game?.status === 'roundOver' && !this.isOpen) {
       if (this.nextRoundTimer === null) {
         this.nextRoundAt = this.config.scheduler.now() + this.nextRoundDelayMs;
         this.nextRoundTimer = this.config.scheduler.set(() => {
@@ -461,6 +542,11 @@ export class PishpirikLobby {
   private playing(): Game {
     if (!this.game) throw new LobbyError('The game has not started yet');
     return this.game;
+  }
+
+  private assertNotOpen(memberId: string): void {
+    this.member(memberId);
+    if (this.isOpen) throw new LobbyError('This table starts by itself');
   }
 
   private assertHost(memberId: string): void {

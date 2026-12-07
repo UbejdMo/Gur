@@ -60,13 +60,13 @@ export function Setup({
             style={({ pressed }) => [styles.friends, pressed && styles.friendsPressed]}
             onPress={onOnline}
             accessibilityRole="button"
-            accessibilityLabel={pt.playFriends}
-            testID="play-friends"
+            accessibilityLabel={pt.playOnline}
+            testID="play-online"
           >
             <Text style={styles.friendsIcon}>♠♥</Text>
             <View style={styles.friendsText}>
-              <Text style={styles.friendsTitle}>{pt.playFriends}</Text>
-              <Text style={styles.friendsHint}>{pt.playFriendsHint}</Text>
+              <Text style={styles.friendsTitle}>{pt.playOnline}</Text>
+              <Text style={styles.friendsHint}>{pt.playOnlineHint}</Text>
             </View>
             <Text style={styles.friendsArrow}>›</Text>
           </Pressable>
