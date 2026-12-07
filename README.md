@@ -1,6 +1,6 @@
-# Gur
+# Gurik
 
-A closed-hand tile rummy game, played the way it is in Kosovo, for web, Android and iOS. "Gur" is Albanian for stone, which is what players call the tiles.
+Two games played the way they are in Kosovo, for web, Android and iOS: **Gur**, a closed-hand tile rummy game ("gur" is Albanian for stone, which is what players call the tiles), and **Pishpirik**, a card game. Play it at https://ubejdmo.github.io/Gur/.
 
 [![CI](https://github.com/UbejdMo/Gur/actions/workflows/ci.yml/badge.svg)](https://github.com/UbejdMo/Gur/actions/workflows/ci.yml)
 

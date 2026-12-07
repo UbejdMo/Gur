@@ -12,8 +12,8 @@ This is done once, by whoever owns the game. It takes about 15 minutes and costs
 ## 2. Google
 
 1. In the Supabase project, open **Authentication**, then **Sign In / Providers** (just "Providers" in some versions of the dashboard), and pick **Google**. Leave the page open: it shows a **Callback URL** (it looks like `https://<project>.supabase.co/auth/v1/callback`) that Google needs.
-2. Open the [Google Cloud console](https://console.cloud.google.com), create a project (any name, for example "Gur"), and open **Google Auth Platform**.
-3. **Branding**: app name "Gur" and your e-mail address. **Audience**: External.
+2. Open the [Google Cloud console](https://console.cloud.google.com), create a project (any name, for example "Gurik"), and open **Google Auth Platform**.
+3. **Branding**: app name "Gurik" and your e-mail address. **Audience**: External.
 4. **Clients > Create client**, type **Web application**:
    - **Authorized JavaScript origins**: `https://ubejdmo.github.io`
    - **Authorized redirect URIs**: the Callback URL from step 1
@@ -47,7 +47,7 @@ They go in two places:
 | The app         | `DEFAULT_SUPABASE_URL` and `DEFAULT_SUPABASE_KEY` in `apps/client/src/account/config.ts` |
 | The game server | `SUPABASE_URL` and `SUPABASE_KEY` in `render.yaml`                                       |
 
-Once that is merged, the web game shows **Sign in with Google** on its first screen, and the game server's address (opened in a browser) answers `Gur game server: ok (accounts on)`. If it still says `guests only`, the server was not made from `render.yaml`: add the two values by hand under **Environment** in the Render dashboard.
+Once that is merged, the web game shows **Sign in with Google** on its first screen, and the game server's address (opened in a browser) answers `Gurik game server: ok (accounts on)`. If it still says `guests only`, the server was not made from `render.yaml`: add the two values by hand under **Environment** in the Render dashboard.
 
 ## The database keeps itself up to date
 
