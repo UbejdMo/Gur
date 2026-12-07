@@ -94,3 +94,59 @@ test('a card dragged onto the table is played; let go off the table, it goes bac
   await expect(status).toContainText('You played');
   await expect(page.getByTestId('hand-card').filter({ has: page.getByLabel(name!) })).toHaveCount(0);
 });
+
+test('with a finger: a card taken out and brought back stays in the hand; dropped on the table it is played', async ({
+  browser,
+}, testInfo) => {
+  // Real touch events, as a phone sends them: the hand must keep the touch the whole way.
+  const context = await browser.newContext({ ...testInfo.project.use, hasTouch: true });
+  const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
+  const finger = (type: 'touchStart' | 'touchMove' | 'touchEnd', x: number, y: number) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  /** Moves the finger in small steps and checks the card stays under it. */
+  async function slide(card: ReturnType<Page['getByTestId']> | null, from: Point, to: Point) {
+    for (let i = 1; i <= 12; i++) {
+      const at = { x: from.x + ((to.x - from.x) * i) / 12, y: from.y + ((to.y - from.y) * i) / 12 };
+      await finger('touchMove', at.x, at.y);
+      if (card && i % 4 === 0) {
+        const box = (await card.boundingBox())!;
+        expect(Math.abs(box.x + box.width / 2 - at.x)).toBeLessThan(box.width * 0.6);
+        expect(Math.abs(box.y + box.height / 2 - at.y)).toBeLessThan(box.height * 0.6);
+      }
+    }
+  }
+  await open(page, '/pishpirik/play?mode=1v1&seconds=10&timer=0');
+  const status = page.getByTestId('status');
+  const hand = page.getByTestId('hand-card');
+  await expect(status).toContainText('Your turn', { timeout: 15_000 });
+  const deck = (await page.getByTestId('deck').boundingBox())!;
+  const table = { x: deck.x + deck.width * 2, y: deck.y + deck.height / 2 };
+
+  // out over the table and back to the hand: nothing is played, nothing is picked
+  const first = hand.nth(1);
+  const box = await settled(first);
+  const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await finger('touchStart', start.x, start.y);
+  await slide(first, start, table);
+  await slide(first, table, start);
+  await finger('touchEnd', start.x, start.y);
+  await expect(hand).toHaveCount(4);
+  await expect(page.getByTestId('play')).toHaveCount(0);
+  await expect(status).toContainText('Your turn');
+
+  // onto the table: played
+  const card = hand.nth(0);
+  const name = await card.getAttribute('aria-label');
+  const b = await settled(card);
+  const from = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  await finger('touchStart', from.x, from.y);
+  await slide(card, from, table);
+  await finger('touchEnd', table.x, table.y);
+  await expect(hand).toHaveCount(3);
+  await expect(status).toContainText('You played');
+  await expect(page.getByTestId('hand-card').filter({ has: page.getByLabel(name!) })).toHaveCount(0);
+  await context.close();
+});
+
+type Point = { x: number; y: number };
