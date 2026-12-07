@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentRef } from 'react';
-import { Animated, Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import type { LayoutChangeEvent } from 'react-native';
+import { Animated, Image, PanResponder, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import type { LayoutChangeEvent, ViewStyle } from 'react-native';
 import { JACK_PISHPIRIK_POINTS, PISHPIRIK_POINTS, seatsOf } from '@gur/pishpirik';
 import type { CardId, PishpirikKind, PlayerView } from '@gur/pishpirik';
-import { DragSource } from '@/components/DragSource';
 import { avatarColor, initialOf } from '@/components/PlayerPanel';
 import { SpeechBubble } from '@/components/SpeechBubble';
 import { TableChat } from '@/components/TableChat';
@@ -84,9 +83,13 @@ export function PishpirikTable({ model, onLeave }: Props) {
   const table = useRef<ComponentRef<typeof View>>(null);
   /** A card let go at this point plays if it lands on the table (and it is your turn); anywhere else it goes back. */
   const dropCard = useCallback(
-    (card: CardId, x: number, y: number) => {
-      table.current?.measureInWindow((left, top, width, height) => {
-        if (x >= left && x <= left + width && y >= top && y <= top + height) model.play(card);
+    (card: CardId, x: number, y: number, landed: (played: boolean) => void) => {
+      const box = table.current;
+      if (!box) return landed(false);
+      box.measureInWindow((left, top, width, height) => {
+        const on = x >= left && x <= left + width && y >= top && y <= top + height;
+        if (on && model.yourTurn) model.play(card);
+        landed(on && model.yourTurn);
       });
     },
     [model],
@@ -806,7 +809,17 @@ function Status({ model, pt, compact }: { model: PishpirikTableModel; pt: Pishpi
   );
 }
 
-/** Your cards, held in a fan like a real hand and dealt in from the table. Tap one to pick it (it rises), tap again or Play to play it. */
+/**
+ * Your cards, held in a fan like a real hand and dealt in from the table. Tap one to pick it (it
+ * rises), tap again or Play to play it.
+ *
+ * On your turn a card can also be dragged, the way Gur's rack drags a tile: the hand, not each
+ * card, follows the finger, so it sees every movement wherever it goes and the browser never takes
+ * the touch over (no scrolling, selecting or zooming on the hand). A press stays a tap until the
+ * finger moves; then that card is in the air. Let go on the table and it is played, and it stays
+ * where it landed until it is (online the server answers a moment later); let go anywhere else and
+ * it glides back into your hand.
+ */
 function Hand({
   model,
   cardWidth,
@@ -817,14 +830,80 @@ function Hand({
   model: PishpirikTableModel;
   cardWidth: number;
   pt: PishpirikStrings;
-  /** A card was dragged and let go at this point on the screen. */
-  onDrop: (card: CardId, x: number, y: number) => void;
+  /** A card was let go at this point on the screen; `landed` says whether it is being played. */
+  onDrop: (card: CardId, x: number, y: number, landed: (played: boolean) => void) => void;
   /** A card was picked up (true) or put down (false). */
   onLift: (lifted: boolean) => void;
 }) {
   const { view, selected } = model;
-  // The card in the air is drawn above the others.
+  // The card in the air (or waiting on the table to be played), drawn above the others.
   const [dragged, setDragged] = useState<CardId | null>(null);
+  const [pan] = useState(() => new Animated.ValueXY());
+  // Set at the very start of a press, so even a quick flick knows which card it moved.
+  const pressed = useRef<{ id: CardId; x: number; y: number } | null>(null);
+  // Each drag has its own number, so a late "go back" never moves a newer drag.
+  const drag = useRef(0);
+  // What the responder needs from the latest render; it is built once and never during a drag.
+  const live = useRef({ yourTurn: model.yourTurn, hand: view.hand, onDrop, onLift });
+  useLayoutEffect(() => {
+    live.current = { yourTurn: model.yourTurn, hand: view.hand, onDrop, onLift };
+  });
+
+  /* eslint-disable react-hooks/refs -- the refs are only read and written inside touch handlers,
+     which run outside render. */
+  const responder = useMemo(() => {
+    const home = (id: CardId, n: number) => {
+      Animated.spring(pan, { toValue: { x: 0, y: 0 }, useNativeDriver: false, speed: 24, bounciness: 5 }).start(
+        ({ finished }) => {
+          if (finished && drag.current === n) setDragged((d) => (d === id ? null : d));
+        },
+      );
+    };
+    const letGo = (x: number, y: number, over: boolean) => {
+      const from = pressed.current;
+      pressed.current = null;
+      if (!from) return;
+      const n = drag.current;
+      live.current.onLift(false);
+      pan.flattenOffset();
+      if (!over) return home(from.id, n);
+      live.current.onDrop(from.id, x, y, (played) => {
+        if (!played) return home(from.id, n);
+        // Waits where it landed; if it is somehow still in the hand a while later, it comes back.
+        setTimeout(() => {
+          if (drag.current === n && live.current.hand.includes(from.id)) home(from.id, n);
+        }, 2500);
+      });
+    };
+    return PanResponder.create({
+      // Runs first on every press (outermost first); the card underneath then marks itself.
+      onStartShouldSetPanResponderCapture: () => {
+        pressed.current = null;
+        return false;
+      },
+      // A tap stays a tap (the card's own press); once the finger moves, the drag takes over.
+      onMoveShouldSetPanResponderCapture: (_e, g) =>
+        pressed.current !== null && live.current.yourTurn && (Math.abs(g.dx) > 6 || Math.abs(g.dy) > 6),
+      onPanResponderGrant: (_e, g) => {
+        const from = pressed.current;
+        if (!from) return;
+        drag.current += 1;
+        pan.stopAnimation();
+        // The drag only starts after a few points: count the movement from where the press began.
+        pan.setOffset({ x: g.moveX - from.x, y: g.moveY - from.y });
+        pan.setValue({ x: 0, y: 0 });
+        setDragged(from.id);
+        live.current.onLift(true);
+      },
+      onPanResponderMove: Animated.event([null, { dx: pan.x, dy: pan.y }], { useNativeDriver: false }),
+      onPanResponderRelease: (_e, g) => letGo(g.moveX, g.moveY, true),
+      // Something else took the touch (a call, the system): the card goes back.
+      onPanResponderTerminate: () => letGo(0, 0, false),
+      onPanResponderTerminationRequest: () => false,
+    });
+  }, [pan]);
+  /* eslint-enable react-hooks/refs */
+
   const n = view.hand.length;
   const cardH = cardWidth * CARD_RATIO;
   const step = cardWidth * 0.64;
@@ -836,9 +915,10 @@ function Hand({
   const below = cardWidth * 0.2;
   return (
     <View style={[styles.handArea, { minHeight: cardH + lift + below }]}>
-      <View style={{ width, height: cardH + lift + below }} testID="hand">
+      <View {...responder.panHandlers} style={[styles.handGrip, { width, height: cardH + lift + below }]} testID="hand">
         {view.hand.map((id, i) => {
           const off = i - mid;
+          const inAir = dragged === id;
           return (
             <DealIn
               key={id}
@@ -847,18 +927,15 @@ function Hand({
               style={[
                 styles.handCard,
                 { left: i * step, top: lift + off * off * cardWidth * 0.03 },
-                dragged === id && styles.handCardLifted,
+                inAir && styles.handCardLifted,
               ]}
             >
-              {/* On your turn a card can also be dragged onto the table: the same as tapping it twice. */}
-              <DragSource
-                enabled={model.yourTurn}
-                onTap={() => model.tap(id)}
-                onDrop={(x, y) => onDrop(id, x, y)}
-                onDragChange={(up) => {
-                  setDragged(up ? id : null);
-                  onLift(up);
+              <Animated.View
+                onStartShouldSetResponderCapture={(e) => {
+                  pressed.current = { id, x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
+                  return false;
                 }}
+                style={inAir && [styles.handCardInAir, { transform: pan.getTranslateTransform() }]}
               >
                 <Card
                   id={id}
@@ -870,7 +947,7 @@ function Hand({
                   testID="hand-card"
                   style={{ transformOrigin: '50% 110%' }}
                 />
-              </DragSource>
+              </Animated.View>
             </DealIn>
           );
         })}
@@ -1238,6 +1315,11 @@ const styles = StyleSheet.create({
   handArea: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 4 },
   handCard: { position: 'absolute' },
   handCardLifted: { zIndex: 30, elevation: 30 },
+  // In the air the card lets the pointer through: letting go must not count as a tap on it, which
+  // a browser would otherwise send because the card is still under the finger.
+  handCardInAir: { opacity: 0.94, pointerEvents: 'none' },
+  // The browser never scrolls, selects or zooms where the cards are held.
+  handGrip: { touchAction: 'none', userSelect: 'none' } as ViewStyle,
   dropGlow: {
     ...StyleSheet.absoluteFill,
     borderRadius: 999,
