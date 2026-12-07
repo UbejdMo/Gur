@@ -4,7 +4,10 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   resolve: {
     // Tests run against the engine's source, so they need no build and point at real lines.
-    alias: { '@gur/engine': fileURLToPath(new URL('../../packages/engine/src/index.ts', import.meta.url)) },
+    alias: {
+      '@gur/engine': fileURLToPath(new URL('../../packages/engine/src/index.ts', import.meta.url)),
+      '@gur/pishpirik': fileURLToPath(new URL('../../packages/pishpirik/src/index.ts', import.meta.url)),
+    },
   },
   test: {
     include: ['test/**/*.test.ts'],

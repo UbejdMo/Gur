@@ -1,0 +1,104 @@
+/** All the Pishpirik lobbies on this server, found by their code. Gur's lobbies are kept apart (../lobbies.ts). */
+import { randomUUID } from 'node:crypto';
+import type { Rng } from '@gur/pishpirik';
+import { CODE_LENGTH, normalizeCode } from '../lobbies';
+import { LobbyError, realScheduler } from '../lobby';
+import type { Scheduler } from '../lobby';
+import { PishpirikLobby } from './lobby';
+import type { PishpirikLobbyConfig } from './lobby';
+
+/** The same easy-to-read letters as Gur's codes: no O/0, no I/1/L. */
+const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+export interface PishpirikLobbiesConfig {
+  rng?: Rng;
+  scheduler?: Scheduler;
+  /** The most lobbies kept at once; a new one is refused beyond that. */
+  maxLobbies?: number;
+  /** A lobby with no connected player is thrown away after this long. */
+  emptyTtlMs?: number;
+  /** Passed on to every lobby (bot speed and other timings). */
+  lobby?: Pick<PishpirikLobbyConfig, 'botDelayMs' | 'awayDelayMs' | 'nextRoundDelayMs'>;
+  /** A code that is already taken by a lobby of another game (Gur), so the two never share a code. */
+  takenElsewhere?: (code: string) => boolean;
+  /** Called when a lobby changed, so its players can be sent the new state. */
+  onChange: (lobby: PishpirikLobby) => void;
+}
+
+export class PishpirikLobbies {
+  private readonly byCode = new Map<string, PishpirikLobby>();
+  private readonly rng: Rng;
+  private readonly scheduler: Scheduler;
+  private readonly maxLobbies: number;
+  private readonly emptyTtlMs: number;
+
+  constructor(private readonly config: PishpirikLobbiesConfig) {
+    this.rng = config.rng ?? Math.random;
+    this.scheduler = config.scheduler ?? realScheduler;
+    this.maxLobbies = config.maxLobbies ?? 500;
+    this.emptyTtlMs = config.emptyTtlMs ?? 10 * 60_000;
+  }
+
+  get size(): number {
+    return this.byCode.size;
+  }
+
+  has(code: string): boolean {
+    return this.byCode.has(code);
+  }
+
+  create(): PishpirikLobby {
+    this.sweep();
+    if (this.byCode.size >= this.maxLobbies)
+      throw new LobbyError('The server is full right now. Please try again later');
+    const code = this.freeCode();
+    const lobby: PishpirikLobby = new PishpirikLobby({
+      ...this.config.lobby,
+      code,
+      rng: this.rng,
+      scheduler: this.scheduler,
+      newId: randomUUID,
+      onChange: () => this.changed(lobby),
+    });
+    this.byCode.set(code, lobby);
+    return lobby;
+  }
+
+  find(rawCode: unknown): PishpirikLobby {
+    const lobby = this.byCode.get(normalizeCode(rawCode));
+    if (!lobby) throw new LobbyError('No lobby has that code. Check it and try again');
+    return lobby;
+  }
+
+  /** Throws away lobbies everybody left, and lobbies nobody has been connected to for a long time. */
+  sweep(): void {
+    for (const lobby of [...this.byCode.values()]) {
+      if (lobby.abandoned || lobby.emptyFor() >= this.emptyTtlMs) this.remove(lobby);
+    }
+  }
+
+  /** Stops every lobby's clock: for shutting the server down. */
+  dispose(): void {
+    for (const lobby of [...this.byCode.values()]) this.remove(lobby);
+  }
+
+  private changed(lobby: PishpirikLobby): void {
+    // A lobby still being built (its first player is joining) is not in the map yet.
+    if (!this.byCode.has(lobby.code)) return;
+    if (lobby.abandoned) this.remove(lobby);
+    else this.config.onChange(lobby);
+  }
+
+  private remove(lobby: PishpirikLobby): void {
+    lobby.dispose();
+    this.byCode.delete(lobby.code);
+  }
+
+  private freeCode(): string {
+    for (;;) {
+      let code = '';
+      for (let i = 0; i < CODE_LENGTH; i++) code += CODE_ALPHABET[Math.floor(this.rng() * CODE_ALPHABET.length)];
+      if (!this.byCode.has(code) && !this.config.takenElsewhere?.(code)) return code;
+    }
+  }
+}

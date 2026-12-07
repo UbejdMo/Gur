@@ -19,6 +19,8 @@ import type {
   LobbyState,
   News,
 } from '@gur/server/protocol';
+import type { PishpirikClientToServerEvents, PishpirikLobbySettings, PishpirikLobbyState } from '@gur/server/pishpirik';
+import type { CardId } from '@gur/pishpirik';
 import { account } from '@/account';
 import { serverUrl } from './config';
 import { strings, translateRefusal } from '@/i18n';
@@ -356,3 +358,204 @@ export class Connection {
 
 /** The app's one connection. A signed-in player's token goes along when they open or join a lobby. */
 export const online = new Connection(undefined, undefined, undefined, () => account.token());
+
+// ---------- Pishpirik ----------
+
+export type PishpirikSnapshot = {
+  status: OnlineStatus;
+  /** The Pishpirik lobby you are in, as the server last described it; null when you are in none. */
+  lobby: PishpirikLobbyState | null;
+  /** Server clock minus this device's clock, in milliseconds: countdowns use it. */
+  clockOffset: number;
+  /** Why you are no longer in your lobby, when the server said so. */
+  notice: string | null;
+  /** The chat at your table, oldest first. */
+  chat: readonly TableLine[];
+};
+
+const PISHPIRIK_SESSION_KEY = 'gur.pishpirik.session';
+
+/**
+ * The app's line to Pishpirik on the game server: its own namespace (`/pishpirik`), so Gur's
+ * `Connection` above is untouched. It keeps the same habits: one line for the whole app, a
+ * session remembered between visits, back in your seat after a dropped connection.
+ *
+ * Refusals come back in the server's English: Pishpirik's screens translate them, with their
+ * own words first (src/pishpirik/strings.ts) and Gur's refusals after.
+ */
+export class PishpirikConnection {
+  private socket: SocketLike | null = null;
+  private session: Session | null = null;
+  private snapshot: PishpirikSnapshot = { status: 'idle', lobby: null, clockOffset: 0, notice: null, chat: [] };
+  private readonly listeners = new Set<() => void>();
+
+  constructor(
+    private readonly connect: () => SocketLike = () =>
+      io(`${serverUrl()}/pishpirik`, { transports: ['websocket'] }) as unknown as SocketLike,
+    private readonly store: SessionStore = defaultStore,
+    private readonly now: () => number = Date.now,
+    /** The sign-in token of a player with an account, or null for a guest. */
+    private readonly getToken: () => Promise<string | null> = async () => null,
+  ) {}
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  get = (): PishpirikSnapshot => this.snapshot;
+
+  /** The name you last played under (shared with Gur), to fill the name box. */
+  savedName(): string {
+    return this.store.get(NAME_KEY) ?? '';
+  }
+
+  hasSavedSession(): boolean {
+    return this.readSession() !== null;
+  }
+
+  async create(name: string, settings?: Partial<PishpirikLobbySettings>): Promise<Ack<{ code: string }>> {
+    this.store.set(NAME_KEY, name.trim());
+    const answer = await this.request<{ code: string; memberId: string }>(
+      'create',
+      await this.signed({ name, settings }),
+    );
+    if (answer.ok) this.keep({ code: answer.code, memberId: answer.memberId });
+    return answer;
+  }
+
+  async join(code: string, name: string): Promise<Ack<{ code: string }>> {
+    this.store.set(NAME_KEY, name.trim());
+    const answer = await this.request<{ code: string; memberId: string }>('join', await this.signed({ code, name }));
+    if (answer.ok) this.keep({ code: answer.code, memberId: answer.memberId });
+    return answer;
+  }
+
+  /** Goes back into the lobby from an earlier visit, if it is still there. */
+  async resume(): Promise<boolean> {
+    const session = this.readSession();
+    if (!session) return false;
+    this.session = session;
+    const answer = await this.request('rejoin', session);
+    if (!answer.ok) this.forget(null);
+    return answer.ok;
+  }
+
+  settings(change: Partial<PishpirikLobbySettings>): Promise<Ack> {
+    return this.request('settings', change);
+  }
+
+  start(): Promise<Ack> {
+    return this.request('start');
+  }
+
+  play(card: CardId): Promise<Ack> {
+    return this.request('play', { card });
+  }
+
+  showHidden(): Promise<Ack> {
+    return this.request('showHidden');
+  }
+
+  next(): Promise<Ack> {
+    return this.request('next');
+  }
+
+  say(text: string): Promise<Ack> {
+    return this.request('say', { text });
+  }
+
+  async report(chatId: string, why: string, note: string, alsoBlock: boolean): Promise<Ack> {
+    return this.request('report', await this.signed({ chatId, why, note, alsoBlock }));
+  }
+
+  /** Leaves the lobby for good and hangs up. */
+  async leave(): Promise<void> {
+    if (this.socket?.connected) await this.request('leave');
+    this.forget(null);
+    this.socket?.disconnect();
+    this.socket = null;
+    this.update({ status: 'idle' });
+  }
+
+  private open(): SocketLike {
+    if (this.socket) return this.socket;
+    const socket = this.connect();
+    this.socket = socket;
+    this.update({ status: 'connecting' });
+    socket.on('connect', () => {
+      this.update({ status: 'online' });
+      // Back after a dropped connection: take the seat again.
+      const session = this.session;
+      if (session && this.snapshot.lobby) {
+        socket.emit('rejoin', session, (answer: Ack) => {
+          if (!answer.ok && this.session === session) this.forget(strings().connection.noLongerIn);
+        });
+      }
+    });
+    socket.on('disconnect', () => {
+      if (this.socket === socket) this.update({ status: 'offline' });
+    });
+    socket.on('state', (lobby: PishpirikLobbyState) => {
+      this.update({ lobby, clockOffset: lobby.now - this.now(), notice: null });
+    });
+    socket.on('chat', (update: { lines: ChatLine[]; reset?: boolean }) => {
+      const incoming = (update.lines ?? []).map((line) => ({ ...line, fresh: !update.reset }));
+      const known = update.reset ? [] : this.snapshot.chat;
+      const byId = new Map<number, TableLine>();
+      for (const line of [...known, ...incoming]) byId.set(line.id, line);
+      this.update({ chat: [...byId.values()].sort((a, b) => a.id - b.id).slice(-CHAT_KEPT) });
+    });
+    return socket;
+  }
+
+  /** Sends a request and waits for the server's answer. Never throws: no answer is an answer too. */
+  private request<T = unknown>(event: keyof PishpirikClientToServerEvents, payload?: unknown): Promise<Ack<T>> {
+    const socket = this.open();
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => resolve({ ok: false, error: strings().connection.noAnswer }), ANSWER_TIMEOUT_MS);
+      const reply = (answer: Ack<T>) => {
+        clearTimeout(timer);
+        resolve(answer);
+      };
+      if (payload === undefined) socket.emit(event, reply);
+      else socket.emit(event, payload, reply);
+    });
+  }
+
+  private async signed<T extends object>(payload: T): Promise<T & { token?: string }> {
+    this.open();
+    const token = await this.getToken().catch(() => null);
+    return token ? { ...payload, token } : payload;
+  }
+
+  private keep(session: Session): void {
+    this.session = session;
+    this.store.set(PISHPIRIK_SESSION_KEY, JSON.stringify(session));
+  }
+
+  private forget(notice: string | null): void {
+    this.session = null;
+    this.store.set(PISHPIRIK_SESSION_KEY, null);
+    this.update({ lobby: null, notice, chat: [] });
+  }
+
+  private readSession(): Session | null {
+    try {
+      const saved = JSON.parse(this.store.get(PISHPIRIK_SESSION_KEY) ?? 'null') as Partial<Session> | null;
+      return saved && typeof saved.code === 'string' && typeof saved.memberId === 'string'
+        ? { code: saved.code, memberId: saved.memberId }
+        : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private update(change: Partial<PishpirikSnapshot>): void {
+    this.snapshot = { ...this.snapshot, ...change };
+    for (const listener of [...this.listeners]) listener();
+  }
+}
+
+/** The app's one line to Pishpirik. A signed-in player's token goes along when they open or join a lobby. */
+export const pishpirikOnline = new PishpirikConnection(undefined, undefined, undefined, () => account.token());
