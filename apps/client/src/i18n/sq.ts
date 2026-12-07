@@ -49,13 +49,24 @@ export const sq: Strings = {
     online: 'Luaj online',
     onlineHint: 'Luaj me lojtarë të tjerë',
     tipFullscreen:
-      'Për tavolinën më të madhe, luaj në ekran të plotë (butoni lart majtas). Ose shto Gur në ekranin kryesor nga menyja e shfletuesit: atëherë hapet si aplikacion, pa shiritin e adresës.',
+      'Për tavolinën më të madhe, luaj në ekran të plotë (butoni lart majtas). Ose shto Gurik në ekranin kryesor nga menyja e shfletuesit: atëherë hapet si aplikacion, pa shiritin e adresës.',
     tipInstall:
-      'Për një tavolinë më të madhe, shto Gur në ekranin kryesor: prek Share, pastaj "Add to Home Screen". Atëherë hapet si aplikacion, pa shiritin e adresës.',
+      'Për një tavolinë më të madhe, shto Gurik në ekranin kryesor: prek Share, pastaj "Add to Home Screen". Atëherë hapet si aplikacion, pa shiritin e adresës.',
     about:
       'Lojë falas remi me gurë për 2 deri në 4 lojtarë. Luaj kundër kompjuterit, me shokë me kod dhome, ose online me lojtarë të tjerë.',
     privacy: 'Politika e privatësisë',
     terms: 'Kushtet e përdorimit',
+  },
+
+  chooser: {
+    tagline: 'Letra e gurë, si në Kosovë',
+    pick: 'Zgjidh një lojë',
+    pishpirikHint: 'Loja me letra, për 2 deri në 4',
+    gurHint: 'Remi me gurë, për 2 deri në 4',
+    play: 'Luaj',
+    about: 'Dy lojëra falas nga Kosova. Luaj kundër kompjuterit ose me shokë. Një llogari për të dyja.',
+    back: 'Gurik',
+    backLabel: 'Kthehu te lojërat',
   },
 
   botsSetup: {

@@ -165,7 +165,7 @@ export default function Friends() {
         onPress={() => {
           setError(null);
           if (step === 'join') setStep('choose');
-          else router.replace('/');
+          else router.replace('/gur');
         }}
         style={styles.secondary}
       >

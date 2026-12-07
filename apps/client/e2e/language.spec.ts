@@ -6,7 +6,7 @@ test('an Albanian browser gets the game in Albanian; the switch changes it, and 
   const context = await browser.newContext({ ...testInfo.project.use, locale: 'sq-AL' });
   await context.addInitScript(() => Object.assign(window, { __GUR_ACCOUNTS__: null }));
   const page = await context.newPage();
-  await page.goto('/');
+  await page.goto('/gur');
   await expect(page.getByRole('button', { name: 'Luaj kundër kompjuterit' })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'sq');
 

@@ -3,22 +3,28 @@ import { expect, test } from '@playwright/test';
 // The privacy policy and the terms are plain pages next to the game (public/*.html):
 // they must open by their own address, without the game's code, and be linked from its first screen.
 
-test('the first screen says what Gur is and links to the privacy policy and the terms', async ({ page }) => {
+test('the first page says what Gurik is and links to the privacy policy and the terms', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByText(/free tile rummy game for 2 to 4 players/)).toBeVisible();
+  await expect(page.getByText(/Two free Kosovo games/)).toBeVisible();
 
   await page.getByRole('link', { name: 'Privacy policy' }).click();
   await expect(page).toHaveURL(/\/privacy(\.html)?$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Privacy policy' })).toBeVisible();
 
   // and back to the game
-  await page.getByRole('link', { name: '← Gur' }).click();
-  await expect(page.getByRole('button', { name: 'Play with friends' })).toBeVisible();
+  await page.getByRole('link', { name: '← Gurik' }).click();
+  await expect(page.getByRole('button', { name: 'Pishpirik' })).toBeVisible();
 
   await page.getByRole('link', { name: 'Terms of service' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Terms of service' })).toBeVisible();
   await page.getByRole('link', { name: 'Privacy policy' }).last().click();
   await expect(page.getByRole('heading', { level: 1, name: 'Privacy policy' })).toBeVisible();
+});
+
+test("Gur's own first screen links to them too", async ({ page }) => {
+  await page.goto('/gur');
+  await expect(page.getByText(/free tile rummy game for 2 to 4 players/)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Privacy policy' })).toBeVisible();
 });
 
 test('the two pages answer by their own address and say what they must', async ({ page, request }) => {
@@ -30,7 +36,13 @@ test('the two pages answer by their own address and say what they must', async (
   }
 
   await page.goto('/privacy.html');
-  for (const heading of ['What Gur keeps', 'What other players can see', 'Who stores it', 'Your choices', 'Contact']) {
+  for (const heading of [
+    'What Gurik keeps',
+    'What other players can see',
+    'Who stores it',
+    'Your choices',
+    'Contact',
+  ]) {
     await expect(page.getByRole('heading', { name: new RegExp(heading) })).toBeVisible();
   }
   await expect(page.getByText(/not used for\s+advertising/)).toBeVisible();

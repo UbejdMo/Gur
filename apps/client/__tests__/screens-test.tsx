@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
-import Home from '@/app/index';
+import Gurik from '@/app/index';
+import Home from '@/app/gur';
 import { Table } from '@/components/Table';
 import { Linking, StyleSheet } from 'react-native';
 import { DiscardRow } from '@/components/DiscardRow';
@@ -14,7 +15,45 @@ beforeEach(() => {
   localStorage.clear();
 });
 
+describe('Gurik, the first page', () => {
+  it('shows the two games side by side: Pishpirik on the left, Gur on the right', async () => {
+    await render(<Gurik />);
+    expect(screen.getByRole('header', { name: 'Gurik' })).toBeOnTheScreen();
+    const doors = screen.getAllByRole('button').filter((b) => /^game-/.test(b.props.testID ?? ''));
+    expect(doors.map((d) => d.props.testID)).toEqual(['game-pishpirik', 'game-gur']);
+    expect(screen.getByRole('button', { name: 'Pishpirik' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Gur' })).toBeOnTheScreen();
+    // the ways to play each game are behind its door, not on this page
+    expect(screen.queryByRole('button', { name: 'Play against bots' })).toBeNull();
+  });
+
+  it('opens each game', async () => {
+    const { router } = jest.requireMock('expo-router') as { router: { push: jest.Mock } };
+    await render(<Gurik />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Pishpirik' }));
+    expect(router.push).toHaveBeenLastCalledWith('/pishpirik');
+    await fireEvent.press(screen.getByRole('button', { name: 'Gur' }));
+    expect(router.push).toHaveBeenLastCalledWith('/gur');
+  });
+
+  it('says what Gurik is and links to the privacy policy and the terms', async () => {
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    await render(<Gurik />);
+    expect(screen.getByText(/Two free Kosovo games/)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('link', { name: 'Privacy policy' }));
+    expect(open).toHaveBeenLastCalledWith('https://ubejdmo.github.io/Gur/privacy.html');
+    open.mockRestore();
+  });
+});
+
 describe('Home', () => {
+  it('goes back to the games from the top bar', async () => {
+    const { router } = jest.requireMock('expo-router') as { router: { replace: jest.Mock } };
+    await render(<Home />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Back to the games' }));
+    expect(router.replace).toHaveBeenCalledWith('/');
+  });
+
   it('shows the name of the game and the three ways to play, as tiles', async () => {
     await render(<Home />);
     expect(screen.getByRole('header', { name: 'Gur' })).toBeOnTheScreen();

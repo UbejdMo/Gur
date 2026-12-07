@@ -4,7 +4,7 @@ import type { Locator, Page } from '@playwright/test';
 // The web build is a single-page app: open it from the home page, the way players arrive.
 // The tests let the bots take 1 second a turn, the shortest there is.
 async function startGame(page: Page) {
-  await page.goto('/');
+  await page.goto('/gur');
   await page.getByRole('button', { name: 'Play against bots' }).click();
   await page.getByRole('radio', { name: '1 second' }).click();
   await page.getByRole('button', { name: 'Start the game' }).click();
@@ -47,7 +47,7 @@ async function drag(page: Page, from: Locator, to: { x: number; y: number }) {
 test('home starts a game against bots, with the options asked first; the game can be left', async ({
   page,
 }, testInfo) => {
-  await page.goto('/');
+  await page.goto('/gur');
   await expect(page.getByRole('heading', { name: 'Gur' })).toBeVisible();
   // the three ways to play fit on the first screen without scrolling
   for (const name of ['Play against bots', 'Play with friends', 'Play online']) {
@@ -80,7 +80,7 @@ test('home starts a game against bots, with the options asked first; the game ca
 });
 
 test('can be added to a home screen, where it opens full screen', async ({ page, request }) => {
-  await page.goto('/');
+  await page.goto('/gur');
   const href = await page.locator('link[rel="manifest"]').getAttribute('href');
   const manifest = (await (await request.get(new URL(href!, page.url()).toString())).json()) as {
     display: string;
@@ -95,7 +95,7 @@ test('can be added to a home screen, where it opens full screen', async ({ page,
 });
 
 test('offers full screen where the browser can do it', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/gur');
   const supported = await page.evaluate(() => document.fullscreenEnabled);
   test.skip(!supported, 'this browser cannot go full screen');
   await expect(page.getByRole('button', { name: 'Full screen' })).toBeVisible();

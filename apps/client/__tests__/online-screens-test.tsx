@@ -3,7 +3,7 @@ import { createGameWithDeal, discard, nextRound, playerView, timeoutMove } from 
 import type { Game, PlayerView } from '@gur/engine';
 import type { Ack, LobbyState } from '@gur/server/protocol';
 import Friends from '@/app/friends';
-import Home from '@/app/index';
+import Home from '@/app/gur';
 import { LobbyRoom } from '@/components/LobbyRoom';
 import { OnlineTable } from '@/components/OnlineTable';
 import { ResultsOverlay } from '@/components/ResultsOverlay';
@@ -206,7 +206,7 @@ describe('Play with friends', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
     expect(screen.getByRole('button', { name: 'Create a lobby' })).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
-    expect(mocks().router.replace).toHaveBeenCalledWith('/');
+    expect(mocks().router.replace).toHaveBeenCalledWith('/gur');
   });
 
   it('remembers your name, opens a lobby and goes to it', async () => {

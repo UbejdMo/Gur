@@ -8,7 +8,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   const baseUrl = process.env.EXPO_BASE_URL;
   return {
     ...config,
-    name: config.name ?? 'Gur',
+    name: config.name ?? 'Gurik',
     slug: config.slug ?? 'gur',
     experiments: { ...config.experiments, ...(baseUrl ? { baseUrl } : {}) },
   };
