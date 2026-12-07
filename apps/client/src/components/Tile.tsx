@@ -52,7 +52,13 @@ export function Tile({
 
   // The dot under the number is filled with the tile's colour: a second, bigger patch of
   // colour that tells red from yellow or blue from black even on a small tile.
-  const ink = tile.printedJoker ? (themeId === 'classic' ? colors.star : palette.red) : (themeId === 'classic' ? tileInk[tile.color!] : palette.tileInk[tile.color!]);
+  const ink = tile.printedJoker
+    ? themeId === 'classic'
+      ? colors.star
+      : palette.red
+    : themeId === 'classic'
+      ? tileInk[tile.color!]
+      : palette.tileInk[tile.color!];
   const face = (
     <>
       {tile.printedJoker ? (
@@ -72,7 +78,11 @@ export function Tile({
     small && styles.small,
     sized?.box,
     gone && styles.gone,
-    themeId !== 'classic' && { backgroundColor: gone ? palette.gone : palette.tile, backgroundImage: 'none', borderColor: palette.edge },
+    themeId !== 'classic' && {
+      backgroundColor: gone ? palette.gone : palette.tile,
+      backgroundImage: 'none',
+      borderColor: palette.edge,
+    },
     wild && styles.wild,
     selected && styles.selected,
   ];

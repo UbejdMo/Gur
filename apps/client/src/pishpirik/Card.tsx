@@ -70,7 +70,18 @@ type Props = {
   style?: StyleProp<ViewStyle>;
 };
 
-export function Card({ id, width, selected, rotate = 0, onPress, hoverLift, disabled, testID, style, themeId = 'classic' }: Props) {
+export function Card({
+  id,
+  width,
+  selected,
+  rotate = 0,
+  onPress,
+  hoverLift,
+  disabled,
+  testID,
+  style,
+  themeId = 'classic',
+}: Props) {
   const palette = palettes[themeId];
   const pt = usePT();
   const height = Math.round(width * CARD_RATIO);
@@ -83,13 +94,22 @@ export function Card({ id, width, selected, rotate = 0, onPress, hoverLift, disa
       { rotate: `${rotate}deg` },
     ],
   });
-  const body = id === undefined ? <CardBack width={width} themeId={themeId} /> : <CardFace id={id} width={width} height={height} themeId={themeId} />;
+  const body =
+    id === undefined ? (
+      <CardBack width={width} themeId={themeId} />
+    ) : (
+      <CardFace id={id} width={width} height={height} themeId={themeId} />
+    );
   const label = id === undefined ? pt.hiddenCard : cardLabel(id, pt);
   const outer = (hovered: boolean) => [
     styles.card,
     box(hovered),
     id === undefined ? styles.backCard : styles.faceCard,
-    themeId !== 'classic' && { backgroundImage: 'none', backgroundColor: id === undefined ? palette.back : palette.face, borderColor: palette.edge },
+    themeId !== 'classic' && {
+      backgroundImage: 'none',
+      backgroundColor: id === undefined ? palette.back : palette.face,
+      borderColor: palette.edge,
+    },
     hovered && !selected && styles.hovered,
     selected && styles.selected,
     style,
@@ -261,7 +281,18 @@ function CardFace({ id, width, height, themeId }: { id: CardId; width: number; h
       </View>
     );
   } else if (court) {
-    middle = <CourtPanel rank={rank} label={label} symbol={symbol} ink={ink} red={red} width={width} height={height} themeId={themeId} />;
+    middle = (
+      <CourtPanel
+        rank={rank}
+        label={label}
+        symbol={symbol}
+        ink={ink}
+        red={red}
+        width={width}
+        height={height}
+        themeId={themeId}
+      />
+    );
   } else if (rank === 1) {
     // The ace: one large suit inside a fine double ring.
     const ring = width * 0.62;
@@ -347,8 +378,15 @@ function CourtPanel({
 }) {
   const palette = palettes[themeId];
   const jack = rank === 11;
-  const tint = themeId === 'classic' ? (jack ? cardColors.goldTint : red ? cardColors.redTint : cardColors.blackTint) : palette.court;
-  const frame = jack ? (themeId === 'classic' ? cardColors.goldDeep : themeId === 'royalGold' || themeId === 'kosovo' ? '#795018' : palette.accent) : ink;
+  const tint =
+    themeId === 'classic' ? (jack ? cardColors.goldTint : red ? cardColors.redTint : cardColors.blackTint) : palette.court;
+  const frame = jack
+    ? themeId === 'classic'
+      ? cardColors.goldDeep
+      : themeId === 'royalGold' || themeId === 'kosovo'
+        ? '#795018'
+        : palette.accent
+    : ink;
   const inset = { left: width * 0.23, right: width * 0.23, top: height * 0.07, bottom: height * 0.07 };
   const letter = Math.round(width * 0.22);
   const suitSize = Math.round(width * 0.13);
@@ -482,9 +520,46 @@ export function CardBack({ width, themeId = 'classic' }: { width: number; themeI
   if (themeId !== 'classic') {
     const national = themeId === 'kosovo' || themeId === 'eagle' || themeId === 'royalGold';
     return (
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: palette.back, margin: 2, borderWidth: 1, borderColor: palette.accent, borderRadius: width * 0.07, alignItems: 'center', justifyContent: 'center' }]}>
-        <View style={{ position: 'absolute', top: width * 0.08, bottom: width * 0.08, left: width * 0.08, right: width * 0.08, borderWidth: 1, borderColor: palette.accent, borderRadius: width * 0.05 }} />
-        {national ? <Image source={{ uri: themeId === 'kosovo' ? kosovoMark : eagleMark }} resizeMode="contain" style={{ width: width * 0.63, height: width * 0.73, ...(themeId === 'royalGold' ? { tintColor: palette.accent } : {}) }} /> : <Text style={{ color: palette.accent, fontSize: width * 0.45 }}>{themeId === 'obsidian' ? '✦' : '✥'}</Text>}
+      <View
+        pointerEvents="none"
+        style={[
+          StyleSheet.absoluteFill,
+          {
+            backgroundColor: palette.back,
+            margin: 2,
+            borderWidth: 1,
+            borderColor: palette.accent,
+            borderRadius: width * 0.07,
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+        ]}
+      >
+        <View
+          style={{
+            position: 'absolute',
+            top: width * 0.08,
+            bottom: width * 0.08,
+            left: width * 0.08,
+            right: width * 0.08,
+            borderWidth: 1,
+            borderColor: palette.accent,
+            borderRadius: width * 0.05,
+          }}
+        />
+        {national ? (
+          <Image
+            source={{ uri: themeId === 'kosovo' ? kosovoMark : eagleMark }}
+            resizeMode="contain"
+            style={{
+              width: width * 0.63,
+              height: width * 0.73,
+              ...(themeId === 'royalGold' ? { tintColor: palette.accent } : {}),
+            }}
+          />
+        ) : (
+          <Text style={{ color: palette.accent, fontSize: width * 0.45 }}>{themeId === 'obsidian' ? '✦' : '✥'}</Text>
+        )}
       </View>
     );
   }
