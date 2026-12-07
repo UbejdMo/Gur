@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ComponentRef } from 'react';
 import { Animated, Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import type { LayoutChangeEvent } from 'react-native';
 import { JACK_PISHPIRIK_POINTS, PISHPIRIK_POINTS, seatsOf } from '@gur/pishpirik';
 import type { CardId, PishpirikKind, PlayerView } from '@gur/pishpirik';
+import { DragSource } from '@/components/DragSource';
 import { avatarColor, initialOf } from '@/components/PlayerPanel';
 import { SpeechBubble } from '@/components/SpeechBubble';
 import { TableChat } from '@/components/TableChat';
@@ -77,6 +79,18 @@ export function PishpirikTable({ model, onLeave }: Props) {
   const short = landscape && H < 560;
   const [confirmLeave, setConfirmLeave] = useState(false);
   const moment = usePishpirikMoment(model, 1800);
+  // A card from your hand in the air: the felt lights up where it can be dropped.
+  const [lifted, setLifted] = useState(false);
+  const table = useRef<ComponentRef<typeof View>>(null);
+  /** A card let go at this point plays if it lands on the table (and it is your turn); anywhere else it goes back. */
+  const dropCard = useCallback(
+    (card: CardId, x: number, y: number) => {
+      table.current?.measureInWindow((left, top, width, height) => {
+        if (x >= left && x <= left + width && y >= top && y <= top + height) model.play(card);
+      });
+    },
+    [model],
+  );
   // Online: what each player just said pops up over their place.
   const { speech } = useTableChat(model.chat?.table ?? NO_TABLE, model.chat?.lines ?? NO_LINES);
   const shake = useShake(moment?.id ?? null);
@@ -133,6 +147,7 @@ export function PishpirikTable({ model, onLeave }: Props) {
       <View style={styles.roomLight} pointerEvents="none" />
       <Animated.View style={[styles.tableZone, short && styles.tableZoneShort, { transform: [{ translateX: shake }] }]}>
         <View
+          ref={table}
           style={[
             styles.table3d,
             { transform: [{ perspective: 1400 }, { rotateX: `${tableTilt(landscape, short)}deg` }] },
@@ -178,6 +193,7 @@ export function PishpirikTable({ model, onLeave }: Props) {
                   </View>
                 )}
                 {moment && <Flash key={moment.id} strength={moment.kind === 'jack' ? 0.7 : 0.5} />}
+                {lifted && <View style={styles.dropGlow} pointerEvents="none" testID="drop-here" />}
               </View>
             </View>
           </View>
@@ -223,7 +239,7 @@ export function PishpirikTable({ model, onLeave }: Props) {
           />
           <Status model={model} pt={pt} compact={short} />
         </View>
-        <Hand model={model} cardWidth={handWidth} pt={pt} />
+        <Hand model={model} cardWidth={handWidth} pt={pt} onDrop={dropCard} onLift={setLifted} />
       </View>
 
       {(view.status === 'roundOver' || view.status === 'over') && <Results model={model} onHome={onLeave} />}
@@ -791,8 +807,24 @@ function Status({ model, pt, compact }: { model: PishpirikTableModel; pt: Pishpi
 }
 
 /** Your cards, held in a fan like a real hand and dealt in from the table. Tap one to pick it (it rises), tap again or Play to play it. */
-function Hand({ model, cardWidth, pt }: { model: PishpirikTableModel; cardWidth: number; pt: PishpirikStrings }) {
+function Hand({
+  model,
+  cardWidth,
+  pt,
+  onDrop,
+  onLift,
+}: {
+  model: PishpirikTableModel;
+  cardWidth: number;
+  pt: PishpirikStrings;
+  /** A card was dragged and let go at this point on the screen. */
+  onDrop: (card: CardId, x: number, y: number) => void;
+  /** A card was picked up (true) or put down (false). */
+  onLift: (lifted: boolean) => void;
+}) {
   const { view, selected } = model;
+  // The card in the air is drawn above the others.
+  const [dragged, setDragged] = useState<CardId | null>(null);
   const n = view.hand.length;
   const cardH = cardWidth * CARD_RATIO;
   const step = cardWidth * 0.64;
@@ -812,18 +844,33 @@ function Hand({ model, cardWidth, pt }: { model: PishpirikTableModel; cardWidth:
               key={id}
               index={i}
               from={{ x: (mid - i) * step, y: -cardH * 2.2 }}
-              style={[styles.handCard, { left: i * step, top: lift + off * off * cardWidth * 0.03 }]}
+              style={[
+                styles.handCard,
+                { left: i * step, top: lift + off * off * cardWidth * 0.03 },
+                dragged === id && styles.handCardLifted,
+              ]}
             >
-              <Card
-                id={id}
-                width={cardWidth}
-                rotate={off * spread}
-                selected={selected === id}
-                hoverLift
-                onPress={() => model.tap(id)}
-                testID="hand-card"
-                style={{ transformOrigin: '50% 110%' }}
-              />
+              {/* On your turn a card can also be dragged onto the table: the same as tapping it twice. */}
+              <DragSource
+                enabled={model.yourTurn}
+                onTap={() => model.tap(id)}
+                onDrop={(x, y) => onDrop(id, x, y)}
+                onDragChange={(up) => {
+                  setDragged(up ? id : null);
+                  onLift(up);
+                }}
+              >
+                <Card
+                  id={id}
+                  width={cardWidth}
+                  rotate={off * spread}
+                  selected={selected === id}
+                  hoverLift
+                  onPress={() => model.tap(id)}
+                  testID="hand-card"
+                  style={{ transformOrigin: '50% 110%' }}
+                />
+              </DragSource>
             </DealIn>
           );
         })}
@@ -1190,6 +1237,16 @@ const styles = StyleSheet.create({
   statusError: { color: ink.danger, fontSize: 13, fontWeight: '700' },
   handArea: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 4 },
   handCard: { position: 'absolute' },
+  handCardLifted: { zIndex: 30, elevation: 30 },
+  dropGlow: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: 999,
+    borderWidth: 2,
+    borderColor: 'rgba(243, 218, 156, 0.7)',
+    backgroundImage:
+      'radial-gradient(ellipse at 50% 50%, rgba(255, 226, 150, 0.22) 0%, rgba(255, 226, 150, 0.06) 45%, rgba(0, 0, 0, 0) 70%)',
+    boxShadow: 'inset 0px 0px 40px rgba(255, 214, 120, 0.45)',
+  },
   button: {
     borderRadius: 12,
     paddingHorizontal: 18,

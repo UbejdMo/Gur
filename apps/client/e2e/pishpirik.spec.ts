@@ -48,3 +48,37 @@ test('leaving asks first, then goes back to the setup', async ({ page }) => {
   await page.getByRole('button', { name: 'Leave', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Start the game' })).toBeVisible();
 });
+
+/** Picks a card up with the mouse and lets it go at a point, in small steps like a hand would. */
+async function drag(page: Page, card: ReturnType<Page['getByTestId']>, to: { x: number; y: number }) {
+  const box = (await card.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 12 });
+  await page.mouse.up();
+}
+
+test('a card dragged onto the table is played; let go off the table, it goes back to the hand', async ({ page }) => {
+  // The bots take 10 seconds a turn: time to look before they answer.
+  await open(page, '/pishpirik/play?mode=1v1&seconds=10&timer=0');
+  const status = page.getByTestId('status');
+  const hand = page.getByTestId('hand-card');
+  await expect(hand).toHaveCount(4);
+  await expect(status).toContainText('Your turn', { timeout: 15_000 });
+  const deck = (await page.getByTestId('deck').boundingBox())!;
+
+  // let go beside the hand, off the table: nothing is played
+  const first = hand.first();
+  const box = (await first.boundingBox())!;
+  await drag(page, first, { x: box.x + box.width / 2 + 30, y: box.y + box.height / 2 + 5 });
+  await expect(hand).toHaveCount(4);
+  await expect(status).toContainText('Your turn');
+
+  // onto the table: played, as if tapped twice
+  const card = hand.nth(2);
+  const name = await card.getAttribute('aria-label');
+  await drag(page, card, { x: deck.x + deck.width * 2, y: deck.y + deck.height / 2 });
+  await expect(hand).toHaveCount(3);
+  await expect(status).toContainText('You played');
+  await expect(page.getByTestId('hand-card').filter({ has: page.getByLabel(name!) })).toHaveCount(0);
+});
