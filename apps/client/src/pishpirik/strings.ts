@@ -32,7 +32,6 @@ const en = {
   botSpeed: 'Seconds per bot turn',
   seconds: (n: number) => (n === 1 ? '1 second' : `${n} seconds`),
   start: 'Start the game',
-  back: 'Back',
   // Table
   deck: (n: number) => (n === 1 ? '1 card left' : `${n} cards left`),
   hiddenUnder: (n: number) => `${n} hidden`,
@@ -153,7 +152,6 @@ const sq: PishpirikStrings = {
   botSpeed: 'Sekonda për radhën e botit',
   seconds: (n) => (n === 1 ? '1 sekondë' : `${n} sekonda`),
   start: 'Fillo lojën',
-  back: 'Kthehu',
   deck: (n) => (n === 1 ? 'Ka mbetur 1 letër' : `Kanë mbetur ${n} letra`),
   hiddenUnder: (n) => `${n} të fshehura`,
   captured: (n) => (n === 1 ? '1 letër' : `${n} letra`),

@@ -210,6 +210,15 @@ describe('the Pishpirik setup', () => {
     expect(JSON.parse(localStorage.getItem('gur.pishpirik.bots')!)).toMatchObject({ mode: 'teams', seconds: 2 });
   });
 
+  it("has Gurik's top bar: back to the games and the language", async () => {
+    const onBack = jest.fn();
+    await render(<Setup onStart={() => {}} onBack={onBack} />);
+    expect(screen.getByRole('button', { name: 'Switch to Shqip' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Back to the games' }));
+    expect(onBack).toHaveBeenCalled();
+  });
+
   it('rrëzimi cannot be chosen with three or four players each for themselves', async () => {
     await render(<Setup onStart={() => {}} onBack={() => {}} />);
     await fireEvent.press(screen.getByRole('radio', { name: '3 players' }));

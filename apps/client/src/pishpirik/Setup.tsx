@@ -1,14 +1,20 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MODES, TARGETS, rrezimiAllowed } from '@gur/pishpirik';
+import { TopBar } from '@/components/TopBar';
 import { Card } from './Card';
-import { brassButton, ink, leatherButton, material, serif } from './look';
+import { brassButton, ink, material, serif } from './look';
 import { DealIn } from './Motion';
 import { MAX_BOT_SECONDS, MIN_BOT_SECONDS, loadPracticeSettings, savePracticeSettings } from './settings';
 import type { PracticeSettings } from './settings';
 import { usePT } from './strings';
 
-/** The options before a game against bots, remembered on this device. */
+/**
+ * Pishpirik's first screen: Gurik's top bar (back to the games, the language, signing in, friends
+ * and messages), then playing online, then the options before a game against bots, remembered on
+ * this device.
+ */
 export function Setup({
   onStart,
   onBack,
@@ -20,6 +26,7 @@ export function Setup({
   onOnline?: () => void;
 }) {
   const pt = usePT();
+  const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const short = width > height && height < 560;
   const [s, setS] = useState<PracticeSettings>(loadPracticeSettings);
@@ -32,7 +39,17 @@ export function Setup({
   return (
     <View style={styles.root}>
       <View style={styles.roomLight} pointerEvents="none" />
-      <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, short && styles.contentShort]}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={[
+          styles.content,
+          short && styles.contentShort,
+          { paddingTop: (short ? 6 : 12) + insets.top, paddingLeft: 16 + insets.left, paddingRight: 16 + insets.right },
+        ]}
+      >
+        <View style={styles.topBar}>
+          <TopBar onBack={onBack} />
+        </View>
         <View style={[styles.header, short && styles.headerShort]}>
           <View
             style={[styles.fan, short && styles.fanShort]}
@@ -129,11 +146,8 @@ export function Setup({
           </View>
         </View>
       </ScrollView>
-      <View style={[styles.footer, short && styles.footerShort]}>
+      <View style={[styles.footer, short && styles.footerShort, { paddingBottom: (short ? 6 : 12) + insets.bottom }]}>
         <View style={styles.buttons}>
-          <Pressable style={[styles.button, leatherButton]} onPress={onBack} accessibilityRole="button">
-            <Text style={styles.quietText}>{pt.back}</Text>
-          </Pressable>
           <Pressable style={[styles.button, brassButton]} onPress={start} accessibilityRole="button" testID="start">
             <Text style={styles.goldText}>{pt.start}</Text>
           </Pressable>
@@ -226,7 +240,8 @@ const styles = StyleSheet.create({
   roomLight: { ...StyleSheet.absoluteFill, backgroundImage: material.roomLight },
   scroll: { flex: 1 },
   content: { padding: 16, gap: 16, alignItems: 'center', paddingBottom: 20 },
-  contentShort: { paddingTop: 6, gap: 10 },
+  contentShort: { gap: 10 },
+  topBar: { width: '100%', maxWidth: 960 },
   footer: {
     alignItems: 'center',
     paddingVertical: 12,
@@ -237,7 +252,7 @@ const styles = StyleSheet.create({
     boxShadow: '0px -10px 24px rgba(0, 0, 0, 0.5)',
   },
   footerShort: { paddingVertical: 6 },
-  header: { alignItems: 'center', gap: 4, marginTop: 8 },
+  header: { alignItems: 'center', gap: 4 },
   headerShort: { flexDirection: 'row', gap: 14, marginTop: 0 },
   fan: { width: 108, height: 78, marginBottom: 8, transform: [{ perspective: 600 }, { rotateX: '18deg' }] },
   fanShort: { marginBottom: 0, transform: [{ scale: 0.7 }] },
@@ -326,6 +341,5 @@ const styles = StyleSheet.create({
   optionHintOn: { color: '#5A4210' },
   buttons: { flexDirection: 'row', gap: 10 },
   button: { borderRadius: 14, paddingHorizontal: 24, paddingVertical: 13 },
-  quietText: { color: ink.ivory, fontWeight: '700', fontSize: 16 },
   goldText: { color: '#2A1E05', fontWeight: '800', fontSize: 16, letterSpacing: 0.3 },
 });

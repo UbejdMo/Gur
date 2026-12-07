@@ -10,7 +10,8 @@ test('the setup keeps every button on screen and starts a game', async ({ page }
   await open(page, '/pishpirik');
   const start = page.getByRole('button', { name: 'Start the game' });
   await expect(start).toBeInViewport({ ratio: 1 });
-  await expect(page.getByRole('button', { name: 'Back' })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: 'Back to the games' })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: 'Switch to Shqip' })).toBeInViewport({ ratio: 1 });
   await page.getByRole('radio', { name: '1 second' }).click();
   await start.click();
   await expect(page).toHaveURL(/\/pishpirik\/play\?mode=1v1.*seconds=1/);
@@ -50,8 +51,19 @@ test('leaving asks first, then goes back to the setup', async ({ page }) => {
 });
 
 /** Picks a card up with the mouse and lets it go at a point, in small steps like a hand would. */
+/** Where the card lies once it has stopped moving: just after the deal the cards are still flying in from the deck. */
+async function settled(card: ReturnType<Page['getByTestId']>) {
+  let last = (await card.boundingBox())!;
+  for (;;) {
+    await card.page().waitForTimeout(150);
+    const now = (await card.boundingBox())!;
+    if (Math.abs(now.x - last.x) < 0.5 && Math.abs(now.y - last.y) < 0.5) return now;
+    last = now;
+  }
+}
+
 async function drag(page: Page, card: ReturnType<Page['getByTestId']>, to: { x: number; y: number }) {
-  const box = (await card.boundingBox())!;
+  const box = await settled(card);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(to.x, to.y, { steps: 12 });
@@ -69,7 +81,7 @@ test('a card dragged onto the table is played; let go off the table, it goes bac
 
   // let go beside the hand, off the table: nothing is played
   const first = hand.first();
-  const box = (await first.boundingBox())!;
+  const box = await settled(first);
   await drag(page, first, { x: box.x + box.width / 2 + 30, y: box.y + box.height / 2 + 5 });
   await expect(hand).toHaveCount(4);
   await expect(status).toContainText('Your turn');
