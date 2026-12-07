@@ -122,6 +122,23 @@ describe('Pishpirik on the game server', () => {
     });
   });
 
+  it('in 2v2, a friend joins the host’s team and the bots make the other team', async () => {
+    const url = await startServer();
+    const { ana, ben } = await twoFriends(url);
+    await ask((reply) => ana.socket.emit('settings', { mode: 'teams', fillWithBots: true }, reply));
+    const benChat = ben.seen.state!.members[1]!.chatId;
+    expect(await ask((reply) => ana.socket.emit('team', { chatId: 'nobody', team: 0 }, reply))).toEqual({
+      ok: false,
+      error: 'That player is not at this table',
+    });
+    expect(await ask((reply) => ben.socket.emit('team', { chatId: benChat, team: 0 }, reply))).toEqual({ ok: true });
+    await until(ana.seen, (s) => s.teams[1] === 0);
+    expect(await ask((reply) => ana.socket.emit('start', reply))).toEqual({ ok: true });
+    const state = await until(ben.seen, (s) => s.game !== null);
+    expect(state.members.map((m) => m.name)).toEqual(['Ana', 'Bot 1', 'Ben', 'Bot 2']);
+    expect(state.game!.side).toBe(state.game!.players[0]!.side);
+  });
+
   it('plays a whole game against bots and goes back to the lobby', async () => {
     const url = await startServer();
     const ana = await connect(url);

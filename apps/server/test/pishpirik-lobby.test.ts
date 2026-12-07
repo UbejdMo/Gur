@@ -471,3 +471,89 @@ describe('a public Pishpirik table ("Play online")', () => {
     lobbies.dispose();
   });
 });
+
+describe('teams in a friends lobby (rule 1.2)', () => {
+  /** Ana (host) and Ben in a 2v2 lobby with bots for the empty seats. */
+  function teamsLobby() {
+    const made = makeLobby();
+    const ana = made.lobby.join('Ana');
+    const ben = made.lobby.join('Ben');
+    made.lobby.setSettings(ana, { mode: 'teams', fillWithBots: true });
+    const chat = (id: string) => made.lobby.stateFor(id).members[made.lobby.stateFor(id).you]!.chatId;
+    return { ...made, ana, ben, chat };
+  }
+
+  it('players are spread over the two teams as they join', () => {
+    const { lobby } = makeLobby();
+    const id = lobby.join('Ana');
+    for (const name of ['Ben', 'Cen', 'Dea']) lobby.join(name);
+    expect(lobby.stateFor(id).teams).toEqual([0, 1, 0, 1]);
+  });
+
+  it('without a choice, the second player is on the other team, and bots fill both', () => {
+    const { lobby, ana } = teamsLobby();
+    lobby.start(ana);
+    const state = lobby.stateFor(ana);
+    expect(state.members.map((m) => m.name)).toEqual(['Ana', 'Ben', 'Bot 1', 'Bot 2']);
+    expect(state.game!.players.map((p) => p.side)).toEqual([0, 1, 0, 1]);
+  });
+
+  it('a friend joins your team: you sit opposite each other, and the bots make the other team', () => {
+    const { lobby, ana, ben, chat } = teamsLobby();
+    lobby.setTeam(ben, chat(ben), 0);
+    expect(lobby.stateFor(ana).teams).toEqual([0, 0]);
+    lobby.start(ana);
+    const state = lobby.stateFor(ben);
+    expect(state.members.map((m) => m.name)).toEqual(['Ana', 'Bot 1', 'Ben', 'Bot 2']);
+    expect(state.you).toBe(2);
+    expect(state.game!.players[0]!.side).toBe(state.game!.players[2]!.side);
+    expect(state.members.filter((m) => m.bot).map((_, i) => state.game!.players[[1, 3][i]!]!.side)).toEqual([1, 1]);
+  });
+
+  it('the host moves anyone; others only themselves; a team holds two; nonsense is refused', () => {
+    const { lobby, ana, ben, chat } = teamsLobby();
+    const cen = lobby.join('Cen');
+    // Ana 0, Ben 1, Cen 0
+    expect(refusal(() => lobby.setTeam(ben, chat(cen), 1))).toBe('Only the player who created the lobby can do that');
+    lobby.setTeam(ana, chat(cen), 1);
+    expect(lobby.stateFor(ana).teams).toEqual([0, 1, 1]);
+    expect(refusal(() => lobby.setTeam(ana, chat(ana), 1))).toBe('That team is full');
+    lobby.setTeam(ana, chat(ana), 0); // already there: nothing happens
+    expect(refusal(() => lobby.setTeam(ana, chat(ben), 2))).toBe('That option is not valid');
+    expect(refusal(() => lobby.setTeam(ana, 'nobody', 1))).toBe('That player is not at this table');
+    lobby.start(ana);
+    expect(refusal(() => lobby.setTeam(ana, chat(ana), 1))).toBe('The options cannot change during a game');
+  });
+
+  it('without bots, a team that is short cannot start, even with enough players', () => {
+    const { lobby, ana, chat } = teamsLobby();
+    lobby.setSettings(ana, { fillWithBots: false });
+    const cen = lobby.join('Cen');
+    lobby.join('Dea');
+    // Ana and Cen are Team 1, Ben and Dea Team 2: Cen moves over, leaving Team 1 with only Ana
+    lobby.setTeam(ana, chat(ana), 0);
+    expect(refusal(() => lobby.setTeam(cen, chat(cen), 1))).toBe('That team is full');
+    lobby.leave(lobby.memberIds()[1]!); // Ben goes
+    lobby.setTeam(cen, chat(cen), 1);
+    lobby.join('Eda'); // joins the smaller team: Team 1
+    expect(lobby.stateFor(ana).teams).toEqual([0, 1, 1, 0]);
+    lobby.start(ana);
+    expect(lobby.stateFor(ana).members.map((m) => m.name)).toEqual(['Ana', 'Cen', 'Eda', 'Dea']);
+  });
+
+  it('without bots, a team of one cannot start', () => {
+    const { lobby, ana, ben, chat } = teamsLobby();
+    lobby.setSettings(ana, { fillWithBots: false });
+    lobby.setTeam(ben, chat(ben), 0);
+    lobby.join('Cen');
+    expect(refusal(() => lobby.start(ana))).toBe('Not enough players for this mode. Invite friends, or turn on bots');
+  });
+
+  it('a public table has no teams to choose', () => {
+    const { lobby } = makeLobby({ open: true });
+    const ana = lobby.join('Ana');
+    expect(refusal(() => lobby.setTeam(ana, lobby.stateFor(ana).members[0]!.chatId, 1))).toBe(
+      'This table starts by itself',
+    );
+  });
+});

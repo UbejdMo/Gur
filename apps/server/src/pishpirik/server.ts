@@ -204,6 +204,13 @@ export function attachPishpirik(server: Server, config: PishpirikServerConfig = 
       }),
     );
 
+    socket.on('team', (request, reply) =>
+      answer(reply, () => {
+        const { lobby, memberId } = seatOf(socket);
+        lobby.setTeam(memberId, request?.chatId, request?.team);
+      }),
+    );
+
     socket.on('start', (reply) =>
       answer(reply, () => {
         const { lobby, memberId } = seatOf(socket);

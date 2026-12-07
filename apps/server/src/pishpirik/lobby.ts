@@ -76,7 +76,13 @@ interface Member {
   left: boolean;
   /** Names them in the chat; not secret. */
   chatId: string;
+  /** Their team, for a 2v2 game (rule 1.2): 0 or 1. Teammates sit opposite each other. */
+  team: Team;
 }
+
+type Team = 0 | 1;
+/** Players in one team at most: a 2v2 game has two a side. */
+const TEAM_SIZE = 2;
 
 export class PishpirikLobby {
   readonly code: string;
@@ -130,11 +136,38 @@ export class PishpirikLobby {
       connected: true,
       left: false,
       chatId: this.config.newId(),
+      team: this.smallerTeam(),
     };
     this.members.push(member);
     if (!this.isOpen) this.hostId ??= member.id;
     this.settle();
     return member.id;
+  }
+
+  /**
+   * Moves a player to a team, before the game. You can move yourself; the host can move anyone.
+   * A team holds two players at most.
+   */
+  setTeam(memberId: string, chatId: unknown, team: unknown): void {
+    const mover = this.member(memberId);
+    if (this.isOpen) throw new LobbyError('This table starts by itself');
+    if (this.game) throw new LobbyError('The options cannot change during a game');
+    if (team !== 0 && team !== 1) throw new LobbyError('That option is not valid');
+    const player = this.humans().find((m) => m.chatId === chatId);
+    if (!player) throw new LobbyError('That player is not at this table');
+    if (player !== mover && memberId !== this.hostId) {
+      throw new LobbyError('Only the player who created the lobby can do that');
+    }
+    if (player.team === team) return;
+    if (this.humans().filter((m) => m.team === team).length >= TEAM_SIZE) throw new LobbyError('That team is full');
+    player.team = team;
+    this.changed();
+  }
+
+  /** The team a new player joins: the one with fewer players, Team 1 when they are even. */
+  private smallerTeam(): Team {
+    const inFirst = this.members.filter((m) => m.team === 0).length;
+    return inFirst <= this.members.length - inFirst ? 0 : 1;
   }
 
   // ---------- a public table ----------
@@ -286,18 +319,31 @@ export class PishpirikLobby {
     }
     const need = playerCountOf(this.settings.mode);
     if (this.members.length > need) throw new LobbyError('Too many players for this mode. Choose a bigger one');
-    const seats = [...this.members];
-    if (this.settings.fillWithBots) {
-      for (let n = 1; seats.length < need; n++) {
-        seats.push({
-          id: this.config.newId(),
-          name: this.freeName(`Bot ${n}`, seats),
-          bot: true,
-          connected: true,
-          left: false,
-          chatId: this.config.newId(),
-        });
+    let bots = 0;
+    const bot = (team: Team, taken: readonly Member[]): Member => ({
+      id: this.config.newId(),
+      name: this.freeName(`Bot ${++bots}`, taken),
+      bot: true,
+      connected: true,
+      left: false,
+      chatId: this.config.newId(),
+      team,
+    });
+    let seats: Member[];
+    if (this.settings.mode === 'teams') {
+      // Teammates sit opposite each other: Team 1 in seats 0 and 2, Team 2 in seats 1 and 3 (rule 1.2).
+      const sides = ([0, 1] as const).map((team) => this.members.filter((m) => m.team === team));
+      for (const [team, side] of sides.entries()) {
+        while (this.settings.fillWithBots && side.length < TEAM_SIZE)
+          side.push(bot(team as Team, [...sides[0]!, ...sides[1]!]));
       }
+      if (sides.some((side) => side.length < TEAM_SIZE)) {
+        throw new LobbyError('Not enough players for this mode. Invite friends, or turn on bots');
+      }
+      seats = [sides[0]![0]!, sides[1]![0]!, sides[0]![1]!, sides[1]![1]!];
+    } else {
+      seats = [...this.members];
+      while (this.settings.fillWithBots && seats.length < need) seats.push(bot(0, seats));
     }
     if (seats.length < need) throw new LobbyError('Not enough players for this mode. Invite friends, or turn on bots');
     this.members = seats;
@@ -362,6 +408,7 @@ export class PishpirikLobby {
         chatId: m.chatId,
       })),
       settings: { ...this.settings },
+      teams: this.members.map((m) => m.team),
       // Only this player's own view: never another hand, the deck, or hidden cards they may not see.
       game: this.game ? playerView(this.game, you) : null,
       turnEndsAt: this.turnEndsAt,

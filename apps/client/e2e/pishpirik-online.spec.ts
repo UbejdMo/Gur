@@ -58,3 +58,33 @@ test('two friends meet at a Pishpirik table by code and play a card each', async
     await expect(other.getByTestId('status')).toContainText(`${name} played`);
   }
 });
+
+test('in 2v2 two friends pick the same team, and the bots make the other one', async ({ browser }, testInfo) => {
+  test.setTimeout(90_000);
+  const options = testInfo.project.use;
+  const ana = await player(browser, options);
+  const ben = await player(browser, options);
+  await ana.getByLabel('Your name').fill('Ana');
+  await ana.getByTestId('create-table').click();
+  const code = (await ana.getByTestId('pp-lobby-code').textContent())!;
+  await ben.getByLabel('Your name').fill('Ben');
+  await ben.getByLabel('Code').fill(code);
+  await ben.getByTestId('join-table').click();
+  await expect(ana.getByTestId('pp-member')).toHaveCount(2);
+
+  // Ana chooses 2v2 with bots: by joining order Ben is on the other team
+  await ana.getByRole('radio', { name: '2 v 2' }).click();
+  await ana.getByTestId('pp-bots').getByRole('radio', { name: 'On' }).click();
+  await expect(ben.getByTestId('pp-team-2')).toContainText('Ben (You)');
+  // Ben moves himself to Ana's team
+  await ben.getByRole('button', { name: 'Move Ben to Team 1' }).click();
+  await expect(ana.getByTestId('pp-team-1')).toContainText('Ben');
+  await expect(ana.getByTestId('pp-team-2').getByText('Bot')).toHaveCount(2);
+
+  await ana.getByTestId('pp-start').click();
+  // at the table Ben sits opposite Ana as her partner, and the bots are the other team
+  await expect(ana.getByTestId('hand-card')).toHaveCount(4);
+  await expect(ana.getByText('Ben ★')).toBeVisible();
+  await expect(ben.getByText('Ana ★')).toBeVisible();
+  await expect(ana.getByText('Bot 1')).toBeVisible();
+});

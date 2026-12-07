@@ -363,41 +363,84 @@ function LobbyRoom({
         : null
     : pt.waitingForHost(hostName);
 
+  const teamOf = (i: number) => lobby.teams?.[i] ?? 0;
+  const moveTeam = async (chatId: string, team: number) => {
+    setError(null);
+    const answer = translated(await pishpirikOnline.team(chatId, team));
+    if (!answer.ok) setError(answer.error);
+  };
+  /** One player's plaque; in teams, with a button to move them to the other team (yourself, or anyone for the host). */
+  const memberRow = (i: number, color: string) => {
+    const m = lobby.members[i]!;
+    const other = 1 - teamOf(i);
+    const room = lobby.members.filter((_, j) => teamOf(j) === other).length < 2;
+    const canMove = s.mode === 'teams' && room && (host || i === lobby.you);
+    return (
+      <Pop key={m.chatId} from={0.8} style={styles.seat}>
+        <View testID="pp-member" style={styles.seatInner}>
+          <View style={[styles.medal, { backgroundImage: medallion(color), backgroundColor: color }]}>
+            <Text style={styles.medalText}>{initialOf(m.name)}</Text>
+          </View>
+          <View style={styles.seatNames}>
+            <Text style={styles.seatName} numberOfLines={1}>
+              {m.name}
+              {i === lobby.you ? ` (${pt.you})` : ''}
+            </Text>
+            <Text style={styles.seatTag}>
+              {[m.host ? pt.host : null, !m.connected ? pt.away : null].filter(Boolean).join(' · ')}
+            </Text>
+          </View>
+          {canMove && (
+            <Pressable
+              style={[styles.switchButton, leatherButton]}
+              onPress={() => void moveTeam(m.chatId, other)}
+              accessibilityRole="button"
+              accessibilityLabel={pt.switchTeam(m.name, other + 1)}
+              testID="pp-switch-team"
+            >
+              <Text style={styles.switchText}>⇄</Text>
+            </Pressable>
+          )}
+        </View>
+      </Pop>
+    );
+  };
+  const emptyRow = (key: string) => (
+    <View key={key} style={[styles.seat, styles.seatEmpty]}>
+      <Text style={styles.seatEmptyText}>{s.fillWithBots ? pt.bot2 : pt.emptySeat}</Text>
+    </View>
+  );
+
   const seats = (
     <Appear delay={80} style={styles.board}>
       <View style={styles.felt}>
         <Text style={styles.label}>{pt.players(humans, need)}</Text>
-        <View style={styles.seats} testID="pp-members">
-          {Array.from({ length: Math.max(need, humans) }, (_, i) => {
-            const m = lobby.members[i];
-            if (!m) {
+        {s.mode === 'teams' ? (
+          // 2v2: the two teams, two seats each; teammates sit opposite each other at the table (rule 1.2).
+          <View style={styles.seats} testID="pp-members">
+            <Text style={styles.hint}>{pt.teamsHint}</Text>
+            {[0, 1].map((team) => {
+              const color = avatarColor(team === 0 ? 0 : 2);
+              const inTeam = lobby.members.flatMap((_, i) => (teamOf(i) === team ? [i] : []));
               return (
-                <View key={`empty${i}`} style={[styles.seat, styles.seatEmpty]}>
-                  <Text style={styles.seatEmptyText}>{s.fillWithBots ? pt.bot2 : pt.emptySeat}</Text>
+                <View key={team} style={styles.team} testID={`pp-team-${team + 1}`}>
+                  <View style={styles.teamHead}>
+                    <View style={[styles.teamDot, { backgroundColor: color }]} />
+                    <Text style={styles.teamName}>{pt.teamName(team + 1)}</Text>
+                  </View>
+                  {inTeam.map((i) => memberRow(i, color))}
+                  {Array.from({ length: Math.max(0, 2 - inTeam.length) }, (_, k) => emptyRow(`empty${team}${k}`))}
                 </View>
               );
-            }
-            const color = avatarColor(s.mode === 'teams' ? (i % 2 === 0 ? 0 : 2) : i);
-            return (
-              <Pop key={m.chatId} from={0.8} style={styles.seat}>
-                <View testID="pp-member" style={styles.seatInner}>
-                  <View style={[styles.medal, { backgroundImage: medallion(color), backgroundColor: color }]}>
-                    <Text style={styles.medalText}>{initialOf(m.name)}</Text>
-                  </View>
-                  <View style={styles.seatNames}>
-                    <Text style={styles.seatName} numberOfLines={1}>
-                      {m.name}
-                      {i === lobby.you ? ` (${pt.you})` : ''}
-                    </Text>
-                    <Text style={styles.seatTag}>
-                      {[m.host ? pt.host : null, !m.connected ? pt.away : null].filter(Boolean).join(' · ')}
-                    </Text>
-                  </View>
-                </View>
-              </Pop>
-            );
-          })}
-        </View>
+            })}
+          </View>
+        ) : (
+          <View style={styles.seats} testID="pp-members">
+            {Array.from({ length: Math.max(need, humans) }, (_, i) =>
+              lobby.members[i] ? memberRow(i, avatarColor(i)) : emptyRow(`empty${i}`),
+            )}
+          </View>
+        )}
       </View>
     </Appear>
   );
@@ -431,7 +474,7 @@ function LobbyRoom({
             ))}
           </View>
         </Group>
-        <Group label={pt.fillWithBots}>
+        <Group label={pt.fillWithBots} testID="pp-bots">
           <OnOff value={s.fillWithBots} onChange={(v) => void change({ fillWithBots: v })} disabled={!host} />
         </Group>
         <Group label={pt.lastCard}>
@@ -636,6 +679,19 @@ const styles = StyleSheet.create({
   columnsWide: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center' },
   column: { width: '100%', maxWidth: 520, alignItems: 'center' },
   seats: { gap: 8 },
+  team: {
+    gap: 6,
+    padding: 8,
+    borderRadius: 16,
+    backgroundColor: 'rgba(0, 0, 0, 0.18)',
+    borderWidth: 1,
+    borderColor: 'rgba(243, 218, 156, 0.2)',
+  },
+  teamHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4 },
+  teamDot: { width: 12, height: 12, borderRadius: 6, borderWidth: 1.5, borderColor: ink.brassLight },
+  teamName: { color: ink.brassLight, fontSize: 15, fontWeight: '700', fontFamily: serif },
+  switchButton: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  switchText: { color: ink.brassLight, fontSize: 18, fontWeight: '800' },
   seat: {
     borderRadius: 14,
     backgroundColor: '#1E1712',

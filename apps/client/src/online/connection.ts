@@ -453,6 +453,11 @@ export class PishpirikConnection {
     return this.request('settings', change);
   }
 
+  /** Moves a player (by their chat id) to a team for 2v2: yourself, or anyone if you are the host. */
+  team(chatId: string, team: number): Promise<Ack> {
+    return this.request('team', { chatId, team });
+  }
+
   start(): Promise<Ack> {
     return this.request('start');
   }
