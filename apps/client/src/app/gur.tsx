@@ -14,7 +14,7 @@ import { loadBotSettings, playAddress, saveBotSettings } from '@/game/botSetting
 import { inPhoneBrowser, useFullscreen } from '@/hooks/useFullscreen';
 import { online } from '@/online/connection';
 import { loadOnlineAceHigh, saveOnlineAceHigh } from '@/online/onlineSettings';
-import { colors } from '@/theme';
+import { colors, room, serif } from '@/theme';
 import { useT } from '@/i18n';
 
 // Bots play a run with the joker in it; friends sit together like a set of one number.
@@ -78,7 +78,6 @@ export default function GurHome() {
           title={t.home.bots}
           subtitle={t.home.botsHint}
           tiles={BOT_TILES}
-          tilt={-4}
           width={cardWidth}
           onPress={() => setBotsOpen(true)}
         />
@@ -86,7 +85,6 @@ export default function GurHome() {
           title={t.home.friends}
           subtitle={t.home.friendsHint}
           tiles={FRIEND_TILES}
-          tilt={4}
           width={cardWidth}
           onPress={() => router.push('/friends')}
         />
@@ -94,7 +92,6 @@ export default function GurHome() {
           title={t.home.online}
           subtitle={t.home.onlineHint}
           tiles={ONLINE_TILES}
-          tilt={-3}
           width={cardWidth}
           onPress={() => setOnlineOpen(true)}
         />
@@ -149,14 +146,23 @@ export default function GurHome() {
 const GAP = 28;
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.table },
+  screen: { flex: 1, ...room },
   content: { flexGrow: 1, alignItems: 'center', gap: 28, width: '100%', maxWidth: 960, alignSelf: 'center' },
   contentShort: { gap: 14 },
   hero: { alignItems: 'center', gap: 4, marginTop: 8 },
   heroShort: { marginTop: -44 },
   titleShort: { fontSize: 46 },
-  title: { fontSize: 72, fontWeight: '900', color: colors.text, letterSpacing: 3 },
-  subtitle: { fontSize: 16, color: colors.textMuted },
+  title: {
+    fontSize: 72,
+    fontWeight: '700',
+    fontFamily: serif,
+    color: colors.accentLight,
+    letterSpacing: 2,
+    textShadowColor: 'rgba(255, 200, 110, 0.45)',
+    textShadowRadius: 18,
+    textShadowOffset: { width: 0, height: 0 },
+  },
+  subtitle: { fontSize: 16, color: colors.textMuted, fontStyle: 'italic', fontFamily: serif },
   cards: { flexDirection: 'row', gap: GAP, justifyContent: 'center', alignItems: 'flex-start', paddingVertical: 8 },
   cardsTwo: { flexWrap: 'wrap', rowGap: 18 },
   cardsStacked: { flexDirection: 'column', alignItems: 'center' },

@@ -8,7 +8,7 @@ import { TableChat } from './TableChat';
 import type { TableLine } from '@/online/connection';
 import { useCountdown } from '@/online/useOnlineTable';
 import { avatarColor } from './PlayerPanel';
-import { colors } from '@/theme';
+import { brassButton, colors, leatherButton, leatherPanel, room, serif } from '@/theme';
 import { useT } from '@/i18n';
 
 type Props = {
@@ -148,6 +148,7 @@ function FriendsLobby({ lobby, onSettings, onStart, onLeave, onInvite, chat, onS
               value={settings.aceHigh}
               onValueChange={(aceHigh) => void run(onSettings({ aceHigh }))}
               trackColor={{ true: colors.accent, false: colors.tableDark }}
+              thumbColor={colors.accentLight}
             />
           </View>
           <View style={styles.option}>
@@ -160,6 +161,7 @@ function FriendsLobby({ lobby, onSettings, onStart, onLeave, onInvite, chat, onS
               value={settings.fillWithBots}
               onValueChange={(fillWithBots) => void run(onSettings({ fillWithBots }))}
               trackColor={{ true: colors.accent, false: colors.tableDark }}
+              thumbColor={colors.accentLight}
             />
           </View>
           <View style={styles.option}>
@@ -306,7 +308,7 @@ function PublicTable({ lobby, onLeave, chat, onSay, onReport, clockOffset = 0 }:
 }
 
 const styles = StyleSheet.create({
-  title: { color: colors.text, fontSize: 28, fontWeight: '900', marginTop: 4 },
+  title: { color: colors.accentLight, fontSize: 30, fontWeight: '700', marginTop: 4, fontFamily: serif },
   titleLow: { fontSize: 22, marginTop: 0 },
   stack: { width: '100%', alignItems: 'center', gap: 14 },
   halves: { flexDirection: 'row', width: '100%', maxWidth: 860, gap: 24, alignItems: 'center' },
@@ -315,12 +317,12 @@ const styles = StyleSheet.create({
   chatFloat: { position: 'absolute', zIndex: 2 },
   codeInline: { color: colors.text, fontWeight: '900', letterSpacing: 2 },
   chatCorner: { alignSelf: 'flex-end', marginBottom: -12 },
-  screen: { flex: 1, backgroundColor: colors.table },
+  screen: { flex: 1, ...room },
   content: { alignItems: 'center', gap: 14 },
   label: { color: colors.textMuted, fontSize: 13, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' },
   code: { color: colors.text, fontSize: 52, fontWeight: '900', letterSpacing: 8, marginTop: -8 },
   hint: { color: colors.textMuted, fontSize: 13, textAlign: 'center', maxWidth: 320 },
-  card: { width: '100%', maxWidth: 380, backgroundColor: colors.tableDark, borderRadius: 14, padding: 12, gap: 10 },
+  card: { width: '100%', maxWidth: 380, borderRadius: 14, padding: 12, gap: 10, ...leatherPanel },
   member: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36 },
   avatar: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   avatarEmpty: { borderWidth: 1, borderStyle: 'dashed', borderColor: colors.textMuted },
@@ -355,15 +357,9 @@ const styles = StyleSheet.create({
   roundOn: { backgroundColor: colors.accent, borderColor: colors.accent },
   roundText: { color: colors.text, fontSize: 16, fontWeight: '800' },
   roundTextOn: { color: '#2A2A2A' },
-  primary: { backgroundColor: colors.accent, paddingVertical: 14, paddingHorizontal: 32, borderRadius: 28 },
+  primary: { paddingVertical: 14, paddingHorizontal: 32, borderRadius: 28, ...brassButton },
   primaryText: { fontSize: 17, fontWeight: '800', color: '#2A2A2A' },
-  secondary: {
-    paddingVertical: 10,
-    paddingHorizontal: 22,
-    borderRadius: 22,
-    borderWidth: 2,
-    borderColor: colors.textMuted,
-  },
+  secondary: { paddingVertical: 10, paddingHorizontal: 22, borderRadius: 22, ...leatherButton },
   secondaryText: { color: colors.text, fontSize: 15, fontWeight: '700' },
   dim: { opacity: 0.4 },
   pressed: { opacity: 0.8 },

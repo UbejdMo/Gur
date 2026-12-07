@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CloseIcon } from './icons';
-import { colors } from '@/theme';
+import { colors, leatherPanel, serif } from '@/theme';
 import { useT } from '@/i18n';
 
 type Props = {
@@ -73,18 +73,13 @@ export function Popover({ title, open, onClose, children, place = 'topRight', te
 }
 
 const styles = StyleSheet.create({
-  backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0, 0, 0, 0.45)' },
+  backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(6, 5, 4, 0.6)' },
   panel: {
     position: 'absolute',
-    backgroundColor: colors.tableDark,
     borderRadius: 18,
-    borderWidth: 1,
-    borderColor: colors.felt,
     overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOpacity: 0.4,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
+    ...leatherPanel,
+    boxShadow: '0px 18px 40px rgba(0, 0, 0, 0.6), inset 0px 1px 0px rgba(255, 240, 210, 0.08)',
     elevation: 12,
   },
   head: {
@@ -95,7 +90,7 @@ const styles = StyleSheet.create({
     paddingTop: 14,
     paddingBottom: 4,
   },
-  title: { color: colors.text, fontSize: 20, fontWeight: '900' },
+  title: { color: colors.accentLight, fontSize: 21, fontWeight: '700', fontFamily: serif },
   close: { padding: 6, borderRadius: 14 },
   pressed: { opacity: 0.6 },
   body: { padding: 16, paddingTop: 8, gap: 12 },

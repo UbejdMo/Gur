@@ -11,7 +11,7 @@ import { MessagesPanel } from './MessagesPanel';
 import type { Other } from './MessagesPanel';
 import { Popover } from './Popover';
 import { ProfilePanel } from './ProfilePanel';
-import { colors } from '@/theme';
+import { brassButton, colors, leatherButton } from '@/theme';
 import { useT } from '@/i18n';
 
 /** Where the player comes back to after signing in with Google: this page, without its query. */
@@ -192,9 +192,9 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 14,
-    backgroundColor: colors.tableDark,
     alignItems: 'center',
     justifyContent: 'center',
+    ...leatherButton,
   },
   me: { borderRadius: 14, borderWidth: 2, borderColor: colors.accent, padding: 1 },
   badge: {
@@ -212,8 +212,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   badgeText: { color: colors.text, fontSize: 11, fontWeight: '900' },
-  signIn: { backgroundColor: colors.card, paddingVertical: 10, paddingHorizontal: 16, borderRadius: 22 },
-  signInText: { fontSize: 14, fontWeight: '800', color: colors.cardText },
+  signIn: { paddingVertical: 10, paddingHorizontal: 18, borderRadius: 22, ...brassButton },
+  signInText: { fontSize: 14, fontWeight: '900', color: colors.cardText },
   notice: { color: colors.textMuted, fontSize: 13, textAlign: 'right' },
   noticeError: { color: colors.danger },
   dim: { opacity: 0.5 },

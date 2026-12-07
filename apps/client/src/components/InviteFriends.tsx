@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Ack, LobbyState } from '@gur/server/protocol';
 import { useAccount, useFriends } from '@/account';
 import { Avatar } from './Avatar';
-import { colors } from '@/theme';
+import { brassButton, colors, leatherPanel } from '@/theme';
 import { useT } from '@/i18n';
 
 type Props = {
@@ -105,12 +105,12 @@ export function InviteFriends({ lobby, onInvite }: Props) {
 }
 
 const styles = StyleSheet.create({
-  card: { width: '100%', maxWidth: 380, backgroundColor: colors.tableDark, borderRadius: 14, padding: 12, gap: 10 },
+  card: { width: '100%', maxWidth: 380, borderRadius: 14, padding: 12, gap: 10, ...leatherPanel },
   label: { color: colors.textMuted, fontSize: 12, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' },
   hint: { color: colors.textMuted, fontSize: 13 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   name: { flex: 1, color: colors.text, fontSize: 15, fontWeight: '700' },
-  button: { backgroundColor: colors.accent, paddingVertical: 7, paddingHorizontal: 14, borderRadius: 16, minWidth: 96 },
+  button: { paddingVertical: 7, paddingHorizontal: 14, borderRadius: 16, minWidth: 96, ...brassButton },
   buttonWaiting: { backgroundColor: 'transparent', borderWidth: 2, borderColor: colors.textMuted },
   buttonText: { color: '#2A2A2A', fontSize: 13, fontWeight: '800', textAlign: 'center' },
   buttonWaitingText: { color: colors.textMuted },

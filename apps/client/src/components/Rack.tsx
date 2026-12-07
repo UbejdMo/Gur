@@ -9,7 +9,7 @@ import type { Joker, TileId } from '@gur/engine';
 import { Tile } from './Tile';
 import { MAX_COLS, MIN_COLS, ROWS, colsOf } from '@/game/rackLayout';
 import type { Layout, Side } from '@/game/rackLayout';
-import { colors } from '@/theme';
+import { colors, material } from '@/theme';
 import { useT } from '@/i18n';
 
 /** Padding at each end of the rack: room for the bolts. */
@@ -282,27 +282,30 @@ export function dropTarget(
 }
 
 const styles = StyleSheet.create({
+  // A walnut rack, lit from above, its thickness showing below; each row a groove in it.
   rack: {
     width: '100%',
     paddingHorizontal: PAD,
     paddingVertical: PAD_TOP,
     gap: ROW_GAP,
-    borderRadius: 14,
+    borderRadius: 16,
     backgroundColor: colors.wood,
+    backgroundImage: `${material.woodGrain}, ${material.wood}`,
     borderBottomWidth: 8,
     borderBottomColor: colors.woodDark,
+    boxShadow: '0px 14px 30px rgba(0, 0, 0, 0.55), inset 0px 2px 0px rgba(255, 220, 180, 0.22)',
   },
   plank: {
     marginHorizontal: -PAD + 6,
     paddingHorizontal: PAD - 6,
     paddingTop: 5,
     paddingBottom: 5,
-    borderRadius: 8,
+    borderRadius: 10,
     backgroundColor: colors.woodPlank,
-    borderTopWidth: 3,
-    borderTopColor: colors.woodLight,
-    borderBottomWidth: 4,
-    borderBottomColor: colors.woodDark,
+    backgroundImage: 'linear-gradient(180deg, #2E180B 0%, #4A2817 30%, #5B331D 100%)',
+    borderBottomWidth: 3,
+    borderBottomColor: 'rgba(243, 218, 156, 0.35)',
+    boxShadow: 'inset 0px 4px 8px rgba(0, 0, 0, 0.55)',
   },
   bolt: {
     position: 'absolute',
@@ -312,6 +315,7 @@ const styles = StyleSheet.create({
     height: 6,
     borderRadius: 3,
     backgroundColor: colors.bolt,
+    backgroundImage: material.brass,
     borderWidth: 1,
     borderColor: colors.woodDark,
   },
@@ -323,7 +327,7 @@ const styles = StyleSheet.create({
   barMeld: { backgroundColor: colors.meld },
   empty: { borderRadius: 6 },
   // While a tile is picked, the free slots lighten a little: no outlines, the whole rack is in play.
-  emptyActive: { backgroundColor: 'rgba(255, 255, 255, 0.07)' },
+  emptyActive: { backgroundColor: 'rgba(243, 218, 156, 0.08)' },
   // In the air the tile lets the pointer through: letting go must not count as a click on it
   // (a browser would send one, because the tile is still under the pointer, and select it).
   dragging: { zIndex: 10, elevation: 10, opacity: 0.9, pointerEvents: 'none' },

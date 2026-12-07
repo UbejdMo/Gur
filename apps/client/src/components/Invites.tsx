@@ -6,7 +6,7 @@ import type { Invite } from '@gur/server/protocol';
 import { messages, useAccount } from '@/account';
 import { online } from '@/online/connection';
 import { Avatar } from './Avatar';
-import { colors } from '@/theme';
+import { brassButton, colors, leatherButton } from '@/theme';
 import { useT } from '@/i18n';
 
 type Shown = Invite & { until: number; key: number };
@@ -140,9 +140,9 @@ const styles = StyleSheet.create({
   text: { flex: 1, gap: 2 },
   title: { color: colors.text, fontSize: 16, fontWeight: '800' },
   hint: { color: colors.textMuted, fontSize: 13 },
-  join: { flex: 1, backgroundColor: colors.accent, paddingVertical: 11, borderRadius: 22, alignItems: 'center' },
+  join: { flex: 1, paddingVertical: 11, borderRadius: 22, alignItems: 'center', ...brassButton },
   joinText: { color: '#2A2A2A', fontSize: 15, fontWeight: '900' },
-  later: { paddingVertical: 9, paddingHorizontal: 18, borderRadius: 22, borderWidth: 2, borderColor: colors.textMuted },
+  later: { paddingVertical: 9, paddingHorizontal: 18, borderRadius: 22, ...leatherButton },
   laterText: { color: colors.text, fontSize: 14, fontWeight: '700' },
   track: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 4, backgroundColor: colors.table },
   bar: { height: 4, backgroundColor: colors.accent },

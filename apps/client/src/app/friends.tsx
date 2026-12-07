@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAccount } from '@/account';
 import { online } from '@/online/connection';
-import { colors } from '@/theme';
+import { brassButton, colors, leatherButton, leatherPanel, room, serif } from '@/theme';
 import { useT } from '@/i18n';
 
 /**
@@ -89,7 +89,7 @@ export default function Friends() {
             autoCapitalize="words"
             autoCorrect={false}
             placeholder={t.common.namePlaceholder}
-            placeholderTextColor={colors.textMuted}
+            placeholderTextColor={colors.placeholder}
             style={styles.input}
           />
         )}
@@ -133,7 +133,7 @@ export default function Friends() {
             autoCorrect={false}
             autoFocus={!params.code}
             placeholder={t.friendsScreen.codePlaceholder}
-            placeholderTextColor={colors.textMuted}
+            placeholderTextColor={colors.placeholder}
             style={[styles.input, styles.codeInput]}
             onSubmitEditing={() => void go('join')}
           />
@@ -176,10 +176,10 @@ export default function Friends() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.table },
+  screen: { flex: 1, ...room },
   content: { alignItems: 'center', gap: 14 },
-  title: { fontSize: 30, fontWeight: '900', color: colors.text, marginTop: 8 },
-  card: { width: '100%', maxWidth: 380, backgroundColor: colors.tableDark, borderRadius: 14, padding: 14, gap: 10 },
+  title: { fontSize: 32, fontWeight: '700', color: colors.accentLight, marginTop: 8, fontFamily: serif },
+  card: { width: '100%', maxWidth: 380, borderRadius: 14, padding: 14, gap: 10, ...leatherPanel },
   cardTitle: { color: colors.text, fontSize: 17, fontWeight: '800' },
   label: { color: colors.textMuted, fontSize: 12, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' },
   hint: { color: colors.textMuted, fontSize: 13, textAlign: 'center', maxWidth: 340 },
@@ -194,20 +194,14 @@ const styles = StyleSheet.create({
   },
   codeInput: { textAlign: 'center', letterSpacing: 6, fontSize: 24 },
   choices: { width: '100%', maxWidth: 380, gap: 14 },
-  choice: { backgroundColor: colors.accent, borderRadius: 18, paddingVertical: 18, paddingHorizontal: 18, gap: 4 },
+  choice: { borderRadius: 18, paddingVertical: 18, paddingHorizontal: 18, gap: 4, ...brassButton },
   choiceJoin: { backgroundColor: colors.meld },
-  choiceTitle: { color: '#2A2A2A', fontSize: 20, fontWeight: '900' },
-  choiceHint: { color: '#3B3B3B', fontSize: 13 },
-  primary: { backgroundColor: colors.accent, paddingVertical: 12, borderRadius: 24, alignItems: 'center' },
+  choiceTitle: { color: colors.cardText, fontSize: 21, fontWeight: '700', fontFamily: serif },
+  choiceHint: { color: '#4A3418', fontSize: 13 },
+  primary: { paddingVertical: 12, borderRadius: 24, alignItems: 'center', ...brassButton },
   primaryText: { fontSize: 16, fontWeight: '800', color: '#2A2A2A' },
-  back: { backgroundColor: colors.meld, paddingVertical: 12, paddingHorizontal: 28, borderRadius: 24 },
-  secondary: {
-    paddingVertical: 10,
-    paddingHorizontal: 22,
-    borderRadius: 22,
-    borderWidth: 2,
-    borderColor: colors.textMuted,
-  },
+  back: { paddingVertical: 12, paddingHorizontal: 28, borderRadius: 24, ...leatherButton },
+  secondary: { paddingVertical: 10, paddingHorizontal: 22, borderRadius: 22, ...leatherButton },
   secondaryText: { color: colors.text, fontSize: 15, fontWeight: '700' },
   dim: { opacity: 0.5 },
   pressed: { opacity: 0.8 },

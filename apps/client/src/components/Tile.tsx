@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { getTile } from '@gur/engine';
 import type { TileId } from '@gur/engine';
-import { colors, tileInk } from '@/theme';
+import { colors, material, shadow, tileInk } from '@/theme';
 import { tileName, useT } from '@/i18n';
 
 type Props = {
@@ -104,17 +104,29 @@ const styles = StyleSheet.create({
     height: 56,
     borderRadius: 6,
     backgroundColor: colors.tile,
+    backgroundImage: material.tileFace,
     borderWidth: 1,
     borderColor: colors.tileEdge,
+    borderBottomWidth: 2,
+    boxShadow: shadow.onFelt,
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingTop: 6,
     paddingBottom: 6,
   },
   small: { width: 32, height: 44, paddingTop: 4, paddingBottom: 4 },
-  gone: { backgroundColor: colors.tileGone, borderColor: colors.tileGone },
-  wild: { borderColor: colors.accent, borderWidth: 2 },
-  selected: { transform: [{ translateY: -10 }], borderColor: colors.selected, borderWidth: 3 },
+  gone: { backgroundColor: colors.tileGone, backgroundImage: 'none', borderColor: colors.tileGone, boxShadow: 'none' },
+  wild: {
+    borderColor: colors.accent,
+    borderWidth: 2,
+    boxShadow: `0px 0px 10px rgba(226, 190, 106, 0.6), ${shadow.onFelt}`,
+  },
+  selected: {
+    transform: [{ translateY: -10 }],
+    borderColor: colors.selected,
+    borderWidth: 3,
+    boxShadow: shadow.lifted,
+  },
   number: { fontSize: 23, fontWeight: '900' },
   numberSmall: { fontSize: 17 },
   star: { fontSize: 22, color: colors.star },

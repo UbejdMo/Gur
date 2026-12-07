@@ -1,6 +1,6 @@
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { SpeechBubble } from './SpeechBubble';
-import { colors } from '@/theme';
+import { colors, material, medallion, serif, shadow } from '@/theme';
 import { useT } from '@/i18n';
 
 type Props = {
@@ -76,7 +76,7 @@ export function PlayerPanel({
           styles.avatar,
           (compact || small) && styles.avatarCompact,
           tiny && styles.avatarTiny,
-          { backgroundColor: color },
+          { backgroundColor: color, backgroundImage: medallion(color) },
         ]}
       >
         {/* Your own badge keeps saying "You": on the one-line panel it is the only thing that does. */}
@@ -122,50 +122,63 @@ export function PlayerPanel({
 }
 
 const styles = StyleSheet.create({
+  // A leather plaque with a brass edge; whose turn it is glows.
   panel: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     padding: 10,
-    borderRadius: 12,
+    borderRadius: 16,
     backgroundColor: colors.backdropPanel,
-    borderWidth: 2,
+    backgroundImage: material.plaque,
+    borderWidth: 1,
     borderColor: colors.panelEdge,
+    boxShadow: shadow.plaque,
     minWidth: 150,
   },
   compact: { flexDirection: 'column', gap: 4, padding: 6, minWidth: 0, flex: 1 },
   small: { padding: 6, gap: 8, minWidth: 130 },
-  tiny: { padding: 3, gap: 6, minWidth: 124, borderRadius: 8 },
-  turn: { borderColor: colors.accent },
+  tiny: { padding: 3, gap: 6, minWidth: 124, borderRadius: 10 },
+  turn: {
+    borderColor: colors.accentLight,
+    boxShadow: `0px 0px 0px 1px ${colors.accent}, 0px 0px 18px rgba(226, 190, 106, 0.45), ${shadow.plaque}`,
+  },
+  // A round medallion in the seat's colour, in a brass ring.
   avatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 10,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
+    borderWidth: 2,
+    borderColor: colors.accent,
   },
-  avatarCompact: { width: 34, height: 34, borderRadius: 8 },
-  initial: { color: colors.text, fontWeight: '800', fontSize: 16 },
+  avatarCompact: { width: 34, height: 34, borderRadius: 17 },
+  initial: { color: colors.text, fontWeight: '800', fontSize: 16, fontFamily: serif },
   initialCompact: { fontSize: 13 },
   picture: { width: '100%', height: '100%' },
-  avatarTiny: { width: 24, height: 24, borderRadius: 6 },
+  avatarTiny: { width: 24, height: 24, borderRadius: 12, borderWidth: 1 },
   initialTiny: { fontSize: 9 },
   infoTiny: { flexDirection: 'row', alignItems: 'baseline', gap: 5 },
   nameTiny: { fontSize: 12 },
   detailTiny: { fontSize: 10 },
   timerTiny: { position: 'absolute', left: 0, right: 0, bottom: -5, width: 'auto', height: 3, marginTop: 0 },
   info: { gap: 2, alignItems: 'flex-start', flexShrink: 1 },
-  name: { color: colors.text, fontWeight: '700', fontSize: 14 },
-  detail: { color: colors.textMuted, fontSize: 12 },
+  name: { color: colors.text, fontWeight: '700', fontSize: 15, fontFamily: serif },
+  detail: { color: colors.accentLight, fontSize: 12, fontWeight: '600', letterSpacing: 0.2 },
   timerTrack: {
     height: 5,
     width: 90,
     borderRadius: 3,
-    backgroundColor: colors.panelEdge,
+    backgroundColor: 'rgba(0, 0, 0, 0.45)',
     overflow: 'hidden',
     marginTop: 3,
   },
-  timerFill: { height: 5, backgroundColor: colors.accent },
-  timerLow: { backgroundColor: colors.danger },
+  timerFill: {
+    height: 5,
+    backgroundColor: colors.accent,
+    backgroundImage: 'linear-gradient(90deg, #8E6B2B 0%, #F3DA9C 100%)',
+  },
+  timerLow: { backgroundColor: colors.danger, backgroundImage: 'linear-gradient(90deg, #7A2418 0%, #F08A7E 100%)' },
 });
