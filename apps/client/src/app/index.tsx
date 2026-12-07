@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import logo from '../../assets/logo.png';
 import { GameDoor } from '@/components/GameDoor';
 import { PageLink } from '@/components/PageLink';
 import { TopBar } from '@/components/TopBar';
@@ -25,6 +26,7 @@ export default function Gurik() {
 
   // Always side by side, as wide as fits: up to 340 each on a big screen, half the width on a phone.
   const short = screen.height < 520;
+  const narrow = screen.width < 420;
   const gap = screen.width < 420 ? 12 : 28;
   const room = Math.min(screen.width, 900) - insets.left - insets.right - (screen.width < 420 ? 24 : 40);
   const width = Math.floor(Math.min(short ? 270 : 340, (room - gap) / 2));
@@ -46,10 +48,22 @@ export default function Gurik() {
       <TopBar />
 
       <View style={[styles.hero, short && styles.heroShort]}>
-        <Text style={[styles.title, short && styles.titleShort]} accessibilityRole="header">
-          Gurik
-        </Text>
-        <Text style={styles.subtitle}>{t.chooser.tagline}</Text>
+        <Image
+          source={logo}
+          style={[styles.logo, short ? styles.logoShort : narrow && styles.logoNarrow]}
+          accessibilityIgnoresInvertColors
+          aria-hidden
+          testID="gurik-logo"
+        />
+        <View style={styles.name}>
+          <Text
+            style={[styles.title, short ? styles.titleShort : narrow && styles.titleNarrow]}
+            accessibilityRole="header"
+          >
+            Gurik
+          </Text>
+          <Text style={styles.subtitle}>{t.chooser.tagline}</Text>
+        </View>
       </View>
 
       <View style={[styles.doors, { gap }]} accessibilityLabel={t.chooser.pick} role="group">
@@ -101,11 +115,16 @@ const styles = StyleSheet.create({
   },
   content: { flexGrow: 1, alignItems: 'center', gap: 28, width: '100%', maxWidth: 960, alignSelf: 'center' },
   contentShort: { gap: 12 },
-  hero: { alignItems: 'center', gap: 4, marginTop: 8 },
+  hero: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 8 },
+  logo: { width: 96, height: 96, borderRadius: 22 },
+  logoNarrow: { width: 72, height: 72, borderRadius: 16 },
+  logoShort: { width: 52, height: 52, borderRadius: 12 },
+  name: { gap: 2 },
   heroShort: { marginTop: -44 },
   title: { fontSize: 72, fontWeight: '900', color: colors.text, letterSpacing: 3 },
   titleShort: { fontSize: 42 },
-  subtitle: { fontSize: 16, color: colors.textMuted, textAlign: 'center' },
+  titleNarrow: { fontSize: 54 },
+  subtitle: { fontSize: 16, color: colors.textMuted },
   doors: { flexDirection: 'row', justifyContent: 'center', alignItems: 'stretch', paddingVertical: 8 },
   note: { fontSize: 13, color: colors.textMuted, textAlign: 'center', maxWidth: 340 },
   footer: { alignItems: 'center', gap: 6, marginTop: 'auto', maxWidth: 380 },

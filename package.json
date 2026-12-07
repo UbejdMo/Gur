@@ -1,7 +1,7 @@
 {
   "name": "gur",
   "private": true,
-  "description": "Gur: a closed-hand tile rummy game for web, Android and iOS",
+  "description": "Gurik: Gur (tile rummy) and Pishpirik (cards), the Kosovo way, for web, Android and iOS",
   "type": "module",
   "packageManager": "pnpm@9.15.9",
   "engines": {

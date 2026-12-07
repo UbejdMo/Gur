@@ -1,4 +1,4 @@
-# Gur game server
+# Gurik game server
 
 Lets friends play together: one creates a lobby, shares its code, the others join, and the server runs the game. It uses the same rules engine as the app (`@gur/engine`), so the rules cannot differ between them.
 

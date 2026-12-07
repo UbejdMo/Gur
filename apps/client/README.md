@@ -1,6 +1,6 @@
 # @gur/client
 
-The Gur app for web, Android and iOS, built with Expo and Expo Router.
+The Gurik app (Gur and Pishpirik) for web, Android and iOS, built with Expo and Expo Router.
 
 | Command (from the repo root)      | What it does                                                                       |
 | --------------------------------- | ---------------------------------------------------------------------------------- |

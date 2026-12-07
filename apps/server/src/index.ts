@@ -31,7 +31,7 @@ const server = createGameServer({
   lobby,
 });
 server.http.listen(port, () => {
-  process.stdout.write(`Gur game server listening on port ${port} (${verify ? 'accounts on' : 'guests only'})\n`);
+  process.stdout.write(`Gurik game server listening on port ${port} (${verify ? 'accounts on' : 'guests only'})\n`);
 });
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
