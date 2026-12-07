@@ -1,4 +1,4 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { seatsOf, sideCountOf } from '@gur/pishpirik';
 import { brassButton, ink, leatherButton, material, serif } from './look';
 import type { PishpirikTableModel } from './model';
@@ -12,6 +12,8 @@ import { usePT } from './strings';
  */
 export function Results({ model, onHome }: { model: PishpirikTableModel; onHome: () => void }) {
   const pt = usePT();
+  // A sideways phone has little height: a smaller title, no crown, closer rows, so the buttons stay on screen.
+  const short = useWindowDimensions().height < 560;
   const { view, names } = model;
   const result = view.results.at(-1);
   if (!result) return null;
@@ -20,17 +22,19 @@ export function Results({ model, onHome }: { model: PishpirikTableModel; onHome:
     seatsOf(view.settings.mode, s)
       .map((seat) => names[seat]!)
       .join(' & ');
-  const over = view.status === 'over';
-  const youWon = view.winners.includes(view.side);
+  // A public table's one round is the end too, and its winners come with the model.
+  const winners = model.tableWinners ?? view.winners;
+  const over = view.status === 'over' || !!model.tableWinners;
+  const youWon = winners.includes(view.side);
   const headline = !over
     ? pt.roundOver(view.roundNumber)
     : youWon
-      ? view.winners.length > 1
+      ? winners.length > 1
         ? pt.youShare
         : pt.youWin
-      : view.winners.length > 1
-        ? pt.sharedWinners(view.winners.map(sideLabel).join(', '))
-        : pt.winner(sideLabel(view.winners[0]!));
+      : winners.length > 1
+        ? pt.sharedWinners(winners.map(sideLabel).join(', '))
+        : pt.winner(sideLabel(winners[0]!));
 
   const rows: { label: string; value: (s: number) => string }[] = [
     { label: pt.cardsRow, value: (s) => String(result.sides[s]!.cards) },
@@ -52,17 +56,17 @@ export function Results({ model, onHome }: { model: PishpirikTableModel; onHome:
     <View style={styles.overlay} testID="results">
       {over && youWon && <GoldLeaf />}
       <ScrollView contentContainerStyle={styles.scroll} style={styles.scrollBox}>
-        <Pop from={0.88} style={styles.panel}>
+        <Pop from={0.88} style={[styles.panel, short && styles.panelShort]}>
           <View style={styles.frame} pointerEvents="none" />
-          {over && (
+          {over && !short && (
             <Pop from={2.4}>
               <Text style={styles.crown}>♛</Text>
             </Pop>
           )}
-          <Text style={[styles.title, over && styles.titleOver]} accessibilityRole="header">
+          <Text style={[styles.title, over && styles.titleOver, short && styles.titleShort]} accessibilityRole="header">
             {headline}
           </Text>
-          <View style={styles.rule}>
+          <View style={[styles.rule, short && styles.hidden]}>
             <View style={styles.ruleLine} />
             <Text style={styles.ruleMark}>◆</Text>
             <View style={styles.ruleLine} />
@@ -73,13 +77,13 @@ export function Results({ model, onHome }: { model: PishpirikTableModel; onHome:
               <Text style={[styles.cell, styles.labelCell]} />
               {sides.map((s) => (
                 <Text key={s} style={[styles.cell, styles.head, s === view.side && styles.mine]} numberOfLines={2}>
-                  {view.winners.includes(s) ? '♛ ' : ''}
+                  {winners.includes(s) ? '♛ ' : ''}
                   {sideLabel(s)}
                 </Text>
               ))}
             </View>
             {rows.map((row, i) => (
-              <Appear key={row.label} delay={150 + i * step} style={styles.row}>
+              <Appear key={row.label} delay={150 + i * step} style={[styles.row, short && styles.rowShort]}>
                 <Text style={[styles.cell, styles.labelCell]} numberOfLines={1}>
                   {row.label}
                 </Text>
@@ -90,7 +94,7 @@ export function Results({ model, onHome }: { model: PishpirikTableModel; onHome:
                 ))}
               </Appear>
             ))}
-            <Appear delay={150 + rows.length * step} style={[styles.row, styles.rowStrong]}>
+            <Appear delay={150 + rows.length * step} style={[styles.row, styles.rowStrong, short && styles.rowShort]}>
               <Text style={[styles.cell, styles.labelCell, styles.labelStrong]} numberOfLines={1}>
                 {pt.roundPoints}
               </Text>
@@ -98,7 +102,10 @@ export function Results({ model, onHome }: { model: PishpirikTableModel; onHome:
                 <Counted key={s} to={result.sides[s]!.total} from={0} delay={150 + rows.length * step} />
               ))}
             </Appear>
-            <Appear delay={150 + (rows.length + 1) * step} style={[styles.row, styles.rowStrong, styles.rowTotal]}>
+            <Appear
+              delay={150 + (rows.length + 1) * step}
+              style={[styles.row, styles.rowStrong, styles.rowTotal, short && styles.rowShort]}
+            >
               <Text style={[styles.cell, styles.labelCell, styles.labelStrong]} numberOfLines={1}>
                 {pt.total}
               </Text>
@@ -113,18 +120,27 @@ export function Results({ model, onHome }: { model: PishpirikTableModel; onHome:
               ))}
             </Appear>
           </View>
+          {/* Online, the next round also starts by itself; only the host can start it sooner. */}
+          {!over && model.nextRoundIn !== undefined && model.nextRoundIn !== null && (
+            <Text style={styles.note} testID="next-round-in">
+              {pt.nextRoundIn(model.nextRoundIn)}
+            </Text>
+          )}
+          {over && model.canAdvance === false && <Text style={styles.note}>{pt.waitingHostNext}</Text>}
           <View style={styles.buttons}>
             <Pressable style={[styles.button, leatherButton]} onPress={onHome} accessibilityRole="button">
               <Text style={styles.quietText}>{pt.home}</Text>
             </Pressable>
-            <Pressable
-              style={[styles.button, brassButton]}
-              onPress={over ? model.playAgain : model.nextRound}
-              accessibilityRole="button"
-              testID={over ? 'play-again' : 'next-round'}
-            >
-              <Text style={styles.goldText}>{over ? pt.playAgain : pt.nextRound}</Text>
-            </Pressable>
+            {model.canAdvance !== false && (
+              <Pressable
+                style={[styles.button, brassButton]}
+                onPress={over ? model.playAgain : model.nextRound}
+                accessibilityRole="button"
+                testID={over ? 'play-again' : 'next-round'}
+              >
+                <Text style={styles.goldText}>{over ? (model.playAgainLabel ?? pt.playAgain) : pt.nextRound}</Text>
+              </Pressable>
+            )}
           </View>
         </Pop>
       </ScrollView>
@@ -163,6 +179,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     boxShadow: '0px 24px 60px rgba(0, 0, 0, 0.7), 0px 0px 0px 4px rgba(212, 174, 98, 0.15)',
   },
+  panelShort: { paddingVertical: 8, gap: 4 },
+  titleShort: { fontSize: 18 },
+  hidden: { display: 'none' },
+  rowShort: { paddingVertical: 2 },
   frame: {
     ...StyleSheet.absoluteFill,
     margin: 5,

@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Rng } from '@gur/pishpirik';
 import { CODE_LENGTH, normalizeCode } from '../lobbies';
-import { LobbyError, realScheduler } from '../lobby';
+import { LobbyError, MAX_PLAYERS, realScheduler } from '../lobby';
 import type { Scheduler } from '../lobby';
 import { PishpirikLobby } from './lobby';
 import type { PishpirikLobbyConfig } from './lobby';
@@ -18,7 +18,7 @@ export interface PishpirikLobbiesConfig {
   /** A lobby with no connected player is thrown away after this long. */
   emptyTtlMs?: number;
   /** Passed on to every lobby (bot speed and other timings). */
-  lobby?: Pick<PishpirikLobbyConfig, 'botDelayMs' | 'awayDelayMs' | 'nextRoundDelayMs'>;
+  lobby?: Pick<PishpirikLobbyConfig, 'botDelayMs' | 'awayDelayMs' | 'nextRoundDelayMs' | 'matchWaitMs'>;
   /** A code that is already taken by a lobby of another game (Gur), so the two never share a code. */
   takenElsewhere?: (code: string) => boolean;
   /** Called when a lobby changed, so its players can be sent the new state. */
@@ -47,7 +47,8 @@ export class PishpirikLobbies {
     return this.byCode.has(code);
   }
 
-  create(): PishpirikLobby {
+  /** A new lobby; with `open`, a public table for anyone ("Play online"). */
+  create(open = false): PishpirikLobby {
     this.sweep();
     if (this.byCode.size >= this.maxLobbies)
       throw new LobbyError('The server is full right now. Please try again later');
@@ -55,6 +56,7 @@ export class PishpirikLobbies {
     const lobby: PishpirikLobby = new PishpirikLobby({
       ...this.config.lobby,
       code,
+      open,
       rng: this.rng,
       scheduler: this.scheduler,
       newId: randomUUID,
@@ -68,6 +70,22 @@ export class PishpirikLobbies {
     const lobby = this.byCode.get(normalizeCode(rawCode));
     if (!lobby) throw new LobbyError('No lobby has that code. Check it and try again');
     return lobby;
+  }
+
+  /**
+   * A public table to sit at, as in Gur: the one where this account is already waiting (from
+   * another device), or the one with the most players waiting (the oldest of those), or null
+   * when none is waiting. A table where nobody is connected is skipped.
+   */
+  findOpen(userId?: string): PishpirikLobby | null {
+    let best: PishpirikLobby | null = null;
+    for (const lobby of this.byCode.values()) {
+      if (!lobby.isOpen || !lobby.waiting) continue;
+      if (userId && lobby.seatOfAccount(userId)) return lobby;
+      if (lobby.size >= MAX_PLAYERS || lobby.here === 0) continue;
+      if (!best || lobby.here > best.here) best = lobby;
+    }
+    return best;
   }
 
   /** Throws away lobbies everybody left, and lobbies nobody has been connected to for a long time. */

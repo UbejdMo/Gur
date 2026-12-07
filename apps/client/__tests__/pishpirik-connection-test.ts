@@ -52,6 +52,7 @@ const lobbyState = (over: Partial<PishpirikLobbyState> = {}): PishpirikLobbyStat
   game: null,
   turnEndsAt: null,
   nextRoundAt: null,
+  startsAt: null,
   now: 50_000,
   ...over,
 });
@@ -102,6 +103,18 @@ describe("the app's line to Pishpirik", () => {
     stop();
     socket.fire('state', lobbyState({ you: 0 }));
     expect(seen).toHaveLength(1);
+  });
+
+  it('looks for a public table and keeps the seat it gets', async () => {
+    const { connection, sockets, store } = make();
+    const found = connection.find('Ana');
+    await settle();
+    const socket = sockets[0]!;
+    socket.fire('connect');
+    expect(socket.last('find').payload).toEqual({ name: 'Ana' });
+    socket.last('find').reply({ ok: true, code: 'PUBLC', memberId: 'key-9' });
+    expect(await found).toMatchObject({ ok: true, code: 'PUBLC' });
+    expect(JSON.parse(store.data.get('gur.pishpirik.session')!)).toEqual({ code: 'PUBLC', memberId: 'key-9' });
   });
 
   it('joins by code, sends moves and options, and passes refusals on as the server said them', async () => {

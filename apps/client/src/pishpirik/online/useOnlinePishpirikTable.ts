@@ -1,0 +1,139 @@
+/**
+ * Pishpirik with friends: the table model built from what the game server says. The same
+ * `PishpirikTable` draws it as draws a game against bots (one table, two sources).
+ */
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { TURN_SECONDS } from '@gur/pishpirik';
+import type { CardId, PlayerView } from '@gur/pishpirik';
+import type { Ack } from '@gur/server/protocol';
+import type { PishpirikLobbyState } from '@gur/server/pishpirik';
+import { pishpirikOnline } from '@/online/connection';
+import type { PishpirikSnapshot } from '@/online/connection';
+import type { PishpirikTableModel } from '../model';
+import { pishpirikRefusal, usePT } from '../strings';
+
+/** The line to Pishpirik on the game server, as it is right now. */
+export function usePishpirikOnline(): PishpirikSnapshot {
+  return useSyncExternalStore(pishpirikOnline.subscribe, pishpirikOnline.get, pishpirikOnline.get);
+}
+
+/** The server's refusal in the player's language. */
+export function translated(answer: Ack): Ack {
+  return answer.ok ? answer : { ok: false, error: pishpirikRefusal(answer.error) };
+}
+
+/** The sides with the most points in the last round: who won a public table's one round. */
+export function roundWinners(view: PlayerView): number[] {
+  const totals = view.results.at(-1)?.sides.map((s) => s.total) ?? [];
+  const best = Math.max(...totals);
+  return totals.flatMap((t, side) => (t === best ? [side] : []));
+}
+
+/** Changes with every card played or dealt: counts the plays, so the table can tell one from the next. */
+function playKey(view: PlayerView): string {
+  const inHands = view.players.reduce((n, p) => n + p.cardCount, 0);
+  return `${view.roundNumber}:${view.stockCount}:${inHands}:${view.status}`;
+}
+
+/** The server's clock, ticking while something on screen counts down. */
+function useServerNow(offset: number, ticking: boolean): number {
+  const [now, setNow] = useState(() => Date.now() + offset);
+  useEffect(() => {
+    if (!ticking) return;
+    const tick = () => setNow(Date.now() + offset);
+    const id = setInterval(tick, 250);
+    const first = setTimeout(tick, 0);
+    return () => {
+      clearInterval(id);
+      clearTimeout(first);
+    };
+  }, [offset, ticking]);
+  return now;
+}
+
+export function useOnlinePishpirikTable(
+  snapshot: PishpirikSnapshot,
+  lobby: PishpirikLobbyState & { game: PlayerView },
+): PishpirikTableModel {
+  const pt = usePT();
+  const view = lobby.game;
+  const [selected, setSelected] = useState<CardId | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+
+  // A new play: count it, forget the refusal, and drop a picked card that is no longer yours to play.
+  const key = playKey(view);
+  const [lastKey, setLastKey] = useState(key);
+  const [moves, setMoves] = useState(0);
+  if (key !== lastKey) {
+    setLastKey(key);
+    setMoves((m) => m + 1);
+    setMessage(null);
+    setSelected(null);
+  }
+
+  const yourTurn = view.status === 'playing' && view.current === view.seat;
+  const counting = (yourTurn && lobby.turnEndsAt !== null) || lobby.nextRoundAt !== null;
+  const now = useServerNow(snapshot.clockOffset, counting);
+  const secondsLeft =
+    yourTurn && lobby.turnEndsAt !== null
+      ? Math.max(0, Math.min(TURN_SECONDS, Math.ceil((lobby.turnEndsAt - now) / 1000)))
+      : null;
+  const nextRoundIn =
+    view.status === 'roundOver' && lobby.nextRoundAt !== null
+      ? Math.max(0, Math.ceil((lobby.nextRoundAt - now) / 1000))
+      : null;
+  const host = lobby.members[lobby.you]?.host ?? false;
+  const isPublic = lobby.kind === 'public';
+
+  const play = (card: CardId) => {
+    setSelected(null);
+    void pishpirikOnline.play(card).then((answer) => {
+      if (!answer.ok) setMessage(pishpirikRefusal(answer.error));
+    });
+  };
+  const names = useMemo(() => lobby.members.map((m) => m.name), [lobby.members]);
+  const avatars = useMemo(() => lobby.members.map((m) => m.avatarUrl), [lobby.members]);
+
+  return {
+    view,
+    names,
+    avatars,
+    selected: selected !== null && view.hand.includes(selected) ? selected : null,
+    message,
+    moves,
+    secondsLeft,
+    totalSeconds: TURN_SECONDS,
+    yourTurn,
+    tap: (card) => {
+      if (!yourTurn) {
+        setSelected(card === selected ? null : card);
+        return;
+      }
+      if (card === selected) play(card);
+      else setSelected(card);
+    },
+    play,
+    showHidden: () => {
+      void pishpirikOnline.showHidden().then((answer) => {
+        if (!answer.ok) setMessage(pishpirikRefusal(answer.error));
+      });
+    },
+    nextRound: () => void pishpirikOnline.next(),
+    // A public table: a new one with whoever is looking. With friends: back to the table's lobby.
+    playAgain: isPublic
+      ? () => void pishpirikOnline.find(pishpirikOnline.savedName())
+      : () => void pishpirikOnline.next(),
+    chat: {
+      table: lobby,
+      lines: snapshot.chat,
+      say: async (text) => translated(await pishpirikOnline.say(text)),
+      report: async (chatId, why, note, alsoBlock) =>
+        translated(await pishpirikOnline.report(chatId, why, note, alsoBlock)),
+    },
+    canAdvance: isPublic || host,
+    nextRoundIn,
+    playAgainLabel: isPublic ? pt.playAgain : pt.backToLobby,
+    tableWinners: isPublic && view.status !== 'playing' ? roundWinners(view) : null,
+    notice: snapshot.status === 'offline' ? pt.offline : null,
+  };
+}

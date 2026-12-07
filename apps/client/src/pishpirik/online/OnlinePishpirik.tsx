@@ -1,0 +1,672 @@
+/**
+ * Pishpirik with friends, online: your name and a new table or a code; the table's waiting room
+ * (the code to share, who is here, the host's options, the chat); then the game itself, drawn by
+ * the same table as a game against bots.
+ */
+import { useEffect, useState } from 'react';
+import {
+  Animated,
+  Easing,
+  Platform,
+  Pressable,
+  ScrollView,
+  Share,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import { MODES, TARGETS, playerCountOf, rrezimiAllowed } from '@gur/pishpirik';
+import type { PlayerView } from '@gur/pishpirik';
+import type { PishpirikLobbySettings, PishpirikLobbyState } from '@gur/server/pishpirik';
+import { avatarColor, initialOf } from '@/components/PlayerPanel';
+import { TableChat } from '@/components/TableChat';
+import { pishpirikOnline } from '@/online/connection';
+import type { PishpirikSnapshot } from '@/online/connection';
+import { Card } from '../Card';
+import { brassButton, ink, leatherButton, material, medallion, serif } from '../look';
+import { Appear, Pop } from '../Motion';
+import { PishpirikTable } from '../PishpirikTable';
+import { Group, OnOff, Option } from '../Setup';
+import { usePT } from '../strings';
+import { translated, useOnlinePishpirikTable, usePishpirikOnline } from './useOnlinePishpirikTable';
+
+/** The whole online flow; `onBack` goes back to the game against bots. */
+export function OnlinePishpirik({ onBack }: { onBack: () => void }) {
+  const snapshot = usePishpirikOnline();
+  const [resuming, setResuming] = useState(() => pishpirikOnline.hasSavedSession());
+  // Back into the table from an earlier visit (a reload, or the app closed by accident).
+  useEffect(() => {
+    if (!resuming) return;
+    void pishpirikOnline.resume().finally(() => setResuming(false));
+  }, [resuming]);
+
+  const lobby = snapshot.lobby;
+  const leave = () => {
+    void pishpirikOnline.leave();
+  };
+  if (lobby?.game) {
+    return (
+      <OnlineGame snapshot={snapshot} lobby={lobby as PishpirikLobbyState & { game: PlayerView }} onLeave={leave} />
+    );
+  }
+  if (lobby?.kind === 'public') return <PublicWaiting snapshot={snapshot} lobby={lobby} onLeave={leave} />;
+  if (lobby) return <LobbyRoom snapshot={snapshot} lobby={lobby} onLeave={leave} />;
+  return <OnlineHome snapshot={snapshot} busy={resuming} onBack={onBack} />;
+}
+
+function OnlineGame({
+  snapshot,
+  lobby,
+  onLeave,
+}: {
+  snapshot: PishpirikSnapshot;
+  lobby: PishpirikLobbyState & { game: PlayerView };
+  onLeave: () => void;
+}) {
+  const model = useOnlinePishpirikTable(snapshot, lobby);
+  return <PishpirikTable model={model} onLeave={onLeave} />;
+}
+
+/** Your name, then a new table, or a friend's table by its code. */
+function OnlineHome({ snapshot, busy, onBack }: { snapshot: PishpirikSnapshot; busy: boolean; onBack: () => void }) {
+  const pt = usePT();
+  const [name, setName] = useState(() => pishpirikOnline.savedName());
+  const [code, setCode] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [working, setWorking] = useState<'find' | 'create' | 'join' | null>(null);
+  const waking = working !== null && snapshot.status === 'connecting';
+
+  const run = async (kind: 'find' | 'create' | 'join') => {
+    setError(null);
+    setWorking(kind);
+    const answer = translated(
+      kind === 'find'
+        ? await pishpirikOnline.find(name)
+        : kind === 'create'
+          ? await pishpirikOnline.create(name)
+          : await pishpirikOnline.join(code, name),
+    );
+    setWorking(null);
+    if (!answer.ok) setError(answer.error);
+  };
+
+  return (
+    <Room>
+      <ScrollView contentContainerStyle={styles.homeContent} keyboardShouldPersistTaps="handled">
+        <Appear>
+          <Text style={styles.title} accessibilityRole="header">
+            {pt.onlineTitle}
+          </Text>
+        </Appear>
+        <Appear delay={80} style={styles.board}>
+          <View style={styles.felt}>
+            <Text style={styles.label}>{pt.yourName}</Text>
+            <TextInput
+              value={name}
+              onChangeText={setName}
+              placeholder={pt.namePlaceholder}
+              placeholderTextColor={ink.ivoryFaint}
+              accessibilityLabel={pt.yourName}
+              maxLength={16}
+              style={styles.input}
+              autoCapitalize="words"
+            />
+            <Pressable
+              style={[styles.button, brassButton, (busy || working !== null) && styles.disabled]}
+              onPress={() => void run('find')}
+              disabled={busy || working !== null}
+              accessibilityRole="button"
+              testID="find-players"
+            >
+              <Text style={styles.brassText}>{pt.findPlayers}</Text>
+            </Pressable>
+            <Text style={styles.hint}>{pt.findHint}</Text>
+            <View style={styles.or}>
+              <View style={styles.orLine} />
+              <Text style={styles.orText}>◆</Text>
+              <View style={styles.orLine} />
+            </View>
+            <Text style={styles.label}>{pt.playFriends}</Text>
+            <Pressable
+              style={[styles.button, leatherButton, (busy || working !== null) && styles.disabled]}
+              onPress={() => void run('create')}
+              disabled={busy || working !== null}
+              accessibilityRole="button"
+              testID="create-table"
+            >
+              <Text style={styles.leatherText}>{pt.createLobby}</Text>
+            </Pressable>
+            <Text style={styles.subLabel}>{pt.joinWithCode}</Text>
+            <View style={styles.codeRow}>
+              <TextInput
+                value={code}
+                onChangeText={setCode}
+                placeholder={pt.codePlaceholder}
+                placeholderTextColor={ink.ivoryFaint}
+                accessibilityLabel={pt.codePlaceholder}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                maxLength={8}
+                style={[styles.input, styles.codeInput]}
+              />
+              <Pressable
+                style={[
+                  styles.button,
+                  styles.joinButton,
+                  leatherButton,
+                  (busy || working !== null || !code.trim()) && styles.disabled,
+                ]}
+                onPress={() => void run('join')}
+                disabled={busy || working !== null || !code.trim()}
+                accessibilityRole="button"
+                accessibilityLabel={pt.join}
+                testID="join-table"
+              >
+                <Text style={styles.leatherText}>{pt.join}</Text>
+              </Pressable>
+            </View>
+            {(busy || working !== null) && <Text style={styles.note}>{waking ? pt.waking : pt.connecting}</Text>}
+            {(error || snapshot.notice) && (
+              <Text style={styles.error} accessibilityRole="alert">
+                {error ?? snapshot.notice}
+              </Text>
+            )}
+          </View>
+        </Appear>
+      </ScrollView>
+      <Footer>
+        <Pressable style={[styles.button, leatherButton]} onPress={onBack} accessibilityRole="button">
+          <Text style={styles.leatherText}>{pt.backToBots}</Text>
+        </Pressable>
+      </Footer>
+    </Room>
+  );
+}
+
+/**
+ * A public table waiting for players, as in Gur: whoever has sat down so far, and the countdown
+ * once there are two (it starts at once with four). Nobody leads it, and there are no options.
+ */
+function PublicWaiting({
+  snapshot,
+  lobby,
+  onLeave,
+}: {
+  snapshot: PishpirikSnapshot;
+  lobby: PishpirikLobbyState;
+  onLeave: () => void;
+}) {
+  const pt = usePT();
+  const [now, setNow] = useState(() => Date.now() + snapshot.clockOffset);
+  useEffect(() => {
+    if (lobby.startsAt === null) return;
+    const id = setInterval(() => setNow(Date.now() + snapshot.clockOffset), 250);
+    return () => clearInterval(id);
+  }, [lobby.startsAt, snapshot.clockOffset]);
+  const seconds = lobby.startsAt === null ? null : Math.max(0, Math.ceil((lobby.startsAt - now) / 1000));
+  return (
+    <Room>
+      <View style={styles.topRight}>
+        <TableChat
+          lobby={lobby}
+          chat={snapshot.chat}
+          onSay={async (text) => translated(await pishpirikOnline.say(text))}
+          onReport={async (chatId, why, note, alsoBlock) =>
+            translated(await pishpirikOnline.report(chatId, why, note, alsoBlock))
+          }
+        />
+      </View>
+      <ScrollView contentContainerStyle={styles.homeContent}>
+        <Appear>
+          <Text style={styles.title} accessibilityRole="header">
+            {pt.lookingTitle}
+          </Text>
+        </Appear>
+        <Searching />
+        <Text style={styles.footerNote} testID="pp-public-status">
+          {seconds === null ? pt.lookingAlone : pt.startsIn(seconds)}
+        </Text>
+        <Appear delay={80} style={styles.board}>
+          <View style={styles.felt}>
+            <Text style={styles.label}>{pt.atTable(lobby.members.length)}</Text>
+            <View style={styles.seats}>
+              {Array.from({ length: 4 }, (_, i) => {
+                const m = lobby.members[i];
+                if (!m) {
+                  return (
+                    <View key={`empty${i}`} style={[styles.seat, styles.seatEmpty]}>
+                      <Text style={styles.seatEmptyText}>{pt.emptySeat}</Text>
+                    </View>
+                  );
+                }
+                const color = avatarColor(i);
+                return (
+                  <Pop key={m.chatId} from={0.8} style={styles.seat}>
+                    <View testID="pp-member" style={styles.seatInner}>
+                      <View style={[styles.medal, { backgroundImage: medallion(color), backgroundColor: color }]}>
+                        <Text style={styles.medalText}>{initialOf(m.name)}</Text>
+                      </View>
+                      <Text style={[styles.seatName, styles.seatNames]} numberOfLines={1}>
+                        {m.name}
+                        {i === lobby.you ? ` (${pt.you})` : ''}
+                      </Text>
+                    </View>
+                  </Pop>
+                );
+              })}
+            </View>
+          </View>
+        </Appear>
+      </ScrollView>
+      <Footer>
+        <Pressable style={[styles.button, leatherButton]} onPress={onLeave} accessibilityRole="button">
+          <Text style={styles.leatherText}>{pt.leaveLobby}</Text>
+        </Pressable>
+      </Footer>
+    </Room>
+  );
+}
+
+/** Three cards turning over one after another, while the table fills. */
+function Searching() {
+  const [t] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.timing(t, { toValue: 3, duration: 1800, easing: Easing.inOut(Easing.quad), useNativeDriver: false }),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [t]);
+  return (
+    <View style={styles.searching} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {[0, 1, 2].map((i) => (
+        <Animated.View
+          key={i}
+          style={{
+            transform: [
+              { perspective: 400 },
+              {
+                rotateY: t.interpolate({
+                  inputRange: [0, i, i + 0.5, i + 1, 3],
+                  outputRange: ['0deg', '0deg', '90deg', '0deg', '0deg'],
+                  extrapolate: 'clamp',
+                }),
+              },
+              {
+                translateY: t.interpolate({
+                  inputRange: [0, i, i + 0.5, i + 1, 3],
+                  outputRange: [0, 0, -10, 0, 0],
+                  extrapolate: 'clamp',
+                }),
+              },
+            ],
+          }}
+        >
+          <Card width={44} rotate={(i - 1) * 8} />
+        </Animated.View>
+      ))}
+    </View>
+  );
+}
+
+/** The waiting room: the code to share, the seats, the host's options and the chat. */
+function LobbyRoom({
+  snapshot,
+  lobby,
+  onLeave,
+}: {
+  snapshot: PishpirikSnapshot;
+  lobby: PishpirikLobbyState;
+  onLeave: () => void;
+}) {
+  const pt = usePT();
+  const { width, height } = useWindowDimensions();
+  const wide = width > height && width > 700;
+  const me = lobby.members[lobby.you];
+  const host = me?.host ?? false;
+  const hostName = lobby.members.find((m) => m.host)?.name ?? '';
+  const s = lobby.settings;
+  const need = playerCountOf(s.mode);
+  const humans = lobby.members.length;
+  const ready = humans <= need && (humans === need || s.fillWithBots);
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const change = async (next: Partial<PishpirikLobbySettings>) => {
+    setError(null);
+    const answer = translated(await pishpirikOnline.settings(next));
+    if (!answer.ok) setError(answer.error);
+  };
+  const start = async () => {
+    setError(null);
+    const answer = translated(await pishpirikOnline.start());
+    if (!answer.ok) setError(answer.error);
+  };
+  const share = async () => {
+    const nav = (globalThis as { navigator?: { clipboard?: { writeText: (t: string) => Promise<void> } } }).navigator;
+    if (Platform.OS === 'web' && nav?.clipboard) {
+      await nav.clipboard.writeText(lobby.code).catch(() => {});
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } else {
+      await Share.share({ message: `${pt.title}: ${lobby.code}` }).catch(() => {});
+    }
+  };
+
+  const status = host
+    ? humans > need
+      ? pt.tooMany
+      : !ready
+        ? pt.needPlayers(need - humans)
+        : null
+    : pt.waitingForHost(hostName);
+
+  const seats = (
+    <Appear delay={80} style={styles.board}>
+      <View style={styles.felt}>
+        <Text style={styles.label}>{pt.players(humans, need)}</Text>
+        <View style={styles.seats} testID="pp-members">
+          {Array.from({ length: Math.max(need, humans) }, (_, i) => {
+            const m = lobby.members[i];
+            if (!m) {
+              return (
+                <View key={`empty${i}`} style={[styles.seat, styles.seatEmpty]}>
+                  <Text style={styles.seatEmptyText}>{s.fillWithBots ? pt.bot2 : pt.emptySeat}</Text>
+                </View>
+              );
+            }
+            const color = avatarColor(s.mode === 'teams' ? (i % 2 === 0 ? 0 : 2) : i);
+            return (
+              <Pop key={m.chatId} from={0.8} style={styles.seat}>
+                <View testID="pp-member" style={styles.seatInner}>
+                  <View style={[styles.medal, { backgroundImage: medallion(color), backgroundColor: color }]}>
+                    <Text style={styles.medalText}>{initialOf(m.name)}</Text>
+                  </View>
+                  <View style={styles.seatNames}>
+                    <Text style={styles.seatName} numberOfLines={1}>
+                      {m.name}
+                      {i === lobby.you ? ` (${pt.you})` : ''}
+                    </Text>
+                    <Text style={styles.seatTag}>
+                      {[m.host ? pt.host : null, !m.connected ? pt.away : null].filter(Boolean).join(' · ')}
+                    </Text>
+                  </View>
+                </View>
+              </Pop>
+            );
+          })}
+        </View>
+      </View>
+    </Appear>
+  );
+
+  const options = (
+    <Appear delay={160} style={styles.board}>
+      <View style={styles.felt}>
+        <Group label={pt.mode}>
+          <View style={styles.optionsRow}>
+            {MODES.map((m) => (
+              <Option
+                key={m}
+                selected={s.mode === m}
+                onPress={() => void change({ mode: m })}
+                label={pt.modes[m]}
+                disabled={!host}
+              />
+            ))}
+          </View>
+        </Group>
+        <Group label={pt.target}>
+          <View style={styles.optionsRow}>
+            {TARGETS.map((t) => (
+              <Option
+                key={t}
+                selected={s.target === t}
+                onPress={() => void change({ target: t })}
+                label={pt.points(t)}
+                disabled={!host}
+              />
+            ))}
+          </View>
+        </Group>
+        <Group label={pt.fillWithBots}>
+          <OnOff value={s.fillWithBots} onChange={(v) => void change({ fillWithBots: v })} disabled={!host} />
+        </Group>
+        <Group label={pt.lastCard}>
+          <OnOff value={s.lastCardPishpirik} onChange={(v) => void change({ lastCardPishpirik: v })} disabled={!host} />
+        </Group>
+        <Group label={pt.rrezimi} hint={rrezimiAllowed(s.mode) ? undefined : pt.rrezimiOnlyTwoSides}>
+          <OnOff
+            value={s.rrezimi}
+            onChange={(v) => void change({ rrezimi: v })}
+            disabled={!host || !rrezimiAllowed(s.mode)}
+          />
+        </Group>
+      </View>
+    </Appear>
+  );
+
+  return (
+    <Room>
+      <View style={styles.topRight}>
+        <TableChat
+          lobby={lobby}
+          chat={snapshot.chat}
+          onSay={async (text) => translated(await pishpirikOnline.say(text))}
+          onReport={async (chatId, why, note, alsoBlock) =>
+            translated(await pishpirikOnline.report(chatId, why, note, alsoBlock))
+          }
+        />
+      </View>
+      <ScrollView contentContainerStyle={styles.lobbyContent}>
+        <Appear>
+          <Text style={styles.title} accessibilityRole="header">
+            {pt.lobbyTitle}
+          </Text>
+        </Appear>
+        <Pop from={0.7} style={styles.codeCard}>
+          <Text style={styles.codeLabel}>{pt.shareCode}</Text>
+          <View style={styles.codeLine}>
+            <Text style={styles.code} testID="pp-lobby-code" selectable>
+              {lobby.code}
+            </Text>
+            <Pressable
+              style={[styles.smallButton, leatherButton]}
+              onPress={() => void share()}
+              accessibilityRole="button"
+            >
+              <Text style={styles.leatherText}>{copied ? pt.copied : pt.copyCode}</Text>
+            </Pressable>
+          </View>
+        </Pop>
+        <View style={[styles.columns, wide && styles.columnsWide]}>
+          <View style={styles.column}>{seats}</View>
+          <View style={styles.column}>{options}</View>
+        </View>
+      </ScrollView>
+      <Footer>
+        {status && (
+          <Text style={styles.footerNote} testID="pp-lobby-status">
+            {status}
+          </Text>
+        )}
+        {error && (
+          <Text style={styles.error} accessibilityRole="alert">
+            {error}
+          </Text>
+        )}
+        <View style={styles.footerButtons}>
+          <Pressable style={[styles.button, leatherButton]} onPress={onLeave} accessibilityRole="button">
+            <Text style={styles.leatherText}>{pt.leaveLobby}</Text>
+          </Pressable>
+          {host && (
+            <Pressable
+              style={[styles.button, brassButton, !ready && styles.disabled]}
+              onPress={() => void start()}
+              disabled={!ready}
+              accessibilityRole="button"
+              testID="pp-start"
+            >
+              <Text style={styles.brassText}>{pt.startGame}</Text>
+            </Pressable>
+          )}
+        </View>
+      </Footer>
+    </Room>
+  );
+}
+
+function Room({ children }: { children: React.ReactNode }) {
+  return (
+    <View style={styles.root}>
+      <View style={styles.roomLight} pointerEvents="none" />
+      {children}
+    </View>
+  );
+}
+
+function Footer({ children }: { children: React.ReactNode }) {
+  return <View style={styles.footer}>{children}</View>;
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: material.room },
+  roomLight: { ...StyleSheet.absoluteFill, backgroundImage: material.roomLight },
+  homeContent: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 16, gap: 18 },
+  lobbyContent: { alignItems: 'center', padding: 16, gap: 16, paddingTop: 22 },
+  title: {
+    color: ink.brassLight,
+    fontSize: 34,
+    fontWeight: '700',
+    fontFamily: serif,
+    textAlign: 'center',
+    textShadowColor: 'rgba(255, 200, 110, 0.4)',
+    textShadowRadius: 16,
+    textShadowOffset: { width: 0, height: 0 },
+  },
+  board: {
+    width: '100%',
+    maxWidth: 520,
+    borderRadius: 24,
+    padding: 9,
+    backgroundColor: '#4A2817',
+    backgroundImage: `${material.woodGrain}, ${material.wood}`,
+    boxShadow: '0px 18px 44px rgba(0, 0, 0, 0.6), inset 0px 2px 0px rgba(255, 220, 180, 0.25)',
+  },
+  felt: {
+    borderRadius: 16,
+    padding: 16,
+    gap: 12,
+    backgroundColor: material.felt,
+    backgroundImage: `${material.feltWeave}, ${material.feltLit}`,
+    backgroundSize: '4px 4px, 4px 4px, 100% 100%',
+    borderWidth: 2,
+    borderColor: ink.brass,
+    boxShadow: 'inset 0px 0px 40px rgba(0, 0, 0, 0.55)',
+  },
+  label: { color: ink.ivory, fontSize: 16, fontWeight: '700', fontFamily: serif },
+  subLabel: { color: ink.ivoryMuted, fontSize: 14, fontWeight: '700' },
+  hint: { color: ink.ivoryMuted, fontSize: 13, textAlign: 'center', marginTop: -4 },
+  searching: { flexDirection: 'row', gap: 10, marginVertical: 6 },
+  input: {
+    backgroundColor: 'rgba(10, 8, 6, 0.65)',
+    borderWidth: 1,
+    borderColor: 'rgba(212, 174, 98, 0.45)',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    color: ink.ivory,
+    fontSize: 17,
+    boxShadow: 'inset 0px 2px 6px rgba(0, 0, 0, 0.5)',
+  },
+  codeRow: { flexDirection: 'row', gap: 10 },
+  codeInput: { flex: 1, minWidth: 0, letterSpacing: 4, fontWeight: '800', fontFamily: serif },
+  joinButton: { paddingHorizontal: 16 },
+  or: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 2 },
+  orLine: { flex: 1, height: 1, backgroundColor: 'rgba(212, 174, 98, 0.35)' },
+  orText: { color: ink.brass, fontSize: 9 },
+  button: { borderRadius: 14, paddingHorizontal: 22, paddingVertical: 13, alignItems: 'center' },
+  smallButton: { borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8 },
+  disabled: { opacity: 0.45 },
+  brassText: { color: '#2A1E05', fontWeight: '800', fontSize: 16, letterSpacing: 0.3 },
+  leatherText: { color: ink.ivory, fontWeight: '700', fontSize: 15 },
+  note: { color: ink.ivoryMuted, fontSize: 13, textAlign: 'center' },
+  error: { color: ink.danger, fontSize: 14, fontWeight: '700', textAlign: 'center' },
+  footer: {
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    backgroundColor: '#3A1F10',
+    backgroundImage: `${material.woodGrain}, ${material.wood}`,
+    borderTopWidth: 2,
+    borderTopColor: ink.brassDeep,
+    boxShadow: '0px -10px 24px rgba(0, 0, 0, 0.5)',
+  },
+  footerNote: { color: ink.ivory, fontSize: 14, fontStyle: 'italic', fontFamily: serif },
+  footerButtons: { flexDirection: 'row', gap: 10 },
+  topRight: { position: 'absolute', top: 12, right: 12, zIndex: 5 },
+  codeCard: {
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 24,
+    paddingVertical: 14,
+    borderRadius: 18,
+    backgroundColor: '#1E1712',
+    backgroundImage: material.panel,
+    borderWidth: 1,
+    borderColor: ink.brass,
+    boxShadow: '0px 12px 30px rgba(0, 0, 0, 0.55), 0px 0px 30px rgba(255, 214, 120, 0.12)',
+  },
+  codeLabel: { color: ink.ivoryMuted, fontSize: 13 },
+  codeLine: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  code: {
+    color: ink.brassLight,
+    fontSize: 36,
+    fontWeight: '800',
+    letterSpacing: 8,
+    fontFamily: serif,
+    textShadowColor: 'rgba(255, 214, 120, 0.5)',
+    textShadowRadius: 12,
+    textShadowOffset: { width: 0, height: 0 },
+  },
+  columns: { width: '100%', alignItems: 'center', gap: 16 },
+  columnsWide: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center' },
+  column: { width: '100%', maxWidth: 520, alignItems: 'center' },
+  seats: { gap: 8 },
+  seat: {
+    borderRadius: 14,
+    backgroundColor: '#1E1712',
+    backgroundImage: material.plaque,
+    borderWidth: 1,
+    borderColor: material.plaqueEdge,
+    boxShadow: '0px 6px 14px rgba(0, 0, 0, 0.45)',
+  },
+  seatInner: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10 },
+  seatEmpty: {
+    backgroundImage: 'none',
+    backgroundColor: 'rgba(0, 0, 0, 0.18)',
+    borderStyle: 'dashed',
+    borderColor: 'rgba(243, 218, 156, 0.3)',
+    padding: 14,
+    alignItems: 'center',
+    boxShadow: 'none',
+  },
+  seatEmptyText: { color: ink.ivoryMuted, fontStyle: 'italic' },
+  medal: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: ink.brass,
+  },
+  medalText: { color: '#FFFFFF', fontWeight: '700', fontSize: 18, fontFamily: serif },
+  seatNames: { flex: 1 },
+  seatName: { color: ink.ivory, fontSize: 16, fontWeight: '700', fontFamily: serif },
+  seatTag: { color: ink.brassLight, fontSize: 12 },
+  optionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+});

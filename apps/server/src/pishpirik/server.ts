@@ -8,7 +8,7 @@
  * Accounts, the bad-word filter and reports work as in Gur, with the same Supabase checks.
  */
 import type { Namespace, Server, Socket } from 'socket.io';
-import { LobbyError } from '../lobby';
+import { LobbyError, cleanName } from '../lobby';
 import type { SignedInPlayer } from '../lobby';
 import type { Ack } from '../protocol';
 import { PishpirikLobbies } from './lobbies';
@@ -166,6 +166,20 @@ export function attachPishpirik(server: Server, config: PishpirikServerConfig = 
         // A signed-in player who is already in this lobby takes their own seat again.
         const seat = player ? lobby.seatOfAccount(player.userId) : null;
         if (seat !== socket.data.memberId) release(socket, true);
+        const memberId = seat ?? lobby.join(request?.name, player);
+        sit(socket, lobby, memberId);
+        return { code: lobby.code, memberId };
+      }),
+    );
+
+    socket.on('find', (request, reply) =>
+      answer(reply, async () => {
+        const player = await identify(request?.token);
+        // A guest's name is checked before they leave the table they were at.
+        if (!player) cleanName(request?.name);
+        release(socket, true);
+        const lobby = lobbies.findOpen(player?.userId) ?? lobbies.create(true);
+        const seat = player ? lobby.seatOfAccount(player.userId) : null;
         const memberId = seat ?? lobby.join(request?.name, player);
         sit(socket, lobby, memberId);
         return { code: lobby.code, memberId };

@@ -23,7 +23,10 @@ export interface PishpirikLobbySettings extends Settings {
 export interface PishpirikLobbyState {
   /** The code friends type in to join. */
   code: string;
-  /** 'friends': a lobby somebody created; its leader chooses the options and starts the game. */
+  /**
+   * 'friends': a lobby somebody created; its leader chooses the options and starts the game.
+   * 'public': a table for anyone ("Play online"): no leader, no bots, one round, it starts by itself.
+   */
   kind: 'friends' | 'public';
   /** Your place in `members`. In a game it is also your seat. */
   you: number;
@@ -35,6 +38,8 @@ export interface PishpirikLobbyState {
   turnEndsAt: number | null;
   /** When the next round starts by itself, on the server's clock. Null unless a round just ended. */
   nextRoundAt: number | null;
+  /** A public table still waiting: when it starts with the players who are there. Null otherwise. */
+  startsAt: number | null;
   /** The server's clock when this was sent, so the app can correct for a clock that is off. */
   now: number;
 }
@@ -52,6 +57,8 @@ export interface PishpirikClientToServerEvents {
     request: { code: string; name: string; token?: string | null },
     reply: Reply<{ code: string; memberId: string }>,
   ) => void;
+  /** Sits you at a public table with whoever else is looking for one (or opens a new one). */
+  find: (request: { name: string; token?: string | null }, reply: Reply<{ code: string; memberId: string }>) => void;
   /** Come back after losing the connection. */
   rejoin: (request: { code: string; memberId: string }, reply: Reply) => void;
   /** Host only, before the game starts. */

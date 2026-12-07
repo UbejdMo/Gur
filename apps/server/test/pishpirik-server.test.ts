@@ -244,6 +244,45 @@ describe('Pishpirik on the game server', () => {
   });
 });
 
+describe('Play online: public Pishpirik tables', () => {
+  it('two strangers looking for a table sit at the same one, and play 1v1 when the wait is over', async () => {
+    const url = await startServer({ lobby: { botDelayMs: [5, 10], matchWaitMs: 150 } });
+    const ana = await connect(url);
+    const ben = await connect(url);
+    const a = await ask<{ code: string }>((reply) => ana.socket.emit('find', { name: 'Ana' }, reply));
+    const b = await ask<{ code: string }>((reply) => ben.socket.emit('find', { name: 'Ben' }, reply));
+    expect(a.ok && b.ok && a.code === b.code).toBe(true);
+    const waiting = await until(ana.seen, (s) => s.members.length === 2);
+    expect(waiting).toMatchObject({ kind: 'public', game: null });
+    expect(waiting.startsAt).not.toBeNull();
+    expect(await ask((reply) => ana.socket.emit('start', reply))).toEqual({
+      ok: false,
+      error: 'This table starts by itself',
+    });
+    const playing = await until(ben.seen, (s) => s.game !== null);
+    expect(playing.game!.settings.mode).toBe('1v1');
+  });
+
+  it('a guest needs a name; a signed-in player looking again from another device gets their own seat', async () => {
+    const url = await startServer({ verify: async (token) => accounts[token] ?? null });
+    const guest = await connect(url);
+    expect(await ask((reply) => guest.socket.emit('find', { name: '  ' }, reply))).toEqual({
+      ok: false,
+      error: 'Please choose a name',
+    });
+    const laptop = await connect(url);
+    const phone = await connect(url);
+    const first = await ask<{ code: string; memberId: string }>((reply) =>
+      laptop.socket.emit('find', { name: '', token: 'token-ana' }, reply),
+    );
+    const again = await ask<{ code: string; memberId: string }>((reply) =>
+      phone.socket.emit('find', { name: '', token: 'token-ana' }, reply),
+    );
+    expect(again).toEqual(first);
+    expect((await until(phone.seen, (s) => s.members.length === 1)).members[0]!.name).toBe('AnaK');
+  });
+});
+
 describe('the chat at a Pishpirik table', () => {
   async function table(extra: Parameters<typeof startServer>[0] = {}) {
     const reports: unknown[][] = [];

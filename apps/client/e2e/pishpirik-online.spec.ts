@@ -1,0 +1,60 @@
+import { expect, test } from '@playwright/test';
+import type { Browser, Page } from '@playwright/test';
+import { SERVER_PORT } from '../playwright.config';
+
+/**
+ * Pishpirik with friends, two players in browsers of their own against the game server the tests
+ * started (playwright.config.ts).
+ */
+async function player(browser: Browser, contextOptions: Parameters<Browser['newContext']>[0]): Promise<Page> {
+  const context = await browser.newContext(contextOptions);
+  await context.addInitScript((url) => {
+    (window as unknown as { __GUR_SERVER__: string }).__GUR_SERVER__ = url;
+  }, `http://localhost:${SERVER_PORT}`);
+  const page = await context.newPage();
+  await page.goto('/pishpirik/online');
+  return page;
+}
+
+test('two friends meet at a Pishpirik table by code and play a card each', async ({ browser }, testInfo) => {
+  test.setTimeout(90_000);
+  const options = testInfo.project.use;
+  const ana = await player(browser, options);
+  const ben = await player(browser, options);
+
+  // Ana makes a table and gets a code
+  await ana.getByLabel('Your name').fill('Ana');
+  await ana.getByTestId('create-table').click();
+  const code = (await ana.getByTestId('pp-lobby-code').textContent())!;
+  expect(code).toMatch(/^[A-Z2-9]{5}$/);
+  await expect(ana.getByTestId('pp-lobby-status')).toHaveText('Waiting for 1 more player');
+  await expect(ana.getByTestId('pp-start')).toBeDisabled();
+
+  // Ben joins with the code, typed in lower case
+  await ben.getByLabel('Your name').fill('Ben');
+  await ben.getByLabel('Code').fill(code.toLowerCase());
+  await ben.getByTestId('join-table').click();
+  await expect(ben.getByTestId('pp-lobby-code')).toHaveText(code);
+  await expect(ben.getByTestId('pp-member')).toHaveCount(2);
+  await expect(ben.getByTestId('pp-lobby-status')).toHaveText('Waiting for Ana to start');
+  await expect(ben.getByTestId('pp-start')).toHaveCount(0);
+
+  // Ana starts: both get four cards, and nobody sees the other's
+  await expect(ana.getByTestId('pp-member')).toHaveCount(2);
+  await ana.getByTestId('pp-start').click();
+  await expect(ana.getByTestId('hand-card')).toHaveCount(4);
+  await expect(ben.getByTestId('hand-card')).toHaveCount(4);
+  for (const page of [ana, ben]) await expect(page.getByTestId('leave')).toBeInViewport();
+
+  // whoever's turn it is plays their first card; the other sees it
+  for (let turn = 0; turn < 2; turn++) {
+    const anaTurn = /Your turn/.test(await ana.getByTestId('status').innerText());
+    const [mover, other, name] = anaTurn ? [ana, ben, 'Ana'] : [ben, ana, 'Ben'];
+    await expect(mover.getByTestId('status')).toContainText('Your turn');
+    const card = mover.getByTestId('hand-card').first();
+    await card.click();
+    await card.click();
+    await expect(mover.getByTestId('hand-card')).toHaveCount(3);
+    await expect(other.getByTestId('status')).toContainText(`${name} played`);
+  }
+});

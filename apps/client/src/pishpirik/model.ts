@@ -3,6 +3,9 @@
  * now, the game server later. The table only ever sees one player's view.
  */
 import type { CardId, PlayerView } from '@gur/pishpirik';
+import type { Ack } from '@gur/server/protocol';
+import type { TableLine } from '@/online/connection';
+import type { ChatTable } from '@/online/tableChat';
 
 export type PishpirikTableModel = {
   /** Your view of the game: your own hand, and what everyone can see. */
@@ -28,6 +31,29 @@ export type PishpirikTableModel = {
   showHidden: () => void;
   nextRound: () => void;
   playAgain: () => void;
+
+  // ---------- online only: a game against bots leaves these out ----------
+
+  /** The chat at the table, with whoever is at it. */
+  chat?: {
+    table: ChatTable;
+    lines: readonly TableLine[];
+    say: (text: string) => Promise<Ack>;
+    report: (chatId: string, why: string, note: string, alsoBlock: boolean) => Promise<Ack>;
+  };
+  /** Whether you may start the next round, or go back to the table after the game: the host. Default yes. */
+  canAdvance?: boolean;
+  /** Seconds until the next round starts by itself, while the results are up; null otherwise. */
+  nextRoundIn?: number | null;
+  /** What "Play again" says at the end of the game (online: back to the table). */
+  playAgainLabel?: string;
+  /** Something wrong with the connection, shown over the table. */
+  notice?: string | null;
+  /**
+   * A public table plays one round: once it is over, the sides with the most points that round.
+   * The results then show the winner, as at the end of a game. Null until then.
+   */
+  tableWinners?: number[] | null;
 };
 
 /**

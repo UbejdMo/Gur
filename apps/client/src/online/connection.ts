@@ -424,6 +424,14 @@ export class PishpirikConnection {
     return answer;
   }
 
+  /** Sits you at a public table ("Play online") with whoever else is looking for one. */
+  async find(name: string): Promise<Ack<{ code: string }>> {
+    this.store.set(NAME_KEY, name.trim());
+    const answer = await this.request<{ code: string; memberId: string }>('find', await this.signed({ name }));
+    if (answer.ok) this.keep({ code: answer.code, memberId: answer.memberId });
+    return answer;
+  }
+
   async join(code: string, name: string): Promise<Ack<{ code: string }>> {
     this.store.set(NAME_KEY, name.trim());
     const answer = await this.request<{ code: string; memberId: string }>('join', await this.signed({ code, name }));
