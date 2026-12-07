@@ -24,7 +24,7 @@ export default function LobbyScreen() {
     if (!missing) return;
     let gone = false;
     void online.resume().then((back) => {
-      if (!back && !gone) router.replace('/');
+      if (!back && !gone) router.replace('/gur');
     });
     return () => {
       gone = true;
@@ -33,7 +33,7 @@ export default function LobbyScreen() {
 
   const leave = () => {
     void online.leave();
-    router.replace('/');
+    router.replace('/gur');
   };
 
   // A public table: after its round, a new table with the same 12-13-1 choice.

@@ -50,13 +50,24 @@ export const en = {
     online: 'Play online',
     onlineHint: 'Meet other players',
     tipFullscreen:
-      'For the biggest table, play full screen (the button at the top left). Or add Gur to your home screen from the browser menu: it then opens like an app, without the address bar.',
+      'For the biggest table, play full screen (the button at the top left). Or add Gurik to your home screen from the browser menu: it then opens like an app, without the address bar.',
     tipInstall:
-      'For a bigger table, add Gur to your home screen: tap Share, then "Add to Home Screen". It then opens like an app, without the address bar.',
+      'For a bigger table, add Gurik to your home screen: tap Share, then "Add to Home Screen". It then opens like an app, without the address bar.',
     about:
       'A free tile rummy game for 2 to 4 players. Play against bots, with friends by lobby code, or online with other players.',
     privacy: 'Privacy policy',
     terms: 'Terms of service',
+  },
+
+  chooser: {
+    tagline: 'Cards and stones, the Kosovo way',
+    pick: 'Pick a game',
+    pishpirikHint: 'The card game, for 2 to 4',
+    gurHint: 'Tile rummy, for 2 to 4',
+    play: 'Play',
+    about: 'Two free Kosovo games. Play against bots, or with friends. One account for both.',
+    back: 'Gurik',
+    backLabel: 'Back to the games',
   },
 
   botsSetup: {

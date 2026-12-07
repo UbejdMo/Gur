@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { createGameWithDeal, discard, draw, playerView, timeoutMove, tileId } from '@gur/engine';
 import type { Deal } from '@gur/engine';
-import Home from '@/app/index';
+import Home from '@/app/gur';
 import { describeChange } from '@/online/onlineTable';
 import { DICTIONARIES, language, resetLanguage, setLanguage, strings, tileName, translateRefusal } from '@/i18n';
 import { usernameProblem } from '@/account/account';

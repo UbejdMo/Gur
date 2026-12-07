@@ -38,7 +38,7 @@ async function guest(browser: Browser, contextOptions: Parameters<Browser['newCo
     Object.assign(window, { __GUR_SERVER__: address, __GUR_ACCOUNTS__: null });
   }, url);
   const page = await context.newPage();
-  await page.goto('/');
+  await page.goto('/gur');
   return page;
 }
 

@@ -9,7 +9,7 @@ async function player(browser: Browser, contextOptions: Parameters<Browser['newC
     (window as unknown as { __GUR_SERVER__: string }).__GUR_SERVER__ = url;
   }, `http://localhost:${SERVER_PORT}`);
   const page = await context.newPage();
-  await page.goto('/');
+  await page.goto('/gur');
   await page.getByRole('button', { name: 'Play with friends' }).click();
   return page;
 }
@@ -118,7 +118,7 @@ test('a player who reloads the page gets back to their seat', async ({ browser }
   const tiles = await ben.getByTestId('rack-tile').count();
 
   // Ben's page is reloaded: he is back on the home screen, and Ana sees he is away
-  await ben.goto('/');
+  await ben.goto('/gur');
   await ben.getByRole('button', { name: 'Play with friends' }).click();
   await expect(ben.getByLabel('Your name')).toHaveValue('Ben');
   await ben.getByRole('button', { name: 'Go back to your game' }).click();

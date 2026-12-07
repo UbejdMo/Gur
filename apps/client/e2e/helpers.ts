@@ -19,7 +19,7 @@ export async function signedIn(browser: Browser, contextOptions: Parameters<Brow
   );
   await context.route('https://pictures.test/**', (route) => route.abort());
   const page = await context.newPage();
-  await page.goto('/');
+  await page.goto('/gur');
   await page.getByRole('button', { name: 'Sign in with Google' }).click();
   await page.getByRole('button', { name: 'Your profile' }).click();
   const name = (await page.getByTestId('account-name').textContent())!;

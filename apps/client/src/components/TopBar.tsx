@@ -23,12 +23,13 @@ function returnAddress(): string {
 type Open = 'profile' | 'friends' | 'messages' | null;
 
 /**
- * The bar at the top of the first screen. On the left, full screen (where the browser can).
+ * The bar at the top of the first screens. On the left, the way back to the games (on a game's own
+ * first screen), full screen (where the browser can) and the language.
  * On the right: signed out, "Sign in with Google"; signed in, messages, friends (with the
  * number of requests waiting) and your picture, each opening its panel.
  * Without accounts in this build, the right side stays empty.
  */
-export function TopBar() {
+export function TopBar({ onBack }: { onBack?: () => void } = {}) {
   const t = useT();
   const { available, status, profile } = useAccount();
   const asking = useFriends().people.filter((p) => p.state === 'incoming').length;
@@ -62,6 +63,17 @@ export function TopBar() {
     <View style={styles.wrap}>
       <View style={styles.bar}>
         <View style={styles.left}>
+          {onBack && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t.chooser.backLabel}
+              onPress={onBack}
+              style={({ pressed }) => [styles.back, pressed && styles.pressed]}
+              testID="back-to-games"
+            >
+              <Text style={styles.backText}>‹ {t.chooser.back}</Text>
+            </Pressable>
+          )}
           <FullscreenButton compact />
           <LanguageSwitch />
         </View>
@@ -206,4 +218,6 @@ const styles = StyleSheet.create({
   noticeError: { color: colors.danger },
   dim: { opacity: 0.5 },
   pressed: { opacity: 0.7 },
+  back: { paddingVertical: 5, paddingRight: 6 },
+  backText: { color: colors.text, fontSize: 15, fontWeight: '900', letterSpacing: 0.5 },
 });

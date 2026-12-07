@@ -1,7 +1,5 @@
 /**
- * The hidden switch: Pishpirik is built inside the live Gur app, but nobody sees it until launch.
- * It is on while developing (`pnpm dev`) and in web builds made with EXPO_PUBLIC_PISHPIRIK=1
- * (the browser tests); the live build has it off, so the Pishpirik screens send players back home.
+ * Pishpirik is live: Gurik's first page offers it next to Gur. The switch stays so a screen can
+ * still ask, and so it can be turned off again in one place if ever needed.
  */
-export const PISHPIRIK_ENABLED: boolean =
-  (typeof __DEV__ !== 'undefined' && __DEV__) || process.env.EXPO_PUBLIC_PISHPIRIK === '1';
+export const PISHPIRIK_ENABLED: boolean = true;
