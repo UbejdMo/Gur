@@ -1,22 +1,9 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
-/**
- * Pishpirik against bots, on the three screen sizes. Pishpirik is hidden until launch: the web build
- * only has it with EXPO_PUBLIC_PISHPIRIK=1, and nothing on the first screen links to it yet, so the
- * tests open the home page and move to the Pishpirik address from inside the app. Without the switch
- * the app sends them home, and they are skipped.
- */
+/** Pishpirik against bots, on the three screen sizes. */
 async function open(page: Page, address: string): Promise<void> {
-  await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Play against bots' })).toBeVisible();
-  await page.evaluate((to) => {
-    history.pushState(null, '', to);
-    dispatchEvent(new PopStateEvent('popstate'));
-  }, address);
-  await page.waitForTimeout(500);
-  const off = await page.getByRole('button', { name: 'Play against bots' }).isVisible();
-  test.skip(off, 'Pishpirik is switched off in this build (EXPO_PUBLIC_PISHPIRIK)');
+  await page.goto(address);
 }
 
 test('the setup keeps every button on screen and starts a game', async ({ page }) => {

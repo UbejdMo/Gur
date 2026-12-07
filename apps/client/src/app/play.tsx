@@ -13,7 +13,7 @@ export default function Play() {
     <Table
       aceHigh={aceHigh !== '0'}
       botDelayMs={bots === 'fast' ? FAST_BOTS : seconds !== undefined ? botSeconds(seconds) * 1000 : undefined}
-      onMenu={() => router.replace('/')}
+      onMenu={() => router.replace('/gur')}
     />
   );
 }

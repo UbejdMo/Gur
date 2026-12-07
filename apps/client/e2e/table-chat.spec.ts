@@ -10,7 +10,7 @@ async function guest(browser: Browser, contextOptions: Parameters<Browser['newCo
     Object.assign(window, { __GUR_SERVER__: url, __GUR_ACCOUNTS__: null });
   }, `http://localhost:${SERVER_PORT}`);
   const page = await context.newPage();
-  await page.goto('/');
+  await page.goto('/gur');
   return page;
 }
 

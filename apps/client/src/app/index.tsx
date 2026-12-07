@@ -2,53 +2,32 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { tileId } from '@gur/engine';
-import { useAccount } from '@/account';
-import { BotsSetup } from '@/components/BotsSetup';
-import { OnlineSetup } from '@/components/OnlineSetup';
+import { GameDoor } from '@/components/GameDoor';
 import { PageLink } from '@/components/PageLink';
-import { PlayCard } from '@/components/PlayCard';
-import { Popover } from '@/components/Popover';
 import { TopBar } from '@/components/TopBar';
-import { loadBotSettings, playAddress, saveBotSettings } from '@/game/botSettings';
 import { inPhoneBrowser, useFullscreen } from '@/hooks/useFullscreen';
-import { online } from '@/online/connection';
-import { loadOnlineAceHigh, saveOnlineAceHigh } from '@/online/onlineSettings';
+import { usePT } from '@/pishpirik/strings';
 import { colors } from '@/theme';
 import { useT } from '@/i18n';
 
-// Bots play a run with the joker in it; friends sit together like a set of one number.
-const BOT_TILES = [tileId('blue', 9), 104, tileId('blue', 11)] as const;
-const FRIEND_TILES = [tileId('red', 7), tileId('yellow', 7), tileId('black', 7)] as const;
-// Strangers from everywhere: one of each colour, a pair and a stranger.
-const ONLINE_TILES = [tileId('yellow', 1), tileId('blue', 1), tileId('red', 13)] as const;
-
 /**
- * The first screen: the name of the game and three big stones: playing against bots, with
- * friends, and online with other players. Your profile, friends and messages are at the top right.
+ * Gurik's first page: the two games side by side, Pishpirik on the left and Gur on the right,
+ * each drawn in its own look. Your account, friends and messages are at the top right, the same
+ * for both games.
  */
-export default function Home() {
+export default function Gurik() {
   const t = useT();
+  const pt = usePT();
   const insets = useSafeAreaInsets();
   const screen = useWindowDimensions();
   const fullscreen = useFullscreen();
-  // In a phone's browser the address bar takes room the table needs: say how to get rid of it.
   const [cramped] = useState(inPhoneBrowser);
-  const [botsOpen, setBotsOpen] = useState(false);
-  const [botSettings] = useState(loadBotSettings);
-  const [onlineOpen, setOnlineOpen] = useState(false);
-  const [onlineAceHigh] = useState(loadOnlineAceHigh);
-  const { profile } = useAccount();
 
-  // Three in a row where they fit; two and one below on an upright phone; one under the other
-  // on a very narrow screen.
-  const room = Math.min(screen.width, 960) - insets.left - insets.right - 40;
-  const perRow = room >= 3 * 170 + 2 * GAP ? 3 : room >= 320 ? 2 : 1;
-  // A phone held sideways is short: a smaller title and smaller stones, so all fit without scrolling.
+  // Always side by side, as wide as fits: up to 340 each on a big screen, half the width on a phone.
   const short = screen.height < 520;
-  const cardWidth = Math.floor(
-    perRow === 1 ? Math.min(300, room) : Math.min(short ? 200 : 250, (room - GAP * (perRow - 1)) / perRow),
-  );
+  const gap = screen.width < 420 ? 12 : 28;
+  const room = Math.min(screen.width, 900) - insets.left - insets.right - (screen.width < 420 ? 24 : 40);
+  const width = Math.floor(Math.min(short ? 270 : 340, (room - gap) / 2));
 
   return (
     <ScrollView
@@ -59,8 +38,8 @@ export default function Home() {
         {
           paddingTop: 12 + insets.top,
           paddingBottom: 24 + insets.bottom,
-          paddingLeft: 20 + insets.left,
-          paddingRight: 20 + insets.right,
+          paddingLeft: (screen.width < 420 ? 12 : 20) + insets.left,
+          paddingRight: (screen.width < 420 ? 12 : 20) + insets.right,
         },
       ]}
     >
@@ -68,35 +47,29 @@ export default function Home() {
 
       <View style={[styles.hero, short && styles.heroShort]}>
         <Text style={[styles.title, short && styles.titleShort]} accessibilityRole="header">
-          Gur
+          Gurik
         </Text>
-        <Text style={styles.subtitle}>{t.home.tagline}</Text>
+        <Text style={styles.subtitle}>{t.chooser.tagline}</Text>
       </View>
 
-      <View style={[styles.cards, perRow === 1 && styles.cardsStacked, perRow === 2 && styles.cardsTwo]}>
-        <PlayCard
-          title={t.home.bots}
-          subtitle={t.home.botsHint}
-          tiles={BOT_TILES}
-          tilt={-4}
-          width={cardWidth}
-          onPress={() => setBotsOpen(true)}
+      <View style={[styles.doors, { gap }]} accessibilityLabel={t.chooser.pick} role="group">
+        <GameDoor
+          game="pishpirik"
+          title={pt.title}
+          hint={t.chooser.pishpirikHint}
+          play={t.chooser.play}
+          width={width}
+          short={short}
+          onPress={() => router.push('/pishpirik')}
         />
-        <PlayCard
-          title={t.home.friends}
-          subtitle={t.home.friendsHint}
-          tiles={FRIEND_TILES}
-          tilt={4}
-          width={cardWidth}
-          onPress={() => router.push('/friends')}
-        />
-        <PlayCard
-          title={t.home.online}
-          subtitle={t.home.onlineHint}
-          tiles={ONLINE_TILES}
-          tilt={-3}
-          width={cardWidth}
-          onPress={() => setOnlineOpen(true)}
+        <GameDoor
+          game="gur"
+          title="Gur"
+          hint={t.chooser.gurHint}
+          play={t.chooser.play}
+          width={width}
+          short={short}
+          onPress={() => router.push('/gur')}
         />
       </View>
 
@@ -107,61 +80,35 @@ export default function Home() {
       )}
 
       <View style={styles.footer}>
-        <Text style={styles.about}>{t.home.about}</Text>
+        <Text style={styles.about}>{t.chooser.about}</Text>
         <View style={styles.links}>
           <PageLink page="privacy.html">{t.home.privacy}</PageLink>
           <Text style={styles.about}>·</Text>
           <PageLink page="terms.html">{t.home.terms}</PageLink>
         </View>
       </View>
-
-      <Popover title={t.home.bots} place="centre" open={botsOpen} onClose={() => setBotsOpen(false)}>
-        <BotsSetup
-          initial={botSettings}
-          onStart={(settings) => {
-            saveBotSettings(settings);
-            setBotsOpen(false);
-            router.push(playAddress(settings));
-          }}
-        />
-      </Popover>
-
-      <Popover title={t.home.online} place="centre" open={onlineOpen} onClose={() => setOnlineOpen(false)}>
-        <OnlineSetup
-          username={profile?.username ?? null}
-          initialName={online.savedName()}
-          initialAceHigh={onlineAceHigh}
-          onFind={async (name, aceHigh) => {
-            saveOnlineAceHigh(aceHigh);
-            const answer = await online.find(name, aceHigh);
-            if (answer.ok) {
-              setOnlineOpen(false);
-              router.push('/lobby');
-            }
-            return answer;
-          }}
-        />
-      </Popover>
     </ScrollView>
   );
 }
 
-const GAP = 28;
-
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.table },
+  screen: {
+    flex: 1,
+    backgroundColor: colors.backdrop,
+    // A lamp over the middle: warm on the cards' side, green on the stones' side.
+    backgroundImage:
+      'radial-gradient(ellipse at 25% 35%, rgba(255, 190, 120, 0.12) 0%, rgba(0, 0, 0, 0) 55%), radial-gradient(ellipse at 75% 35%, rgba(60, 160, 100, 0.16) 0%, rgba(0, 0, 0, 0) 55%)',
+  },
   content: { flexGrow: 1, alignItems: 'center', gap: 28, width: '100%', maxWidth: 960, alignSelf: 'center' },
-  contentShort: { gap: 14 },
+  contentShort: { gap: 12 },
   hero: { alignItems: 'center', gap: 4, marginTop: 8 },
   heroShort: { marginTop: -44 },
-  titleShort: { fontSize: 46 },
   title: { fontSize: 72, fontWeight: '900', color: colors.text, letterSpacing: 3 },
-  subtitle: { fontSize: 16, color: colors.textMuted },
-  cards: { flexDirection: 'row', gap: GAP, justifyContent: 'center', alignItems: 'flex-start', paddingVertical: 8 },
-  cardsTwo: { flexWrap: 'wrap', rowGap: 18 },
-  cardsStacked: { flexDirection: 'column', alignItems: 'center' },
+  titleShort: { fontSize: 42 },
+  subtitle: { fontSize: 16, color: colors.textMuted, textAlign: 'center' },
+  doors: { flexDirection: 'row', justifyContent: 'center', alignItems: 'stretch', paddingVertical: 8 },
   note: { fontSize: 13, color: colors.textMuted, textAlign: 'center', maxWidth: 340 },
-  footer: { alignItems: 'center', gap: 6, marginTop: 'auto', maxWidth: 360 },
+  footer: { alignItems: 'center', gap: 6, marginTop: 'auto', maxWidth: 380 },
   about: { fontSize: 13, color: colors.textMuted, textAlign: 'center' },
   links: { flexDirection: 'row', gap: 8, alignItems: 'center' },
 });

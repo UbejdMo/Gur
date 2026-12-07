@@ -26,7 +26,7 @@ async function player(browser: Browser, contextOptions: Parameters<Browser['newC
   );
   await context.route('https://pictures.test/**', (route) => route.fulfill({ contentType: 'image/png', body: PIXEL }));
   const page = await context.newPage();
-  await page.goto('/');
+  await page.goto('/gur');
   return page;
 }
 
@@ -138,7 +138,7 @@ test('an app without accounts shows nothing about signing in', async ({ page }) 
   await page.addInitScript(() => {
     Object.assign(window, { __GUR_ACCOUNTS__: null });
   });
-  await page.goto('/');
+  await page.goto('/gur');
   await expect(page.getByRole('button', { name: 'Play with friends' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sign in with Google' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Your profile' })).toHaveCount(0);
