@@ -36,7 +36,7 @@ test('the two pages answer by their own address and say what they must', async (
   }
 
   await page.goto('/privacy.html');
-  for (const heading of ['What Gur keeps', 'What other players can see', 'Who stores it', 'Your choices', 'Contact']) {
+  for (const heading of ['What Gurik keeps', 'What other players can see', 'Who stores it', 'Your choices', 'Contact']) {
     await expect(page.getByRole('heading', { name: new RegExp(heading) })).toBeVisible();
   }
   await expect(page.getByText(/not used for\s+advertising/)).toBeVisible();
