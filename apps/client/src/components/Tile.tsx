@@ -3,9 +3,12 @@ import { getTile } from '@gur/engine';
 import type { TileId } from '@gur/engine';
 import { colors, material, shadow, tileInk } from '@/theme';
 import { tileName, useT } from '@/i18n';
+import { palettes } from '@/cosmetics/themes';
+import type { ThemeId } from '@/cosmetics/themes';
 
 type Props = {
   id: TileId;
+  themeId?: ThemeId;
   /** Marks the real joker tiles for this round. */
   wild?: boolean;
   /** Out of the game (a discard nobody can take any more): a darker face, the ink stays strong. */
@@ -22,6 +25,7 @@ type Props = {
 
 export function Tile({
   id,
+  themeId = 'classic',
   wild = false,
   gone = false,
   size = 'regular',
@@ -34,6 +38,7 @@ export function Tile({
 }: Props) {
   const t = useT();
   const tile = getTile(id);
+  const palette = palettes[themeId];
   const small = size === 'small';
   const label = wild ? t.tiles.wild(tileName(id, t)) : tileName(id, t);
 
@@ -47,11 +52,11 @@ export function Tile({
 
   // The dot under the number is filled with the tile's colour: a second, bigger patch of
   // colour that tells red from yellow or blue from black even on a small tile.
-  const ink = tile.printedJoker ? colors.star : tileInk[tile.color!];
+  const ink = tile.printedJoker ? (themeId === 'classic' ? colors.star : palette.red) : (themeId === 'classic' ? tileInk[tile.color!] : palette.tileInk[tile.color!]);
   const face = (
     <>
       {tile.printedJoker ? (
-        <Text selectable={false} style={[styles.star, small && styles.starSmall, sized?.text]}>
+        <Text selectable={false} style={[styles.star, small && styles.starSmall, sized?.text, { color: ink }]}>
           ★
         </Text>
       ) : (
@@ -67,6 +72,7 @@ export function Tile({
     small && styles.small,
     sized?.box,
     gone && styles.gone,
+    themeId !== 'classic' && { backgroundColor: gone ? palette.gone : palette.tile, backgroundImage: 'none', borderColor: palette.edge },
     wild && styles.wild,
     selected && styles.selected,
   ];

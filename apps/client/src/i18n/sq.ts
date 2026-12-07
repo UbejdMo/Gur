@@ -38,6 +38,12 @@ export const sq: Strings = {
     seconds: sekonda,
   },
 
+  cosmetics: {
+    title: 'Pamja e dizajneve',
+    note: 'Vetëm për provë — pa blerje apo ndryshime në raundet e lojës.',
+    names: { classic: 'Klasik', obsidian: 'E zezë obsidian', kosovo: 'Trashëgimia e Kosovës', eagle: 'Shqiponja shqiptare', blackGold: 'E zezë dhe ar', royalGold: 'Ar mbretëror' },
+  },
+
   fullscreen: { enter: 'Ekran i plotë', leave: 'Dil nga ekrani i plotë' },
 
   home: {

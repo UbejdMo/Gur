@@ -1,5 +1,8 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { palettes } from '@/cosmetics/themes';
+import type { ThemeId } from '@/cosmetics/themes';
+import { eagleMark, kosovoMark } from '@/cosmetics/emblems';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { getCard } from '@gur/pishpirik';
 import type { CardId } from '@gur/pishpirik';
@@ -52,6 +55,7 @@ export function cardShort(id: CardId): string {
 type Props = {
   /** The card to show face up; leave it out for a face-down card. */
   id?: CardId;
+  themeId?: ThemeId;
   /** Width in points; the height follows. */
   width: number;
   /** Lifted and outlined: the card picked in your hand. */
@@ -66,7 +70,8 @@ type Props = {
   style?: StyleProp<ViewStyle>;
 };
 
-export function Card({ id, width, selected, rotate = 0, onPress, hoverLift, disabled, testID, style }: Props) {
+export function Card({ id, width, selected, rotate = 0, onPress, hoverLift, disabled, testID, style, themeId = 'classic' }: Props) {
+  const palette = palettes[themeId];
   const pt = usePT();
   const height = Math.round(width * CARD_RATIO);
   const box = (hovered: boolean): ViewStyle => ({
@@ -78,12 +83,13 @@ export function Card({ id, width, selected, rotate = 0, onPress, hoverLift, disa
       { rotate: `${rotate}deg` },
     ],
   });
-  const body = id === undefined ? <CardBack width={width} /> : <CardFace id={id} width={width} height={height} />;
+  const body = id === undefined ? <CardBack width={width} themeId={themeId} /> : <CardFace id={id} width={width} height={height} themeId={themeId} />;
   const label = id === undefined ? pt.hiddenCard : cardLabel(id, pt);
   const outer = (hovered: boolean) => [
     styles.card,
     box(hovered),
     id === undefined ? styles.backCard : styles.faceCard,
+    themeId !== 'classic' && { backgroundImage: 'none', backgroundColor: id === undefined ? palette.back : palette.face, borderColor: palette.edge },
     hovered && !selected && styles.hovered,
     selected && styles.selected,
     style,
@@ -196,10 +202,11 @@ const PIPS: Record<number, readonly (readonly [number, number])[]> = {
 /** Below this width a card shows one big suit instead of its pips, so it stays readable. */
 const PIP_MIN_WIDTH = 46;
 
-function CardFace({ id, width, height }: { id: CardId; width: number; height: number }) {
+function CardFace({ id, width, height, themeId }: { id: CardId; width: number; height: number; themeId: ThemeId }) {
+  const palette = palettes[themeId];
   const { rank, suit } = getCard(id);
   const red = suit === 'hearts' || suit === 'diamonds';
-  const ink = red ? cardColors.red : cardColors.black;
+  const ink = themeId === 'classic' ? (red ? cardColors.red : cardColors.black) : (red ? palette.red : palette.black);
   const symbol = SUIT_SYMBOL[suit];
   const label = rankLabel(rank);
   const court = rank >= 11;
@@ -254,7 +261,7 @@ function CardFace({ id, width, height }: { id: CardId; width: number; height: nu
       </View>
     );
   } else if (court) {
-    middle = <CourtPanel rank={rank} label={label} symbol={symbol} ink={ink} red={red} width={width} height={height} />;
+    middle = <CourtPanel rank={rank} label={label} symbol={symbol} ink={ink} red={red} width={width} height={height} themeId={themeId} />;
   } else if (rank === 1) {
     // The ace: one large suit inside a fine double ring.
     const ring = width * 0.62;
@@ -327,6 +334,7 @@ function CourtPanel({
   red,
   width,
   height,
+  themeId,
 }: {
   rank: number;
   label: string;
@@ -335,16 +343,18 @@ function CourtPanel({
   red: boolean;
   width: number;
   height: number;
+  themeId: ThemeId;
 }) {
+  const palette = palettes[themeId];
   const jack = rank === 11;
-  const tint = jack ? cardColors.goldTint : red ? cardColors.redTint : cardColors.blackTint;
-  const frame = jack ? cardColors.goldDeep : ink;
+  const tint = themeId === 'classic' ? (jack ? cardColors.goldTint : red ? cardColors.redTint : cardColors.blackTint) : palette.court;
+  const frame = jack ? (themeId === 'classic' ? cardColors.goldDeep : themeId === 'royalGold' || themeId === 'kosovo' ? '#795018' : palette.accent) : ink;
   const inset = { left: width * 0.23, right: width * 0.23, top: height * 0.07, bottom: height * 0.07 };
   const letter = Math.round(width * 0.22);
   const suitSize = Math.round(width * 0.13);
   const half = (flip: boolean) => (
     <View style={[styles.courtHalf, flip && styles.upsideDown]}>
-      <Crest rank={rank} color={jack ? cardColors.goldDeep : ink} size={width * 0.16} />
+      <Crest rank={rank} color={jack ? frame : ink} size={width * 0.16} />
       <Text
         selectable={false}
         style={[styles.courtLetter, { color: ink, fontSize: letter, lineHeight: Math.round(letter * 1.05) }]}
@@ -353,7 +363,7 @@ function CourtPanel({
       </Text>
       <Text
         selectable={false}
-        style={{ color: jack ? cardColors.goldDeep : ink, fontSize: suitSize, lineHeight: Math.round(suitSize * 1.1) }}
+        style={{ color: jack ? frame : ink, fontSize: suitSize, lineHeight: Math.round(suitSize * 1.1) }}
       >
         {symbol}
       </Text>
@@ -467,7 +477,17 @@ function Crest({ rank, color, size }: { rank: number; color: string; size: numbe
 }
 
 /** The back: oxblood, a cream frame, a lattice of diamonds and a gold diamond in the middle. */
-export function CardBack({ width }: { width: number }) {
+export function CardBack({ width, themeId = 'classic' }: { width: number; themeId?: ThemeId }) {
+  const palette = palettes[themeId];
+  if (themeId !== 'classic') {
+    const national = themeId === 'kosovo' || themeId === 'eagle' || themeId === 'royalGold';
+    return (
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: palette.back, margin: 2, borderWidth: 1, borderColor: palette.accent, borderRadius: width * 0.07, alignItems: 'center', justifyContent: 'center' }]}>
+        <View style={{ position: 'absolute', top: width * 0.08, bottom: width * 0.08, left: width * 0.08, right: width * 0.08, borderWidth: 1, borderColor: palette.accent, borderRadius: width * 0.05 }} />
+        {national ? <Image source={{ uri: themeId === 'kosovo' ? kosovoMark : eagleMark }} resizeMode="contain" style={{ width: width * 0.63, height: width * 0.73, ...(themeId === 'royalGold' ? { tintColor: palette.accent } : {}) }} /> : <Text style={{ color: palette.accent, fontSize: width * 0.45 }}>{themeId === 'obsidian' ? '✦' : '✥'}</Text>}
+      </View>
+    );
+  }
   const inset = Math.max(2, width * 0.07);
   const d = Math.max(3, width * 0.11);
   const cols = 4;

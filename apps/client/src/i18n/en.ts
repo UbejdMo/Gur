@@ -39,6 +39,12 @@ export const en = {
     seconds: (n: number) => `${n} second${s(n)}`,
   },
 
+  cosmetics: {
+    title: 'Design preview',
+    note: 'Preview only — no purchases or changes to live rounds.',
+    names: { classic: 'Classic', obsidian: 'Obsidian Black', kosovo: 'Kosovo Heritage', eagle: 'Albanian Eagle', blackGold: 'Black & Gold', royalGold: 'Royal Gold' },
+  },
+
   fullscreen: { enter: 'Full screen', leave: 'Leave full screen' },
 
   home: {
