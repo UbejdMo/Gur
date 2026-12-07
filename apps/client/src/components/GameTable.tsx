@@ -15,7 +15,7 @@ import { Tile } from './Tile';
 import { SIDEWAYS_RACK_COLS, discardRowWidth, feltLayout, sidewaysRack } from '@/game/feltLayout';
 import { seatsAround } from '@/game/tableModel';
 import type { TableModel } from '@/game/tableModel';
-import { colors } from '@/theme';
+import { brassButton, colors, leatherButton, leatherPanel, material, room, serif, shadow } from '@/theme';
 import { tileName, translateRefusal, useT } from '@/i18n';
 
 type Props = {
@@ -139,9 +139,15 @@ export function GameTable({ table: p, overlay, onLeave, leaveNote, speech, chatB
 
   // The felt's own size decides how big the discards are and how much of the pile is drawn.
   // Until it has been measured, go by the screen. Its rim and padding come off each way.
-  const feltFrame = tight ? 16 : 32;
-  const feltW = (feltSize?.width ?? (wide ? contentWidth : width - 20)) - feltFrame;
-  const feltH = (feltSize?.height ?? (wide ? height * 0.45 : 330)) - feltFrame;
+  // The rail and its brass inlay go round the felt; the felt's own padding keeps tiles off its
+  // rounded corners.
+  const rail = tight ? 6 : short ? 9 : wide ? 16 : 10;
+  const radius = tight ? 34 : short ? 54 : wide ? 120 : 40;
+  const feltPadX = tight ? 14 : short ? 22 : wide ? 44 : 12;
+  const feltPadY = tight ? 4 : short ? 8 : wide ? 14 : 12;
+  const frame = 2 * (rail + 3);
+  const feltW = (feltSize?.width ?? (wide ? contentWidth - frame : width - 20 - frame)) - 2 * feltPadX;
+  const feltH = (feltSize?.height ?? (wide ? height * 0.45 - frame : 330 - frame)) - 2 * feltPadY;
   const sizes = feltLayout(feltW, feltH, feltTile, {
     wide,
     dense: tight,
@@ -195,14 +201,30 @@ export function GameTable({ table: p, overlay, onLeave, leaveNote, speech, chatB
     setFeltSize((old) => (old && old.width === w && old.height === h ? old : { width: w, height: h }));
   };
 
+  // The table: a walnut rail with a brass inlay round the baize, leaning away a little, as in Pishpirik.
+  const onTable = (felt: ReactNode) => (
+    <View
+      style={[
+        styles.table3d,
+        wide ? styles.tableWide : styles.tableNarrow,
+        lifted && styles.lifted,
+        { transform: [{ perspective: 1400 }, { rotateX: `${tight ? 6 : short ? 8 : wide ? 12 : 7}deg` }] },
+      ]}
+    >
+      <View style={[styles.railSide, { borderRadius: radius }]} pointerEvents="none" />
+      <View style={[styles.rail, { borderRadius: radius, padding: rail }]}>
+        <View style={[styles.grain, { borderRadius: radius }]} pointerEvents="none" />
+        <View style={[styles.inlay, { borderRadius: radius - rail + 3 }]}>{felt}</View>
+      </View>
+    </View>
+  );
+  const feltShape = { borderRadius: radius - rail, paddingHorizontal: feltPadX, paddingVertical: feltPadY };
+
   const felt = wide ? (
     // A table seen from above: left, across and right sit at its edges with their tiles in
     // front of them, the pile is in the centre, and your tiles lie nearest your rack.
-    <View
-      style={[styles.felt, styles.feltCross, tight && styles.feltTight, lifted && styles.lifted]}
-      testID="felt"
-      onLayout={onFeltLayout}
-    >
+    <View style={[styles.felt, styles.feltCross, feltShape]} testID="felt" onLayout={onFeltLayout}>
+      <Markings wide label={!short} />
       {around.left === null ? (
         emptySide
       ) : (
@@ -239,7 +261,8 @@ export function GameTable({ table: p, overlay, onLeave, leaveNote, speech, chatB
       )}
     </View>
   ) : (
-    <View style={[styles.felt, styles.feltNarrow, lifted && styles.lifted]} testID="felt" onLayout={onFeltLayout}>
+    <View style={[styles.felt, styles.feltNarrow, feltShape]} testID="felt" onLayout={onFeltLayout}>
+      <Markings wide={false} label />
       <View style={sizes.arrangement === 'grid' ? styles.feltLine : styles.feltStack}>
         {leftFor(around.across, sizes.arrangement === 'grid' ? 'compact' : 'full')}
         {leftFor(around.right, sizes.arrangement === 'grid' ? 'compact' : 'full')}
@@ -282,7 +305,7 @@ export function GameTable({ table: p, overlay, onLeave, leaveNote, speech, chatB
         onPress={() => p.canDiscard && p.discard()}
         style={[styles.button, wide && styles.buttonSide, !p.canDiscard && styles.dim]}
       >
-        <Text style={styles.buttonText}>{t.table.discard}</Text>
+        <Text style={[styles.buttonText, !p.canDiscard && styles.dimText]}>{t.table.discard}</Text>
       </Pressable>
       {/* Close only appears once the rack shows a closing hand: every tile connected, one to spare. */}
       {p.canClose && (
@@ -349,7 +372,7 @@ export function GameTable({ table: p, overlay, onLeave, leaveNote, speech, chatB
     >
       {wide ? (
         <View style={[styles.wideContent, { padding: pad }, short && styles.wideShort]}>
-          {felt}
+          {onTable(felt)}
           <View style={styles.rackRow}>
             {/* The side panels are laid over their columns, so the rack alone sets the row's height. */}
             <View style={styles.rackSide}>
@@ -389,7 +412,7 @@ export function GameTable({ table: p, overlay, onLeave, leaveNote, speech, chatB
             {panel(around.across, true)}
             {panel(around.right, true)}
           </View>
-          {felt}
+          {onTable(felt)}
           {statusPanel}
           <View style={styles.statusRow}>
             <View style={styles.youCell}>{panel(YOU)}</View>
@@ -428,8 +451,67 @@ export function GameTable({ table: p, overlay, onLeave, leaveNote, speech, chatB
   );
 }
 
+/**
+ * What is printed on the baize, faint: an oval line round the middle with the game's name at its
+ * foot, as on Pishpirik's table. Only a picture, under everything on the felt; it lets every touch through.
+ */
+function Markings({ wide, label }: { wide: boolean; label: boolean }) {
+  return (
+    <View style={styles.markings} pointerEvents="none" aria-hidden>
+      <View style={[styles.printOuter, wide ? styles.printWide : styles.printTall]}>
+        <View style={styles.printInner} />
+        {label && (
+          <View style={styles.wordmark}>
+            <Text style={styles.ornament}>◆</Text>
+            <Text style={styles.wordmarkText}>GUR</Text>
+            <Text style={styles.ornament}>◆</Text>
+          </View>
+        )}
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.backdrop },
+  markings: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  printOuter: {
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: 'rgba(243, 218, 156, 0.14)',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+  },
+  printWide: { width: '50%', height: '66%' },
+  printTall: { width: '84%', height: '38%' },
+  printInner: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    margin: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(243, 218, 156, 0.07)',
+  },
+  wordmark: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
+  wordmarkText: {
+    fontFamily: serif,
+    color: 'rgba(243, 218, 156, 0.16)',
+    fontSize: 12,
+    letterSpacing: 7,
+    fontWeight: '700',
+  },
+  ornament: { color: 'rgba(243, 218, 156, 0.14)', fontSize: 8 },
+  screen: { flex: 1, ...room },
   wideContent: { flex: 1, gap: 12, width: '100%', maxWidth: 1280, alignSelf: 'center' },
   wideShort: { gap: 6 },
   corner: { position: 'absolute' },
@@ -437,14 +519,11 @@ const styles = StyleSheet.create({
   cornerColumn: { gap: 6 },
   leave: {
     alignSelf: 'flex-start',
-    padding: 7,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.textMuted,
-    backgroundColor: colors.backdropPanel,
-    opacity: 0.9,
+    padding: 9,
+    borderRadius: 999,
+    ...leatherButton,
   },
-  leaveTight: { padding: 5, borderRadius: 7 },
+  leaveTight: { padding: 6 },
   leavePressed: { opacity: 0.6 },
   confirm: {
     position: 'absolute',
@@ -462,14 +541,12 @@ const styles = StyleSheet.create({
   confirmBox: {
     width: '100%',
     maxWidth: 360,
-    backgroundColor: colors.tableDark,
     borderRadius: 18,
-    padding: 18,
+    padding: 20,
     gap: 10,
-    borderWidth: 1,
-    borderColor: colors.felt,
+    ...leatherPanel,
   },
-  confirmTitle: { color: colors.text, fontSize: 19, fontWeight: '900' },
+  confirmTitle: { color: colors.accentLight, fontSize: 21, fontWeight: '700', fontFamily: serif },
   confirmText: { color: colors.textMuted, fontSize: 14, lineHeight: 20 },
   confirmRow: { flexDirection: 'row', gap: 10, marginTop: 6 },
   confirmButton: {
@@ -477,11 +554,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 11,
     borderRadius: 22,
-    borderWidth: 2,
-    borderColor: colors.textMuted,
+    ...leatherButton,
   },
-  confirmLeave: { backgroundColor: colors.danger, borderColor: colors.danger },
-  confirmLeaveText: { color: '#2A2A2A', fontSize: 15, fontWeight: '900' },
+  // Leaving is the red one, so it is never the inviting brass button.
+  confirmLeave: {
+    backgroundColor: colors.jokerBox,
+    backgroundImage: material.joker,
+    borderColor: 'rgba(243, 218, 156, 0.6)',
+  },
+  confirmLeaveText: { color: colors.text, fontSize: 15, fontWeight: '900' },
   confirmKeepText: { color: colors.text, fontSize: 15, fontWeight: '700' },
   // Your rack with a panel at each end: you and the status on the left, joker and buttons on the right.
   rackRow: { flexDirection: 'row', alignItems: 'stretch', justifyContent: 'center', gap: 8 },
@@ -491,16 +572,45 @@ const styles = StyleSheet.create({
   narrowContent: { flex: 1, padding: 10, gap: 10 },
   panelRow: { flexDirection: 'row', gap: 8, zIndex: 5 },
   youCell: { flex: 1 },
+  // The table, leaning back from its front edge.
+  table3d: { transformOrigin: '50% 60%' },
+  tableWide: { flex: 1, minHeight: 0 },
+  tableNarrow: { flex: 1, minHeight: 200 },
+  railSide: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 8,
+    bottom: -8,
+    backgroundColor: colors.woodDark,
+    backgroundImage: material.woodSide,
+    boxShadow: '0px 24px 48px rgba(0, 0, 0, 0.7), 0px 10px 18px rgba(0, 0, 0, 0.45)',
+  },
+  rail: {
+    flex: 1,
+    backgroundColor: colors.wood,
+    backgroundImage: material.wood,
+    boxShadow: 'inset 0px 2px 0px rgba(255, 220, 180, 0.25), inset 0px -2px 6px rgba(0, 0, 0, 0.5)',
+  },
+  grain: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundImage: material.woodGrain },
+  inlay: {
+    flex: 1,
+    padding: 3,
+    backgroundColor: colors.bolt,
+    backgroundImage: material.brass,
+    boxShadow: '0px 0px 0px 1px rgba(0, 0, 0, 0.45)',
+  },
   felt: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
     backgroundColor: colors.felt,
-    borderRadius: 24,
-    borderWidth: 8,
-    borderColor: colors.feltRim,
-    padding: 8,
+    backgroundImage: `${material.feltWeave}, ${material.feltLit}`,
+    backgroundSize: '4px 4px, 4px 4px, 100% 100%',
+    boxShadow: 'inset 0px 0px 60px rgba(0, 0, 0, 0.55), inset 0px 6px 12px rgba(0, 0, 0, 0.4)',
   },
-  feltNarrow: { flex: 1, minHeight: 200, justifyContent: 'space-between' },
+  feltNarrow: { justifyContent: 'space-between' },
   // Sideways: left player, a centre column (the player across, the pile, your tiles), right player.
   feltCross: { flex: 1, minHeight: 0, flexDirection: 'row', alignItems: 'stretch', gap: 8 },
   feltSide: { alignItems: 'center', justifyContent: 'center', gap: 6 },
@@ -509,18 +619,15 @@ const styles = StyleSheet.create({
   // Upright: two rows on a line, or one under the other, above and below the pile.
   feltLine: { alignSelf: 'stretch', flexDirection: 'row', justifyContent: 'space-between', gap: 6 },
   feltStack: { alignItems: 'center', gap: 6 },
-  feltTight: { borderWidth: 4, padding: 4, borderRadius: 14 },
   lifted: { zIndex: 20, elevation: 20 },
   statusRow: { flexDirection: 'row', alignItems: 'stretch', gap: 8 },
   statusPanel: {
     justifyContent: 'center',
     paddingVertical: 8,
     paddingHorizontal: 12,
-    borderRadius: 10,
-    backgroundColor: colors.backdropPanel,
-    borderWidth: 1,
-    borderColor: colors.panelEdge,
+    borderRadius: 14,
     gap: 2,
+    ...leatherPanel,
   },
   // Beside the rack it fills the space under your panel.
   statusPanelSide: { flex: 1, minHeight: 0, paddingHorizontal: 8, overflow: 'hidden' },
@@ -528,24 +635,35 @@ const styles = StyleSheet.create({
   statusTight: { fontSize: 11 },
   logTight: { fontSize: 10 },
   log: { color: colors.textMuted, fontSize: 12, textAlign: 'center' },
-  status: { color: colors.text, fontSize: 14, fontWeight: '600', textAlign: 'center' },
-  statusClose: { color: colors.accent },
+  status: { color: colors.accentLight, fontSize: 15, fontWeight: '700', textAlign: 'center', fontFamily: serif },
+  statusClose: { color: colors.meld },
   message: { color: colors.danger, fontSize: 12, textAlign: 'center' },
-  button: { justifyContent: 'center', backgroundColor: colors.accent, paddingHorizontal: 14, borderRadius: 10 },
-  buttonSide: { alignItems: 'center', paddingVertical: 8 },
-  closeButton: { backgroundColor: colors.meld, borderWidth: 3, borderColor: colors.text },
-  dim: { opacity: 0.35 },
-  buttonText: { fontSize: 14, fontWeight: '800', color: '#2A2A2A' },
+  button: { justifyContent: 'center', paddingHorizontal: 16, borderRadius: 14, ...brassButton },
+  buttonSide: { alignItems: 'center', paddingVertical: 9 },
+  closeButton: {
+    backgroundColor: colors.meld,
+    backgroundImage: material.close,
+    borderColor: '#1F6B3F',
+    boxShadow: '0px 3px 0px #17522F, 0px 0px 18px rgba(95, 208, 138, 0.55), inset 0px 1px 0px rgba(240, 255, 245, 0.7)',
+  },
+  // Discard waits in leather until a tile is picked.
+  dim: { ...leatherButton, opacity: 0.75 },
+  dimText: { color: colors.textMuted },
+  buttonText: { fontSize: 15, fontWeight: '900', color: colors.cardText, letterSpacing: 0.3 },
   jokerBox: {
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
+    gap: 3,
     paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 10,
+    paddingVertical: 5,
+    borderRadius: 14,
     backgroundColor: colors.jokerBox,
+    backgroundImage: material.joker,
+    borderWidth: 1,
+    borderColor: 'rgba(243, 218, 156, 0.6)',
+    boxShadow: shadow.plaque,
   },
   jokerBoxTight: { flexDirection: 'row', gap: 6, paddingVertical: 2 },
-  jokerLabel: { color: colors.text, fontSize: 11, fontWeight: '800', letterSpacing: 1 },
+  jokerLabel: { color: colors.accentLight, fontSize: 11, fontWeight: '800', letterSpacing: 2, fontFamily: serif },
   hidden: { position: 'absolute', width: 1, height: 1, opacity: 0 },
 });

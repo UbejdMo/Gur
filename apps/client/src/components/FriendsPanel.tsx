@@ -5,7 +5,7 @@ import { friends, messages, useFriends, useMessages } from '@/account';
 import type { Profile } from '@/account/account';
 import type { Person } from '@/account/friends';
 import { Avatar } from './Avatar';
-import { colors } from '@/theme';
+import { brassButton, colors } from '@/theme';
 import { useT } from '@/i18n';
 
 type Props = {
@@ -67,7 +67,7 @@ export function FriendsPanel({ profile, onMessage }: Props) {
           autoCapitalize="none"
           autoCorrect={false}
           placeholder={t.friends.usernameOrId}
-          placeholderTextColor={colors.textMuted}
+          placeholderTextColor={colors.placeholder}
           style={styles.input}
           onSubmitEditing={() => void add()}
         />
@@ -274,7 +274,7 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '700',
   },
-  primary: { backgroundColor: colors.accent, paddingVertical: 12, borderRadius: 24, alignItems: 'center' },
+  primary: { paddingVertical: 12, borderRadius: 24, alignItems: 'center', ...brassButton },
   primaryText: { fontSize: 16, fontWeight: '800', color: '#2A2A2A' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   names: { flex: 1, gap: 1 },

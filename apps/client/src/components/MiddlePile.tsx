@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { TileId } from '@gur/engine';
 import { DragSource } from './DragSource';
 import { Tile } from './Tile';
-import { colors } from '@/theme';
+import { colors, material, shadow } from '@/theme';
 import { useT } from '@/i18n';
 
 type Props = {
@@ -105,10 +105,10 @@ export function MiddlePile({
 const styles = StyleSheet.create({
   wrap: { alignItems: 'center', gap: 8 },
   // Where the indicator stood, once a player has taken it.
-  taken: { borderRadius: 6, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.textMuted, opacity: 0.6 },
+  taken: { borderRadius: 6, borderWidth: 1, borderStyle: 'dashed', borderColor: 'rgba(243, 218, 156, 0.35)' },
   wrapDense: { gap: 1 },
   rowDense: { padding: 3 },
-  countDense: { fontSize: 10 },
+  countDense: { fontSize: 9, letterSpacing: 1 },
   row: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -117,7 +117,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: 'transparent',
   },
-  active: { borderColor: colors.accent },
+  active: { borderColor: colors.accentLight, boxShadow: '0px 0px 16px rgba(243, 218, 156, 0.4)' },
   stack: { marginRight: -2 },
   layer: {
     position: 'absolute',
@@ -133,9 +133,16 @@ const styles = StyleSheet.create({
     top: 0,
     borderRadius: 5,
     backgroundColor: colors.tileBack,
+    backgroundImage: material.tileFace,
     borderWidth: 1,
     borderColor: colors.tileEdge,
+    boxShadow: shadow.onFelt,
   },
   indicator: { marginLeft: 4 },
-  count: { color: colors.textMuted, fontSize: 12 },
+  count: {
+    color: 'rgba(243, 235, 221, 0.62)',
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 1,
+  },
 });

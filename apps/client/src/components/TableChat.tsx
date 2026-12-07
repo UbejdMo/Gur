@@ -11,7 +11,7 @@ import type { ChatTable } from '@/online/tableChat';
 import { ChatIcon } from './icons';
 import { avatarColor } from './PlayerPanel';
 import { Popover } from './Popover';
-import { colors } from '@/theme';
+import { brassButton, colors } from '@/theme';
 import { useT } from '@/i18n';
 
 type Props = {
@@ -202,7 +202,7 @@ function ChatPanel({ lobby, chat, onSay, onReport }: Omit<Props, 'small'>) {
               onChangeText={setText}
               maxLength={MAX_LINE}
               placeholder={t.chat.placeholder}
-              placeholderTextColor={colors.textMuted}
+              placeholderTextColor={colors.placeholder}
               style={styles.input}
               onSubmitEditing={() => void say(text)}
               submitBehavior="submit"
@@ -286,7 +286,7 @@ function ReportForm({
         maxLength={500}
         multiline
         placeholder={t.messages.whatHappenedPlaceholder}
-        placeholderTextColor={colors.textMuted}
+        placeholderTextColor={colors.placeholder}
         style={[styles.input, styles.note]}
       />
       <View style={styles.option}>
@@ -296,6 +296,7 @@ function ReportForm({
           value={alsoBlock}
           onValueChange={setAlsoBlock}
           trackColor={{ true: colors.accent, false: colors.tableDark }}
+          thumbColor={colors.accentLight}
         />
       </View>
       <View style={styles.row}>
@@ -381,7 +382,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   note: { flex: 0, minHeight: 64, borderRadius: 12, textAlignVertical: 'top' },
-  send: { backgroundColor: colors.accent, paddingVertical: 10, paddingHorizontal: 16, borderRadius: 20 },
+  send: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 20, ...brassButton },
   sendText: { color: '#2A2A2A', fontSize: 14, fontWeight: '900' },
   hint: { color: colors.textMuted, fontSize: 11, textAlign: 'center' },
   good: { color: colors.meld, fontSize: 13 },

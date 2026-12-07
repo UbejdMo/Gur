@@ -86,5 +86,5 @@ test('in 2v2 two friends pick the same team, and the bots make the other one', a
   await expect(ana.getByTestId('hand-card')).toHaveCount(4);
   await expect(ana.getByText('Ben ★')).toBeVisible();
   await expect(ben.getByText('Ana ★')).toBeVisible();
-  await expect(ana.getByText('Bot 1')).toBeVisible();
+  await expect(ana.getByText('Bot 1', { exact: true })).toBeVisible();
 });

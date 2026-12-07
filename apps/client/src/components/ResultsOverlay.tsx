@@ -1,7 +1,7 @@
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import type { PlayerView } from '@gur/engine';
 import { Tile } from './Tile';
-import { colors } from '@/theme';
+import { brassButton, colors, leatherButton, leatherPanel, serif } from '@/theme';
 import { strings, useT } from '@/i18n';
 import type { Strings } from '@/i18n';
 
@@ -159,8 +159,8 @@ const styles = StyleSheet.create({
   },
   overlayLow: { padding: 8 },
   card: {
-    backgroundColor: colors.card,
-    borderRadius: 16,
+    ...leatherPanel,
+    borderRadius: 18,
     padding: 20,
     width: '100%',
     maxWidth: 420,
@@ -175,24 +175,24 @@ const styles = StyleSheet.create({
   columnLow: { flex: 1, gap: 6 },
   titleLow: { fontSize: 18, textAlign: 'left' },
   roundLow: { textAlign: 'left' },
-  title: { fontSize: 20, fontWeight: '800', color: colors.cardText, textAlign: 'center' },
+  title: { fontSize: 24, fontWeight: '700', color: colors.accentLight, textAlign: 'center', fontFamily: serif },
   table: { gap: 6, marginTop: 4 },
-  round: { fontSize: 14, fontWeight: '700', color: '#6B7A72', textAlign: 'center', marginTop: -4 },
+  round: { fontSize: 14, fontWeight: '700', color: colors.textMuted, textAlign: 'center', marginTop: -4 },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
-  name: { flex: 1, fontSize: 16, color: colors.cardText },
-  score: { minWidth: 56, textAlign: 'right', fontSize: 16, color: colors.cardText, fontVariant: ['tabular-nums'] },
-  head: { fontSize: 12, color: '#6B7A72', textTransform: 'uppercase', letterSpacing: 1 },
-  note: { fontSize: 14, color: colors.cardText, textAlign: 'center', marginTop: 4 },
-  winner: { fontWeight: '800' },
-  hint: { fontSize: 12, color: '#6B7A72' },
-  label: { fontSize: 13, color: '#6B7A72', textTransform: 'uppercase', letterSpacing: 1, marginTop: 6 },
+  name: { flex: 1, fontSize: 16, color: colors.text, fontFamily: serif },
+  score: { minWidth: 56, textAlign: 'right', fontSize: 16, color: colors.text, fontVariant: ['tabular-nums'] },
+  head: { fontSize: 12, color: colors.accent, textTransform: 'uppercase', letterSpacing: 1 },
+  note: { fontSize: 14, color: colors.text, textAlign: 'center', marginTop: 4 },
+  winner: { fontWeight: '800', color: colors.accentLight },
+  hint: { fontSize: 12, color: colors.textMuted },
+  label: { fontSize: 13, color: colors.accent, textTransform: 'uppercase', letterSpacing: 1, marginTop: 6 },
   labelLow: { marginTop: 0 },
   hand: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   group: { flexDirection: 'row', gap: 2 },
   buttons: { flexDirection: 'row', gap: 10, justifyContent: 'center', marginTop: 8 },
   buttonsLow: { marginTop: 0 },
-  button: { paddingVertical: 10, paddingHorizontal: 22, borderRadius: 22, borderWidth: 1, borderColor: '#C9D3CD' },
-  primary: { backgroundColor: colors.accent, borderColor: colors.accent },
-  primaryText: { fontWeight: '700', color: '#2A2A2A', fontSize: 16 },
-  secondaryText: { fontWeight: '600', color: colors.cardText, fontSize: 16 },
+  button: { paddingVertical: 10, paddingHorizontal: 22, borderRadius: 22, ...leatherButton },
+  primary: { ...brassButton },
+  primaryText: { fontWeight: '900', color: colors.cardText, fontSize: 16 },
+  secondaryText: { fontWeight: '700', color: colors.text, fontSize: 16 },
 });

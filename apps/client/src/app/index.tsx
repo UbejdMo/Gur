@@ -8,7 +8,7 @@ import { PageLink } from '@/components/PageLink';
 import { TopBar } from '@/components/TopBar';
 import { inPhoneBrowser, useFullscreen } from '@/hooks/useFullscreen';
 import { usePT } from '@/pishpirik/strings';
-import { colors } from '@/theme';
+import { colors, serif } from '@/theme';
 import { useT } from '@/i18n';
 
 /**
@@ -121,10 +121,19 @@ const styles = StyleSheet.create({
   logoShort: { width: 52, height: 52, borderRadius: 12 },
   name: { gap: 2 },
   heroShort: { marginTop: -44 },
-  title: { fontSize: 72, fontWeight: '900', color: colors.text, letterSpacing: 3 },
+  title: {
+    fontSize: 72,
+    fontWeight: '700',
+    fontFamily: serif,
+    color: colors.accentLight,
+    letterSpacing: 2,
+    textShadowColor: 'rgba(255, 200, 110, 0.45)',
+    textShadowRadius: 18,
+    textShadowOffset: { width: 0, height: 0 },
+  },
   titleShort: { fontSize: 42 },
   titleNarrow: { fontSize: 54 },
-  subtitle: { fontSize: 16, color: colors.textMuted },
+  subtitle: { fontSize: 16, color: colors.textMuted, fontStyle: 'italic', fontFamily: serif },
   doors: { flexDirection: 'row', justifyContent: 'center', alignItems: 'stretch', paddingVertical: 8 },
   note: { fontSize: 13, color: colors.textMuted, textAlign: 'center', maxWidth: 340 },
   footer: { alignItems: 'center', gap: 6, marginTop: 'auto', maxWidth: 380 },

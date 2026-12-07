@@ -7,7 +7,7 @@ import type { Chat, Line, ReportReason } from '@/account/messages';
 import { Avatar } from './Avatar';
 import { PersonRow, Small } from './FriendsPanel';
 import { ChatIcon } from './icons';
-import { colors } from '@/theme';
+import { brassButton, colors } from '@/theme';
 import { useT } from '@/i18n';
 
 /** Who a conversation is with. */
@@ -305,7 +305,7 @@ function Conversation({ other, onBack }: { other: Other; onBack: (notice?: strin
                 onChangeText={setText}
                 maxLength={MAX_MESSAGE}
                 placeholder={t.messages.placeholder}
-                placeholderTextColor={colors.textMuted}
+                placeholderTextColor={colors.placeholder}
                 style={styles.input}
                 onSubmitEditing={() => void send()}
                 submitBehavior="submit"
@@ -420,7 +420,7 @@ function ReportForm({
         maxLength={MAX_NOTE}
         multiline
         placeholder={t.messages.whatHappenedPlaceholder}
-        placeholderTextColor={colors.textMuted}
+        placeholderTextColor={colors.placeholder}
         style={[styles.input, styles.note]}
       />
       <View style={styles.option}>
@@ -430,6 +430,7 @@ function ReportForm({
           value={alsoBlock}
           onValueChange={setAlsoBlock}
           trackColor={{ true: colors.accent, false: colors.tableDark }}
+          thumbColor={colors.accentLight}
         />
       </View>
       <View style={styles.row}>
@@ -513,7 +514,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   note: { flex: 0, minHeight: 70, borderRadius: 12, textAlignVertical: 'top' },
-  send: { backgroundColor: colors.accent, paddingVertical: 10, paddingHorizontal: 16, borderRadius: 20 },
+  send: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 20, ...brassButton },
   sendText: { color: '#2A2A2A', fontSize: 14, fontWeight: '900' },
   hint: { color: colors.textMuted, fontSize: 13 },
   good: { color: colors.meld, fontSize: 14 },

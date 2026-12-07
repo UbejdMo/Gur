@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import type { Ack } from '@gur/server/protocol';
-import { colors } from '@/theme';
+import { brassButton, colors, serif } from '@/theme';
 import { useT } from '@/i18n';
 
 type Props = {
@@ -66,7 +66,7 @@ export function OnlineSetup({ username, initialName, initialAceHigh, onFind }: P
             autoCapitalize="words"
             autoCorrect={false}
             placeholder={t.common.namePlaceholder}
-            placeholderTextColor={colors.textMuted}
+            placeholderTextColor={colors.placeholder}
             style={styles.input}
             onSubmitEditing={() => void find()}
           />
@@ -82,6 +82,7 @@ export function OnlineSetup({ username, initialName, initialAceHigh, onFind }: P
           value={aceHigh}
           onValueChange={setAceHigh}
           trackColor={{ true: colors.accent, false: colors.table }}
+          thumbColor={colors.accentLight}
         />
       </View>
       <Pressable
@@ -111,7 +112,7 @@ const styles = StyleSheet.create({
   option: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   optionColumn: { gap: 6 },
   optionText: { flex: 1, gap: 2 },
-  optionTitle: { color: colors.text, fontSize: 16, fontWeight: '800' },
+  optionTitle: { color: colors.accentLight, fontSize: 17, fontWeight: '700', fontFamily: serif },
   label: { color: colors.textMuted, fontSize: 12, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' },
   hint: { color: colors.textMuted, fontSize: 13, lineHeight: 18 },
   input: {
@@ -123,7 +124,7 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '700',
   },
-  start: { backgroundColor: colors.accent, paddingVertical: 14, borderRadius: 26, alignItems: 'center' },
+  start: { paddingVertical: 14, borderRadius: 26, alignItems: 'center', ...brassButton },
   startText: { fontSize: 17, fontWeight: '800', color: '#2A2A2A' },
   dim: { opacity: 0.6 },
   pressed: { opacity: 0.8 },

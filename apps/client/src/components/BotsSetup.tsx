@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { MAX_BOT_SECONDS, MIN_BOT_SECONDS } from '@/game/botSettings';
 import type { BotSettings } from '@/game/botSettings';
-import { colors, tileInk } from '@/theme';
+import { brassButton, colors, material, serif, tileInk } from '@/theme';
 import { useT } from '@/i18n';
 
 type Props = {
@@ -29,6 +29,7 @@ export function BotsSetup({ initial, onStart }: Props) {
           value={aceHigh}
           onValueChange={setAceHigh}
           trackColor={{ true: colors.accent, false: colors.table }}
+          thumbColor={colors.accentLight}
         />
       </View>
 
@@ -75,7 +76,7 @@ const styles = StyleSheet.create({
   option: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   optionColumn: { gap: 6 },
   optionText: { flex: 1, gap: 2 },
-  optionTitle: { color: colors.text, fontSize: 16, fontWeight: '800' },
+  optionTitle: { color: colors.accentLight, fontSize: 17, fontWeight: '700', fontFamily: serif },
   hint: { color: colors.textMuted, fontSize: 13, lineHeight: 18 },
   strong: { color: colors.text, fontWeight: '800' },
   // The seconds are little stones: the one picked is lifted, with a yellow edge.
@@ -85,6 +86,7 @@ const styles = StyleSheet.create({
     height: 40,
     borderRadius: 6,
     backgroundColor: colors.tileBack,
+    backgroundImage: material.tileFace,
     borderWidth: 1,
     borderColor: colors.tileEdge,
     borderBottomWidth: 3,
@@ -96,9 +98,10 @@ const styles = StyleSheet.create({
     borderColor: colors.accent,
     borderWidth: 2,
     transform: [{ translateY: -4 }],
+    boxShadow: '0px 0px 12px rgba(243, 218, 156, 0.6)',
   },
   secondText: { fontSize: 16, fontWeight: '900' },
-  start: { backgroundColor: colors.accent, paddingVertical: 14, borderRadius: 26, alignItems: 'center' },
+  start: { paddingVertical: 14, borderRadius: 26, alignItems: 'center', ...brassButton },
   startText: { fontSize: 17, fontWeight: '800', color: '#2A2A2A' },
   pressed: { opacity: 0.8 },
 });

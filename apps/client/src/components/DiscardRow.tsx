@@ -12,7 +12,7 @@ import {
   discardRowWidth,
 } from '@/game/feltLayout';
 import type { RowBadge } from '@/game/feltLayout';
-import { colors } from '@/theme';
+import { colors, medallion, serif } from '@/theme';
 import { useT } from '@/i18n';
 
 type Props = {
@@ -67,7 +67,11 @@ export function DiscardRow({
     >
       {badge !== 'none' && (
         <View
-          style={[styles.badge, badge === 'compact' && styles.badgeCompact, { backgroundColor: avatarColor(seat) }]}
+          style={[
+            styles.badge,
+            badge === 'compact' && styles.badgeCompact,
+            { backgroundColor: avatarColor(seat), backgroundImage: medallion(avatarColor(seat)) },
+          ]}
         >
           <Text style={[styles.badgeText, badge === 'compact' && styles.badgeTextCompact]} selectable={false}>
             {you ? t.common.you : initialOf(name)}
@@ -105,12 +109,14 @@ const styles = StyleSheet.create({
   badge: {
     width: DISCARD_BADGE,
     paddingVertical: 3,
-    borderRadius: 6,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.accent,
   },
-  badgeCompact: { width: DISCARD_BADGE_COMPACT, borderRadius: 4 },
-  badgeText: { color: colors.text, fontSize: 10, fontWeight: '800' },
+  badgeCompact: { width: DISCARD_BADGE_COMPACT },
+  badgeText: { color: '#FFFFFF', fontSize: 10, fontWeight: '800', fontFamily: serif },
   badgeTextCompact: { fontSize: 8 },
   row: {
     flex: 1,
@@ -119,9 +125,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 2,
     paddingHorizontal: 4,
-    borderRadius: 8,
+    borderRadius: 10,
     backgroundColor: colors.feltEdge,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: 'rgba(243, 218, 156, 0.22)',
   },
   frame: { borderRadius: 6, borderWidth: 1, borderColor: 'transparent' },
-  takeable: { borderColor: colors.accent, backgroundColor: colors.accent },
+  takeable: {
+    borderColor: colors.accentLight,
+    backgroundColor: colors.accent,
+    boxShadow: '0px 0px 12px rgba(243, 218, 156, 0.7)',
+  },
 });

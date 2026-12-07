@@ -7,7 +7,7 @@ import { LobbyRoom } from '@/components/LobbyRoom';
 import { OnlineTable } from '@/components/OnlineTable';
 import { online } from '@/online/connection';
 import { useOnline } from '@/online/useOnline';
-import { colors } from '@/theme';
+import { colors, room } from '@/theme';
 import { useT } from '@/i18n';
 
 /**
@@ -81,6 +81,6 @@ export default function LobbyScreen() {
 }
 
 const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.table, padding: 24 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, ...room },
   text: { color: colors.text, fontSize: 16, fontWeight: '700', textAlign: 'center' },
 });
