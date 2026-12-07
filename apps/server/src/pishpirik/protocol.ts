@@ -32,6 +32,8 @@ export interface PishpirikLobbyState {
   you: number;
   members: MemberView[];
   settings: PishpirikLobbySettings;
+  /** Each member's team for a 2v2 game (0 or 1), in the order of `members`. */
+  teams: number[];
   /** Null while waiting in the lobby. */
   game: PlayerView | null;
   /** When the current player's time runs out, on the server's clock (milliseconds). Null for bots. */
@@ -63,6 +65,8 @@ export interface PishpirikClientToServerEvents {
   rejoin: (request: { code: string; memberId: string }, reply: Reply) => void;
   /** Host only, before the game starts. */
   settings: (request: Partial<PishpirikLobbySettings>, reply: Reply) => void;
+  /** Moves a player (by `chatId`) to a team, before the game: yourself, or anyone if you are the host. */
+  team: (request: { chatId: string; team: number }, reply: Reply) => void;
   /** Host only. */
   start: (reply: Reply) => void;
   /** Plays a card from your hand. */

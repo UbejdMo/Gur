@@ -143,9 +143,19 @@ export function Setup({
   );
 }
 
-export function Group({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+export function Group({
+  label,
+  hint,
+  children,
+  testID,
+}: {
+  label: string;
+  hint?: string;
+  children: React.ReactNode;
+  testID?: string;
+}) {
   return (
-    <View style={styles.group}>
+    <View style={styles.group} testID={testID}>
       <Text style={styles.groupLabel}>{label}</Text>
       {children}
       {hint && <Text style={styles.hint}>{hint}</Text>}

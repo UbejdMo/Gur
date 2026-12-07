@@ -41,6 +41,7 @@ jest.mock('@/online/connection', () => {
       find: jest.fn(async () => ({ ok: true, code: 'PUBLC' })),
       join: jest.fn(async () => ({ ok: false, error: 'No lobby has that code. Check it and try again' })),
       settings: jest.fn(async () => ({ ok: true })),
+      team: jest.fn(async () => ({ ok: true })),
       start: jest.fn(async () => ({ ok: true })),
       play: jest.fn(async () => ({ ok: true })),
       showHidden: jest.fn(async () => ({ ok: true })),
@@ -61,6 +62,7 @@ type FakeLine = {
   find: jest.Mock;
   join: jest.Mock;
   settings: jest.Mock;
+  team: jest.Mock;
   start: jest.Mock;
   play: jest.Mock;
   next: jest.Mock;
@@ -87,6 +89,7 @@ function lobby(over: Partial<PishpirikLobbyState> = {}): PishpirikLobbyState {
       chatId: `chat-${name}`,
     })),
     settings: { ...DEFAULT_SETTINGS, fillWithBots: false },
+    teams: [0, 1],
     game: null,
     turnEndsAt: null,
     nextRoundAt: null,
@@ -168,6 +171,52 @@ describe('Pishpirik with friends: the waiting room', () => {
     expect(screen.getByRole('radio', { name: '151 points' })).toBeDisabled();
     await fireEvent.press(screen.getByRole('button', { name: 'Leave' }));
     expect(line().leave).toHaveBeenCalled();
+  });
+});
+
+describe('Pishpirik with friends: teams in 2v2', () => {
+  const teams = (over: Partial<PishpirikLobbyState> = {}) =>
+    lobby({ settings: { ...DEFAULT_SETTINGS, mode: 'teams', fillWithBots: true }, ...over });
+
+  it('shows the two teams, with bots in the empty seats; the host can move anyone to the other team', async () => {
+    line().set({ lobby: teams() });
+    await render(<OnlinePishpirik onBack={() => {}} />);
+    const first = within(screen.getByTestId('pp-team-1'));
+    const second = within(screen.getByTestId('pp-team-2'));
+    expect(first.getByText('Ana (You)')).toBeOnTheScreen();
+    expect(second.getByText('Ben')).toBeOnTheScreen();
+    expect(first.getAllByText('Bot')).toHaveLength(1);
+    await fireEvent.press(screen.getByRole('button', { name: 'Move Ben to Team 1' }));
+    expect(line().team).toHaveBeenCalledWith('chat-Ben', 0);
+    expect(screen.getByRole('button', { name: 'Move Ana to Team 2' })).toBeOnTheScreen();
+  });
+
+  it('a friend can move only themselves; a full team takes nobody', async () => {
+    line().set({ lobby: teams({ you: 1 }) });
+    await render(<OnlinePishpirik onBack={() => {}} />);
+    expect(screen.queryByRole('button', { name: 'Move Ana to Team 2' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Move Ben to Team 1' }));
+    expect(line().team).toHaveBeenCalledWith('chat-Ben', 0);
+    await act(() => line().set({ lobby: teams({ you: 1, teams: [0, 0] }) }));
+    expect(within(screen.getByTestId('pp-team-1')).getByText('Ben (You)')).toBeOnTheScreen();
+    // only Ben's own button: back to the empty Team 2
+    expect(screen.getAllByTestId('pp-switch-team')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Move Ben to Team 2' })).toBeOnTheScreen();
+  });
+
+  it('a team change the server refuses says why', async () => {
+    line().team.mockResolvedValueOnce({ ok: false, error: 'That team is full' });
+    setLanguage('sq');
+    line().set({ lobby: teams() });
+    await render(<OnlinePishpirik onBack={() => {}} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Kaloje Ben te Ekipi 1' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Ai ekip është plot');
+  });
+
+  it('without teams there is nothing to switch', async () => {
+    line().set({ lobby: lobby() });
+    await render(<OnlinePishpirik onBack={() => {}} />);
+    expect(screen.queryByTestId('pp-switch-team')).toBeNull();
   });
 });
 

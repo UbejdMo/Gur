@@ -49,6 +49,7 @@ const lobbyState = (over: Partial<PishpirikLobbyState> = {}): PishpirikLobbyStat
     { name: 'Ana', bot: false, connected: true, host: true, avatarUrl: null, publicId: null, chatId: 'chat-ana' },
   ],
   settings: { mode: '1v1', target: 121, lastCardPishpirik: true, rrezimi: true, fillWithBots: false },
+  teams: [0],
   game: null,
   turnEndsAt: null,
   nextRoundAt: null,
