@@ -118,6 +118,7 @@ export function useOnlineTable(
 
   return {
     view,
+    theme: lobby.theme ?? 'classic',
     names: state.names,
     avatars,
     layout,

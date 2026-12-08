@@ -150,7 +150,7 @@ export function attachPishpirik(server: Server, config: PishpirikServerConfig = 
         const player = await identify(request?.token);
         release(socket, true);
         const lobby = lobbies.create();
-        const memberId = lobby.join(request?.name, player);
+        const memberId = lobby.join(request?.name, player, request?.theme);
         if (request?.settings) lobby.setSettings(memberId, request.settings);
         sit(socket, lobby, memberId);
         return { code: lobby.code, memberId };
@@ -166,7 +166,8 @@ export function attachPishpirik(server: Server, config: PishpirikServerConfig = 
         // A signed-in player who is already in this lobby takes their own seat again.
         const seat = player ? lobby.seatOfAccount(player.userId) : null;
         if (seat !== socket.data.memberId) release(socket, true);
-        const memberId = seat ?? lobby.join(request?.name, player);
+        const memberId = seat ?? lobby.join(request?.name, player, request?.theme);
+        if (seat && request?.theme !== undefined) lobby.equip(seat, request.theme);
         sit(socket, lobby, memberId);
         return { code: lobby.code, memberId };
       }),
@@ -182,7 +183,8 @@ export function attachPishpirik(server: Server, config: PishpirikServerConfig = 
         const length: PublicLength = request?.length === 'full' ? 'full' : 'short';
         const lobby = lobbies.findOpen(length, player?.userId) ?? lobbies.create(true, length);
         const seat = player ? lobby.seatOfAccount(player.userId) : null;
-        const memberId = seat ?? lobby.join(request?.name, player);
+        const memberId = seat ?? lobby.join(request?.name, player, request?.theme);
+        if (seat && request?.theme !== undefined) lobby.equip(seat, request.theme);
         sit(socket, lobby, memberId);
         return { code: lobby.code, memberId };
       }),
@@ -195,6 +197,7 @@ export function attachPishpirik(server: Server, config: PishpirikServerConfig = 
           throw new LobbyError('You are no longer in that lobby');
         }
         if (socket.data.memberId !== request.memberId) release(socket, true);
+        if (request.theme !== undefined) lobby.equip(request.memberId, request.theme);
         sit(socket, lobby, request.memberId);
       }),
     );
@@ -242,6 +245,13 @@ export function attachPishpirik(server: Server, config: PishpirikServerConfig = 
     );
 
     socket.on('leave', (reply) => answer(reply, () => release(socket, true)));
+
+    socket.on('equip', (request, reply) =>
+      answer(reply, () => {
+        const { lobby, memberId } = seatOf(socket);
+        lobby.equip(memberId, request?.theme);
+      }),
+    );
 
     socket.on('say', (request, reply) =>
       answer(reply, async () => {

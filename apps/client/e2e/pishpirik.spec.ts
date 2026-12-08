@@ -118,6 +118,8 @@ test('a card dragged onto the table is played; let go off the table, it goes bac
 test('with a finger: a card taken out and brought back stays in the hand; dropped on the table it is played', async ({
   browser,
 }, testInfo) => {
+  // Up to 10 s of it is the bot's turn when it plays first (slow bots keep "You played" on screen to check).
+  testInfo.setTimeout(60_000);
   // Real touch events, as a phone sends them: the hand must keep the touch the whole way.
   const context = await browser.newContext({ ...testInfo.project.use, hasTouch: true });
   const page = await context.newPage();

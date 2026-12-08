@@ -50,7 +50,8 @@ async function findPlayers(page: Page, name: string) {
 test('two strangers looking for a Pishpirik table play 1v1 once the wait is over, then can play again', async ({
   browser,
 }, testInfo) => {
-  test.setTimeout(120_000);
+  // A whole round, card by card, in two browsers: over a minute on a busy machine.
+  test.setTimeout(180_000);
   const ana = await guest(browser, testInfo.project.use);
   const ben = await guest(browser, testInfo.project.use);
 

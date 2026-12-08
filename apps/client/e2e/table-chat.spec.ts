@@ -17,6 +17,8 @@ async function guest(browser: Browser, contextOptions: Parameters<Browser['newCo
 test('players chat in the waiting room and at the table: one tap sends an emoji, which pops up over the seat', async ({
   browser,
 }, testInfo) => {
+  // two browsers, a whole lobby and a speech bubble that takes seconds to fade: more than the usual 30 s
+  testInfo.setTimeout(60_000);
   const ana = await guest(browser, testInfo.project.use);
   const ben = await guest(browser, testInfo.project.use);
 

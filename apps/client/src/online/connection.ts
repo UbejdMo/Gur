@@ -29,6 +29,7 @@ import type { CardId } from '@gur/pishpirik';
 import { account } from '@/account';
 import { serverUrl } from './config';
 import { strings, translateRefusal } from '@/i18n';
+import { equipped, onEquip } from '@/cosmetics/equipped';
 
 /** 'idle': not in use. 'connecting': first contact. 'online': connected. 'offline': lost, trying again. */
 export type OnlineStatus = 'idle' | 'connecting' | 'online' | 'offline';
@@ -114,7 +115,12 @@ export class Connection {
     private readonly now: () => number = Date.now,
     /** The sign-in token of a player with an account, or null for a guest. */
     private readonly getToken: () => Promise<string | null> = async () => null,
-  ) {}
+  ) {
+    // A new design for Gur's tiles counts from the next round you start: tell the table now.
+    onEquip((game, theme) => {
+      if (game === 'gur' && this.snapshot.lobby) void this.request('equip', { theme });
+    });
+  }
 
   // ---------- for screens ----------
 
@@ -141,7 +147,7 @@ export class Connection {
     this.store.set(NAME_KEY, name.trim());
     const answer = await this.request<{ code: string; memberId: string }>(
       'create',
-      await this.signed({ name, settings }),
+      await this.signed({ name, settings, theme: equipped('gur') }),
     );
     if (answer.ok) this.keep({ code: answer.code, memberId: answer.memberId });
     return answer;
@@ -149,7 +155,10 @@ export class Connection {
 
   async join(code: string, name: string): Promise<Ack<{ code: string }>> {
     this.store.set(NAME_KEY, name.trim());
-    const answer = await this.request<{ code: string; memberId: string }>('join', await this.signed({ code, name }));
+    const answer = await this.request<{ code: string; memberId: string }>(
+      'join',
+      await this.signed({ code, name, theme: equipped('gur') }),
+    );
     if (answer.ok) this.keep({ code: answer.code, memberId: answer.memberId });
     return answer;
   }
@@ -160,7 +169,10 @@ export class Connection {
    */
   async find(name: string, aceHigh: boolean): Promise<Ack<{ code: string }>> {
     this.store.set(NAME_KEY, name.trim());
-    const answer = await this.request<{ code: string; memberId: string }>('find', await this.signed({ name, aceHigh }));
+    const answer = await this.request<{ code: string; memberId: string }>(
+      'find',
+      await this.signed({ name, aceHigh, theme: equipped('gur') }),
+    );
     if (answer.ok) this.keep({ code: answer.code, memberId: answer.memberId });
     return answer;
   }
@@ -170,7 +182,7 @@ export class Connection {
     const session = this.readSession();
     if (!session) return false;
     this.session = session;
-    const answer = await this.request('rejoin', session);
+    const answer = await this.request('rejoin', { ...session, theme: equipped('gur') });
     if (!answer.ok) this.forget(null);
     return answer.ok;
   }
@@ -263,7 +275,7 @@ export class Connection {
       // Back after a dropped connection: take the seat again.
       const session = this.session;
       if (session && this.snapshot.lobby) {
-        socket.emit('rejoin', session, (answer: Ack) => {
+        socket.emit('rejoin', { ...session, theme: equipped('gur') }, (answer: Ack) => {
           if (!answer.ok && this.session === session) this.forget(strings().connection.noLongerIn);
         });
       }
@@ -401,7 +413,12 @@ export class PishpirikConnection {
     private readonly now: () => number = Date.now,
     /** The sign-in token of a player with an account, or null for a guest. */
     private readonly getToken: () => Promise<string | null> = async () => null,
-  ) {}
+  ) {
+    // A new design for Pishpirik's cards counts from the next round you deal: tell the table now.
+    onEquip((game, theme) => {
+      if (game === 'pishpirik' && this.snapshot.lobby) void this.request('equip', { theme });
+    });
+  }
 
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
@@ -423,7 +440,7 @@ export class PishpirikConnection {
     this.store.set(NAME_KEY, name.trim());
     const answer = await this.request<{ code: string; memberId: string }>(
       'create',
-      await this.signed({ name, settings }),
+      await this.signed({ name, settings, theme: equipped('pishpirik') }),
     );
     if (answer.ok) this.keep({ code: answer.code, memberId: answer.memberId });
     return answer;
@@ -432,14 +449,20 @@ export class PishpirikConnection {
   /** Sits you at a public table ("Play online") with whoever else is looking for one of the same length. */
   async find(name: string, length: PublicLength): Promise<Ack<{ code: string }>> {
     this.store.set(NAME_KEY, name.trim());
-    const answer = await this.request<{ code: string; memberId: string }>('find', await this.signed({ name, length }));
+    const answer = await this.request<{ code: string; memberId: string }>(
+      'find',
+      await this.signed({ name, length, theme: equipped('pishpirik') }),
+    );
     if (answer.ok) this.keep({ code: answer.code, memberId: answer.memberId });
     return answer;
   }
 
   async join(code: string, name: string): Promise<Ack<{ code: string }>> {
     this.store.set(NAME_KEY, name.trim());
-    const answer = await this.request<{ code: string; memberId: string }>('join', await this.signed({ code, name }));
+    const answer = await this.request<{ code: string; memberId: string }>(
+      'join',
+      await this.signed({ code, name, theme: equipped('pishpirik') }),
+    );
     if (answer.ok) this.keep({ code: answer.code, memberId: answer.memberId });
     return answer;
   }
@@ -449,7 +472,7 @@ export class PishpirikConnection {
     const session = this.readSession();
     if (!session) return false;
     this.session = session;
-    const answer = await this.request('rejoin', session);
+    const answer = await this.request('rejoin', { ...session, theme: equipped('pishpirik') });
     if (!answer.ok) this.forget(null);
     return answer.ok;
   }
@@ -506,7 +529,7 @@ export class PishpirikConnection {
       // Back after a dropped connection: take the seat again.
       const session = this.session;
       if (session && this.snapshot.lobby) {
-        socket.emit('rejoin', session, (answer: Ack) => {
+        socket.emit('rejoin', { ...session, theme: equipped('pishpirik') }, (answer: Ack) => {
           if (!answer.ok && this.session === session) this.forget(strings().connection.noLongerIn);
         });
       }

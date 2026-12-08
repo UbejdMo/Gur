@@ -5,6 +5,7 @@ import { YOU, closingTiles, initialState, practiceReducer } from './practiceRedu
 import type { Place } from './practiceReducer';
 import type { Side } from './rackLayout';
 import { useT } from '@/i18n';
+import { useEquipped } from '@/cosmetics/equipped';
 
 export { YOU };
 export const PLAYER_NAMES = ['You', 'Bot 1', 'Bot 2', 'Bot 3'];
@@ -103,10 +104,14 @@ export function usePracticeGame({
   const view = useMemo(() => playerView(game, YOU), [game]);
   // Your own seat is called "You" in the language the app shows; the bots keep their names.
   const names = useMemo(() => [t.common.you, ...PLAYER_NAMES.slice(1)], [t]);
+  // As online: the round is drawn in the starting player's design, yours when you start; a bot's is Classic.
+  const mine = useEquipped('gur');
+  const theme = round.starter === YOU ? mine : 'classic';
 
   return {
     game,
     view,
+    theme,
     names,
     hand,
     layout,

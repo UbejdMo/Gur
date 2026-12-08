@@ -3,6 +3,8 @@ import { getTile } from '@gur/engine';
 import type { TileId } from '@gur/engine';
 import { colors, material, shadow, tileInk } from '@/theme';
 import { tileName, useT } from '@/i18n';
+import { themes, useThemeId } from '@/cosmetics/themes';
+import type { ThemeId } from '@/cosmetics/themes';
 
 type Props = {
   id: TileId;
@@ -18,6 +20,8 @@ type Props = {
   disabled?: boolean;
   /** Exact width in points, for racks that size tiles to fit the screen. Height follows. */
   width?: number;
+  /** The design to draw it in; by default the round's (`ThemeContext`), Classic outside a game. */
+  themeId?: ThemeId;
 };
 
 export function Tile({
@@ -31,8 +35,12 @@ export function Tile({
   testID = 'tile',
   disabled,
   width,
+  themeId,
 }: Props) {
   const t = useT();
+  const round = useThemeId();
+  const design = themeId ?? round;
+  const palette = design === 'classic' ? null : themes[design].tile;
   const tile = getTile(id);
   const small = size === 'small';
   const label = wild ? t.tiles.wild(tileName(id, t)) : tileName(id, t);
@@ -47,11 +55,14 @@ export function Tile({
 
   // The dot under the number is filled with the tile's colour: a second, bigger patch of
   // colour that tells red from yellow or blue from black even on a small tile.
-  const ink = tile.printedJoker ? colors.star : tileInk[tile.color!];
+  const ink = tile.printedJoker ? (palette?.star ?? colors.star) : (palette?.ink ?? tileInk)[tile.color!];
   const face = (
     <>
       {tile.printedJoker ? (
-        <Text selectable={false} style={[styles.star, small && styles.starSmall, sized?.text]}>
+        <Text
+          selectable={false}
+          style={[styles.star, small && styles.starSmall, sized?.text, palette && { color: ink }]}
+        >
           ★
         </Text>
       ) : (
@@ -66,7 +77,14 @@ export function Tile({
     styles.tile,
     small && styles.small,
     sized?.box,
+    // Another design: its own face and edge; joker, picked and gone keep working the same way.
+    palette && {
+      backgroundColor: palette.face,
+      backgroundImage: palette.faceImage,
+      borderColor: palette.edge,
+    },
     gone && styles.gone,
+    gone && palette && { backgroundColor: palette.gone, borderColor: palette.gone },
     wild && styles.wild,
     selected && styles.selected,
   ];

@@ -726,3 +726,61 @@ describe('a public table (Play online)', () => {
     expect(() => lobby.next(ids[0]!)).toThrow('This table starts by itself');
   });
 });
+
+describe('the design of the tiles (a round is drawn in the starting player’s design)', () => {
+  const ana = { userId: 'user-ana', username: 'AnaK', publicId: '11111111', avatarUrl: null };
+  const ben = { userId: 'user-ben', username: 'BenM', publicId: '22222222', avatarUrl: null };
+
+  it('is Classic outside a game; in a game, the starting player’s, the same for everyone', () => {
+    const { lobby } = makeLobby();
+    const a = lobby.join('', ana, 'kosovo');
+    const b = lobby.join('', ben, 'royalGold');
+    expect(lobby.stateFor(a).theme).toBe('classic');
+    lobby.start(a);
+    const starter = lobby.stateFor(a).game!.round.starter;
+    const expected = starter === 0 ? 'kosovo' : 'royalGold';
+    expect(lobby.stateFor(a).theme).toBe(expected);
+    expect(lobby.stateFor(b).theme).toBe(expected);
+  });
+
+  it('a guest’s design, a bot’s turn to start or an unknown design is Classic', () => {
+    const guests = makeLobby().lobby;
+    const g1 = guests.join('Ana', undefined, 'obsidian');
+    guests.join('Ben', undefined, 'eagle');
+    guests.start(g1);
+    expect(guests.stateFor(g1).theme).toBe('classic');
+
+    const odd = makeLobby().lobby;
+    const a = odd.join('', ana, 'paper-crown');
+    odd.join('', ben, 'nonsense');
+    odd.start(a);
+    expect(odd.stateFor(a).theme).toBe('classic');
+
+    const withBots = makeLobby().lobby;
+    const solo = withBots.join('', ana, 'blackGold');
+    withBots.setSettings(solo, { fillWithBots: true });
+    withBots.start(solo);
+    const state = withBots.stateFor(solo);
+    expect(state.theme).toBe(state.game!.round.starter === 0 ? 'blackGold' : 'classic');
+  });
+
+  it('a change of mind during the round waits for the next round', () => {
+    const { lobby } = makeLobby();
+    const a = lobby.join('', ana, 'kosovo');
+    const b = lobby.join('', ben, 'kosovo');
+    lobby.setSettings(a, { rounds: 3 });
+    lobby.start(a);
+    expect(lobby.stateFor(a).theme).toBe('kosovo');
+    lobby.equip(a, 'eagle');
+    lobby.equip(b, 'eagle');
+    expect(lobby.stateFor(b).theme).toBe('kosovo');
+    for (let i = 0; i < 400 && lobby.stateFor(a).game!.status === 'playing'; i++) vi.advanceTimersByTime(20_000);
+    expect(lobby.stateFor(a).game!.status).toBe('roundOver');
+    expect(lobby.stateFor(a).theme).toBe('kosovo');
+    lobby.next(a);
+    expect(lobby.stateFor(a).game!.round.number).toBe(2);
+    expect(lobby.stateFor(a).theme).toBe('eagle');
+    expect(lobby.stateFor(b).theme).toBe('eagle');
+    expect(() => lobby.equip('somebody-else', 'eagle')).toThrow('You are not in this lobby');
+  });
+});

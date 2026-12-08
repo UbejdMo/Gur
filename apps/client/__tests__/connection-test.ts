@@ -82,7 +82,7 @@ describe('the connection to the game server', () => {
     socket.fire('connect');
     await settle();
     expect(connection.get().status).toBe('online');
-    expect(socket.last('create').payload).toEqual({ name: '  Ana ', settings: { rounds: 3 } });
+    expect(socket.last('create').payload).toEqual({ name: '  Ana ', settings: { rounds: 3 }, theme: 'classic' });
     socket.last('create').reply({ ok: true, code: 'ABCDE', memberId: 'key-1' });
     expect(await asked).toMatchObject({ ok: true, code: 'ABCDE' });
     expect(JSON.parse(store.data.get('gur.session')!)).toEqual({ code: 'ABCDE', memberId: 'key-1' });
@@ -110,16 +110,26 @@ describe('the connection to the game server', () => {
     const signedIn = setup({}, () => Promise.resolve('token-1'));
     void signedIn.connection.create('Ana');
     await settle();
-    expect(signedIn.socket.last('create').payload).toEqual({ name: 'Ana', settings: undefined, token: 'token-1' });
+    expect(signedIn.socket.last('create').payload).toEqual({
+      name: 'Ana',
+      settings: undefined,
+      token: 'token-1',
+      theme: 'classic',
+    });
     void signedIn.connection.join('ABCDE', 'Ana');
     await settle();
-    expect(signedIn.socket.last('join').payload).toEqual({ code: 'ABCDE', name: 'Ana', token: 'token-1' });
+    expect(signedIn.socket.last('join').payload).toEqual({
+      code: 'ABCDE',
+      name: 'Ana',
+      token: 'token-1',
+      theme: 'classic',
+    });
 
     // a sign-in that cannot be read is no reason not to play: the player goes in as a guest
     const broken = setup({}, () => Promise.reject(new Error('storage is blocked')));
     void broken.connection.join('ABCDE', 'Ben');
     await settle();
-    expect(broken.socket.last('join').payload).toEqual({ code: 'ABCDE', name: 'Ben' });
+    expect(broken.socket.last('join').payload).toEqual({ code: 'ABCDE', name: 'Ben', theme: 'classic' });
   });
 
   it('sends lobby and game requests as they are', async () => {
@@ -146,7 +156,7 @@ describe('the connection to the game server', () => {
     const found = connection.find('Ana', false);
     socket.fire('connect');
     await settle();
-    expect(socket.last('find').payload).toEqual({ name: 'Ana', aceHigh: false, token: 'token-1' });
+    expect(socket.last('find').payload).toEqual({ name: 'Ana', aceHigh: false, token: 'token-1', theme: 'classic' });
     socket.last('find').reply({ ok: true, code: 'QWERT', memberId: 'key-9' });
     expect(await found).toMatchObject({ ok: true, code: 'QWERT' });
     expect(connection.hasSavedSession()).toBe(true);
@@ -209,7 +219,7 @@ describe('the connection to the game server', () => {
     socket.fire('disconnect');
     expect(connection.get().status).toBe('offline');
     socket.fire('connect');
-    expect(socket.last('rejoin').payload).toEqual({ code: 'ABCDE', memberId: 'key-2' });
+    expect(socket.last('rejoin').payload).toEqual({ code: 'ABCDE', memberId: 'key-2', theme: 'classic' });
     socket.last('rejoin').reply({ ok: true });
     expect(connection.get()).toMatchObject({ status: 'online', lobby: { code: 'ABCDE' } });
     expect(seen).toContain('offline');

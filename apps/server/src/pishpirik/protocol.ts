@@ -8,6 +8,7 @@
  * sends every player their own view. A player never receives another player's hand, the order
  * of the deck, or hidden cards they did not take.
  */
+import type { ThemeId } from '../cosmetics';
 import type { CardId, PlayerView, Settings } from '@gur/pishpirik';
 import type { Ack, ChatLine, MemberView } from '../protocol';
 
@@ -52,6 +53,11 @@ export interface PishpirikLobbyState {
   nextRoundAt: number | null;
   /** A public table still waiting: when it starts with the players who are there. Null otherwise. */
   startsAt: number | null;
+  /**
+   * The design the cards are drawn in this round, the same for everyone: the dealer's (Classic
+   * for a guest or a bot), fixed when the round is dealt. Classic outside a game (and when missing: an older server).
+   */
+  theme?: ThemeId;
   /** The server's clock when this was sent, so the app can correct for a clock that is off. */
   now: number;
 }
@@ -61,12 +67,12 @@ type Reply<T = unknown> = (answer: Ack<T>) => void;
 export interface PishpirikClientToServerEvents {
   /** Open a new lobby. `memberId` is your key to it: keep it to get back in after a dropped connection. */
   create: (
-    request: { name: string; settings?: Partial<PishpirikLobbySettings>; token?: string | null },
+    request: { name: string; settings?: Partial<PishpirikLobbySettings>; token?: string | null; theme?: string },
     reply: Reply<{ code: string; memberId: string }>,
   ) => void;
   /** Join a friend's lobby by its code. `token` as in Gur: a signed-in player goes by their profile. */
   join: (
-    request: { code: string; name: string; token?: string | null },
+    request: { code: string; name: string; token?: string | null; theme?: string },
     reply: Reply<{ code: string; memberId: string }>,
   ) => void;
   /**
@@ -74,11 +80,16 @@ export interface PishpirikClientToServerEvents {
    * (or opens a new one). Without `length`, a short game: one round.
    */
   find: (
-    request: { name: string; length?: PublicLength; token?: string | null },
+    request: { name: string; length?: PublicLength; token?: string | null; theme?: string },
     reply: Reply<{ code: string; memberId: string }>,
   ) => void;
   /** Come back after losing the connection. */
-  rejoin: (request: { code: string; memberId: string }, reply: Reply) => void;
+  rejoin: (request: { code: string; memberId: string; theme?: string }, reply: Reply) => void;
+  /**
+   * The design you chose for this game's pieces (a `ThemeId`). It counts from the next round you
+   * start or deal; a guest's is not used (Classic).
+   */
+  equip: (request: { theme: string }, reply: Reply) => void;
   /** Host only, before the game starts. */
   settings: (request: Partial<PishpirikLobbySettings>, reply: Reply) => void;
   /** Moves a player (by `chatId`) to a team, before the game: yourself, or anyone if you are the host. */

@@ -38,6 +38,8 @@ import {
 import type { Scheduler, SignedInPlayer } from '../lobby';
 import type { ChatLine } from '../protocol';
 import type { PishpirikLobbySettings, PishpirikLobbyState, PublicLength } from './protocol';
+import { seatTheme, themeOf } from '../cosmetics';
+import type { ThemeId } from '../cosmetics';
 
 export interface PishpirikLobbyConfig {
   code: string;
@@ -78,6 +80,8 @@ interface Member {
   left: boolean;
   /** Names them in the chat; not secret. */
   chatId: string;
+  /** The design they chose for the pieces; used for a round only if they are signed in. */
+  theme?: ThemeId;
   /** Their team, for a 2v2 game (rule 1.2): 0 or 1. Teammates sit opposite each other. */
   team: Team;
 }
@@ -93,6 +97,10 @@ export class PishpirikLobby {
   /** One round ('short') or up to the target ('full'). Friends' lobbies always play to the target. */
   readonly length: PublicLength;
   private members: Member[] = [];
+  /** How many games this lobby has dealt, and the round the design below was fixed for. */
+  private games = 0;
+  private themeFor: string | null = null;
+  private roundTheme: ThemeId = 'classic';
   private hostId: string | null = null;
   private settings: PishpirikLobbySettings = { ...DEFAULT_LOBBY_SETTINGS };
   private game: Game | null = null;
@@ -130,13 +138,14 @@ export class PishpirikLobby {
   // ---------- who is here ----------
 
   /** A new player comes in. Returns their secret id. A signed-in player goes by the name on their profile. */
-  join(rawName: string, account?: SignedInPlayer): string {
+  join(rawName: string, account?: SignedInPlayer, theme?: unknown): string {
     if (this.game) throw new LobbyError('This game has already started');
     if (this.members.length >= MAX_PLAYERS) throw new LobbyError('This lobby is full');
     const member: Member = {
       id: this.config.newId(),
       name: this.freeName(account ? account.username : cleanName(rawName)),
       account,
+      theme: themeOf(theme),
       bot: false,
       connected: true,
       left: false,
@@ -353,6 +362,7 @@ export class PishpirikLobby {
     if (seats.length < need) throw new LobbyError('Not enough players for this mode. Invite friends, or turn on bots');
     this.members = seats;
     const { fillWithBots: _bots, ...rules } = this.settings;
+    this.games += 1;
     this.game = createGame(
       rules,
       seats.map((m) => m.name),
@@ -394,6 +404,32 @@ export class PishpirikLobby {
     this.changed();
   }
 
+  // ---------- the design of the pieces ----------
+
+  /** A player chose a design (an unknown one is Classic). It counts from the next round dealt. */
+  equip(memberId: string, theme: unknown): void {
+    const member = this.members.find((m) => m.id === memberId);
+    if (!member) throw new LobbyError('You are not in this lobby');
+    member.theme = themeOf(theme);
+  }
+
+  /**
+   * The design of the round being played: the dealer's (Classic for a guest or a bot), fixed the first time the
+   * round is shown, so a change of mind during the round waits for the next one.
+   */
+  private theme(): ThemeId {
+    if (!this.game) {
+      this.themeFor = null;
+      return 'classic';
+    }
+    const round = `${this.games}/${this.game.roundNumber}`;
+    if (this.themeFor !== round) {
+      this.themeFor = round;
+      this.roundTheme = seatTheme(this.members[this.game.round.dealer]);
+    }
+    return this.roundTheme;
+  }
+
   // ---------- what a player sees ----------
 
   stateFor(memberId: string): PishpirikLobbyState {
@@ -419,6 +455,7 @@ export class PishpirikLobby {
       game: this.game ? playerView(this.game, you) : null,
       turnEndsAt: this.turnEndsAt,
       nextRoundAt: this.nextRoundAt,
+      theme: this.theme(),
       startsAt: this.startsAt,
       now: this.config.scheduler.now(),
     };

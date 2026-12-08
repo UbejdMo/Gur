@@ -17,6 +17,7 @@ import { seatsAround } from '@/game/tableModel';
 import type { TableModel } from '@/game/tableModel';
 import { brassButton, colors, leatherButton, leatherPanel, material, room, serif, shadow } from '@/theme';
 import { tileName, translateRefusal, useT } from '@/i18n';
+import { ThemeContext } from '@/cosmetics/themes';
 
 type Props = {
   /** The game as you see it and what you can do in it: the practice game, or a game on the server. */
@@ -52,7 +53,16 @@ type Props = {
  * own press leaves the web responder stuck, which stops the next drag. They ignore presses
  * that aren't allowed instead, and still report "disabled" to screen readers.
  */
-export function GameTable({ table: p, overlay, onLeave, leaveNote, speech, chatButton }: Props) {
+/** The table, every tile on it drawn in the round's design (the starting player's), the same for everyone. */
+export function GameTable(props: Props) {
+  return (
+    <ThemeContext.Provider value={props.table.theme ?? 'classic'}>
+      <TableInRoundDesign {...props} />
+    </ThemeContext.Provider>
+  );
+}
+
+function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, chatButton }: Props) {
   const t = useT();
   const { view, names } = p;
   const { round } = view;
