@@ -29,7 +29,16 @@ type Open = 'profile' | 'friends' | 'messages' | null;
  * number of requests waiting) and your picture, each opening its panel.
  * Without accounts in this build, the right side stays empty.
  */
-export function TopBar({ onBack }: { onBack?: () => void } = {}) {
+export function TopBar({
+  onBack,
+  backText,
+  backLabel,
+}: {
+  onBack?: () => void;
+  /** What the way back says and is called, when it goes somewhere else than the games (default "‹ Gurik"). */
+  backText?: string;
+  backLabel?: string;
+} = {}) {
   const t = useT();
   const { available, status, profile } = useAccount();
   const asking = useFriends().people.filter((p) => p.state === 'incoming').length;
@@ -66,12 +75,12 @@ export function TopBar({ onBack }: { onBack?: () => void } = {}) {
           {onBack && (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={t.chooser.backLabel}
+              accessibilityLabel={backLabel ?? t.chooser.backLabel}
               onPress={onBack}
               style={({ pressed }) => [styles.back, pressed && styles.pressed]}
               testID="back-to-games"
             >
-              <Text style={styles.backText}>‹ {t.chooser.back}</Text>
+              <Text style={styles.backText}>‹ {backText ?? t.chooser.back}</Text>
             </Pressable>
           )}
           <FullscreenButton compact />

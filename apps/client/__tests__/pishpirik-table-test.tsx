@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react-n
 import { DEFAULT_SETTINGS, createGameWithDeck } from '@gur/pishpirik';
 import type { Game, Settings } from '@gur/pishpirik';
 import { PishpirikTable } from '@/pishpirik/PishpirikTable';
+import { PishpirikHome } from '@/pishpirik/Home';
 import { Setup } from '@/pishpirik/Setup';
 import { playerIds } from '@/pishpirik/practice';
 import { usePishpirikPractice } from '@/pishpirik/usePishpirikPractice';
@@ -210,13 +211,46 @@ describe('the Pishpirik setup', () => {
     expect(JSON.parse(localStorage.getItem('gur.pishpirik.bots')!)).toMatchObject({ mode: 'teams', seconds: 2 });
   });
 
-  it("has Gurik's top bar: back to the games and the language", async () => {
+  it("has Gurik's top bar: back to Pishpirik's first screen and the language", async () => {
     const onBack = jest.fn();
     await render(<Setup onStart={() => {}} onBack={onBack} />);
     expect(screen.getByRole('button', { name: 'Switch to Shqip' })).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: 'Back to the games' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Back to Pishpirik' }));
     expect(onBack).toHaveBeenCalled();
+  });
+});
+
+describe("Pishpirik's first screen", () => {
+  it('has three ways to play, as Gur does: against bots, with friends and online', async () => {
+    const go = { onBots: jest.fn(), onFriends: jest.fn(), onOnline: jest.fn(), onBack: jest.fn(), onRejoin: jest.fn() };
+    await render(<PishpirikHome {...go} />);
+    expect(screen.getByRole('header', { name: 'Pishpirik' })).toBeOnTheScreen();
+    expect(screen.queryByTestId('pp-rejoin')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Play against bots' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Play with friends' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Play online' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Back to the games' }));
+    expect(go.onBots).toHaveBeenCalled();
+    expect(go.onFriends).toHaveBeenCalled();
+    expect(go.onOnline).toHaveBeenCalled();
+    expect(go.onBack).toHaveBeenCalled();
+  });
+
+  it('offers the way back to a table you still have a seat at', async () => {
+    localStorage.setItem('gur.pishpirik.session', JSON.stringify({ code: 'PQRST', memberId: 'm1' }));
+    const onRejoin = jest.fn();
+    await render(
+      <PishpirikHome
+        onBots={jest.fn()}
+        onFriends={jest.fn()}
+        onOnline={jest.fn()}
+        onBack={jest.fn()}
+        onRejoin={onRejoin}
+      />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Go back to your game' }));
+    expect(onRejoin).toHaveBeenCalled();
   });
 
   it('rrëzimi cannot be chosen with three or four players each for themselves', async () => {

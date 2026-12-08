@@ -17,12 +17,14 @@ test('the two games side by side, whole on screen, Pishpirik on the left', async
   await expect(page).toHaveTitle(/Gurik/);
 });
 
-test('Pishpirik opens its setup, and Back comes home', async ({ page }) => {
+test('Pishpirik opens its three ways to play, and the top bar comes home', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Pishpirik' }).click();
   await expect(page).toHaveURL(/\/pishpirik$/);
-  await expect(page.getByRole('button', { name: 'Start the game' })).toBeVisible();
-  await page.getByRole('button', { name: 'Back' }).click();
+  for (const name of ['Play against bots', 'Play with friends', 'Play online']) {
+    await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+  }
+  await page.getByRole('button', { name: 'Back to the games' }).click();
   await expect(page.getByRole('button', { name: 'Pishpirik' })).toBeVisible();
 });
 

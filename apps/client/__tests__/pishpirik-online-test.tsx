@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS, createGameWithDeck, play, playerView } from '@gur/pis
 import type { Game } from '@gur/pishpirik';
 import type { PishpirikLobbyState } from '@gur/server/pishpirik';
 import type { PishpirikSnapshot } from '@/online/connection';
-import { OnlinePishpirik } from '@/pishpirik/online/OnlinePishpirik';
+import { OnlineEntry, OnlineLobby } from '@/pishpirik/online/OnlinePishpirik';
 import { pishpirikRefusal } from '@/pishpirik/strings';
 import { setLanguage } from '@/i18n';
 import { c, deck } from '../test-utils/pishpirik';
@@ -109,40 +109,59 @@ beforeEach(() => {
 });
 
 describe('Pishpirik with friends: before the table', () => {
-  it('makes a table under your name', async () => {
-    await render(<OnlinePishpirik onBack={() => {}} />);
+  it('makes a table under your name, then opens it', async () => {
+    const onLobby = jest.fn();
+    await render(<OnlineEntry mode="friends" onBack={() => {}} onLobby={onLobby} />);
+    expect(screen.queryByTestId('find-players')).toBeNull();
     expect(screen.getByLabelText('Your name')).toHaveDisplayValue('Ana');
     await fireEvent.changeText(screen.getByLabelText('Your name'), 'Drita');
     await fireEvent.press(screen.getByTestId('create-table'));
     expect(line().create).toHaveBeenCalledWith('Drita');
+    expect(onLobby).toHaveBeenCalled();
   });
 
-  it('finds players to play with, under your name', async () => {
-    await render(<OnlinePishpirik onBack={() => {}} />);
+  it('online: finds players to play with, under your name (and only that)', async () => {
+    await render(<OnlineEntry mode="online" onBack={() => {}} onLobby={() => {}} />);
+    expect(screen.queryByTestId('create-table')).toBeNull();
+    expect(screen.queryByTestId('join-table')).toBeNull();
     await fireEvent.press(screen.getByTestId('find-players'));
     expect(line().find).toHaveBeenCalledWith('Ana');
   });
 
   it('joins by code, and shows a refusal in the player’s language', async () => {
     setLanguage('sq');
-    await render(<OnlinePishpirik onBack={() => {}} />);
+    await render(<OnlineEntry mode="friends" onBack={() => {}} onLobby={() => {}} />);
     await fireEvent.changeText(screen.getByLabelText('Kodi'), 'zzzzz');
     await fireEvent.press(screen.getByTestId('join-table'));
     expect(line().join).toHaveBeenCalledWith('zzzzz', 'Ana');
     expect(screen.getByRole('alert')).toHaveTextContent('Asnjë dhomë nuk e ka këtë kod. Kontrolloje dhe provo përsëri');
   });
 
-  it('goes back into the table from an earlier visit', async () => {
+  it('offers the way back to a seat you still hold, as in Gur', async () => {
     line().hasSavedSession.mockReturnValue(true);
-    await render(<OnlinePishpirik onBack={() => {}} />);
+    const onLobby = jest.fn();
+    await render(<OnlineEntry mode="friends" onBack={() => {}} onLobby={onLobby} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Go back to your game' }));
+    expect(onLobby).toHaveBeenCalled();
+  });
+
+  it('the table, opened again (a reload), goes back into your seat; with none, it goes home', async () => {
+    line().resume.mockResolvedValueOnce(true);
+    const onHome = jest.fn();
+    await render(<OnlineLobby onHome={onHome} />);
+    expect(screen.getByText('Getting you back to your table…')).toBeOnTheScreen();
     expect(line().resume).toHaveBeenCalled();
+    expect(onHome).not.toHaveBeenCalled();
+    line().resume.mockResolvedValueOnce(false);
+    await render(<OnlineLobby onHome={onHome} />);
+    expect(onHome).toHaveBeenCalled();
   });
 });
 
 describe('Pishpirik with friends: the waiting room', () => {
   it('the host sees the code, the players, the options and Start', async () => {
     line().set({ lobby: lobby() });
-    await render(<OnlinePishpirik onBack={() => {}} />);
+    await render(<OnlineLobby onHome={() => {}} />);
     expect(screen.getByTestId('pp-lobby-code')).toHaveTextContent('PQRST');
     expect(screen.getAllByTestId('pp-member')).toHaveLength(2);
     await fireEvent.press(screen.getByRole('radio', { name: '151 points' }));
@@ -153,7 +172,7 @@ describe('Pishpirik with friends: the waiting room', () => {
 
   it('with too few players for the mode, says how many are missing until bots fill the seats', async () => {
     line().set({ lobby: lobby({ settings: { ...DEFAULT_SETTINGS, mode: 'four', fillWithBots: false } }) });
-    await render(<OnlinePishpirik onBack={() => {}} />);
+    await render(<OnlineLobby onHome={() => {}} />);
     expect(screen.getByTestId('pp-lobby-status')).toHaveTextContent('Waiting for 2 more players');
     expect(screen.getAllByText('Empty seat')).toHaveLength(2);
     await act(() =>
@@ -165,7 +184,7 @@ describe('Pishpirik with friends: the waiting room', () => {
 
   it('a friend waits for the host, cannot change the options, and can leave', async () => {
     line().set({ lobby: lobby({ you: 1 }) });
-    await render(<OnlinePishpirik onBack={() => {}} />);
+    await render(<OnlineLobby onHome={() => {}} />);
     expect(screen.getByTestId('pp-lobby-status')).toHaveTextContent('Waiting for Ana to start');
     expect(screen.queryByTestId('pp-start')).toBeNull();
     expect(screen.getByRole('radio', { name: '151 points' })).toBeDisabled();
@@ -180,7 +199,7 @@ describe('Pishpirik with friends: teams in 2v2', () => {
 
   it('shows the two teams, with bots in the empty seats; the host can move anyone to the other team', async () => {
     line().set({ lobby: teams() });
-    await render(<OnlinePishpirik onBack={() => {}} />);
+    await render(<OnlineLobby onHome={() => {}} />);
     const first = within(screen.getByTestId('pp-team-1'));
     const second = within(screen.getByTestId('pp-team-2'));
     expect(first.getByText('Ana (You)')).toBeOnTheScreen();
@@ -193,7 +212,7 @@ describe('Pishpirik with friends: teams in 2v2', () => {
 
   it('a friend can move only themselves; a full team takes nobody', async () => {
     line().set({ lobby: teams({ you: 1 }) });
-    await render(<OnlinePishpirik onBack={() => {}} />);
+    await render(<OnlineLobby onHome={() => {}} />);
     expect(screen.queryByRole('button', { name: 'Move Ana to Team 2' })).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Move Ben to Team 1' }));
     expect(line().team).toHaveBeenCalledWith('chat-Ben', 0);
@@ -208,14 +227,14 @@ describe('Pishpirik with friends: teams in 2v2', () => {
     line().team.mockResolvedValueOnce({ ok: false, error: 'That team is full' });
     setLanguage('sq');
     line().set({ lobby: teams() });
-    await render(<OnlinePishpirik onBack={() => {}} />);
+    await render(<OnlineLobby onHome={() => {}} />);
     await fireEvent.press(screen.getByRole('button', { name: 'Kaloje Ben te Ekipi 1' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Ai ekip është plot');
   });
 
   it('without teams there is nothing to switch', async () => {
     line().set({ lobby: lobby() });
-    await render(<OnlinePishpirik onBack={() => {}} />);
+    await render(<OnlineLobby onHome={() => {}} />);
     expect(screen.queryByTestId('pp-switch-team')).toBeNull();
   });
 });
@@ -225,7 +244,7 @@ describe('Pishpirik with friends: the game', () => {
     const game = fixed();
     const now = Date.now();
     line().set({ lobby: lobby({ game: playerView(game, 0), turnEndsAt: now + 15_000 }) });
-    await render(<OnlinePishpirik onBack={() => {}} />);
+    await render(<OnlineLobby onHome={() => {}} />);
     expect(within(screen.getByTestId('hand')).getAllByRole('button')).toHaveLength(4);
     expect(screen.getByTestId('clock')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: '9 of spades' }));
@@ -240,7 +259,7 @@ describe('Pishpirik with friends: the game', () => {
   it('a card refused by the server says why', async () => {
     line().play.mockResolvedValueOnce({ ok: false, error: 'It is not your turn' });
     line().set({ lobby: lobby({ game: playerView(fixed(), 0) }) });
-    await render(<OnlinePishpirik onBack={() => {}} />);
+    await render(<OnlineLobby onHome={() => {}} />);
     await fireEvent.press(screen.getByRole('button', { name: '9 of spades' }));
     await fireEvent.press(screen.getByRole('button', { name: '9 of spades' }));
     expect(screen.getByTestId('status')).toHaveTextContent(/It is not your turn/);
@@ -248,7 +267,7 @@ describe('Pishpirik with friends: the game', () => {
 
   it('shows a lost connection over the table', async () => {
     line().set({ status: 'offline', lobby: lobby({ game: playerView(fixed(), 0) }) });
-    await render(<OnlinePishpirik onBack={() => {}} />);
+    await render(<OnlineLobby onHome={() => {}} />);
     expect(screen.getByTestId('table-notice')).toHaveTextContent(/Connection lost/);
   });
 
@@ -266,7 +285,7 @@ describe('Pishpirik with friends: the game', () => {
     const over = play(play(last, 0, c('7S')), 1, c('5D'));
     expect(over.status).toBe('roundOver');
     line().set({ lobby: lobby({ you: 1, game: playerView(over, 1), nextRoundAt: Date.now() + 9_000 }) });
-    await render(<OnlinePishpirik onBack={() => {}} />);
+    await render(<OnlineLobby onHome={() => {}} />);
     const results = within(screen.getByTestId('results'));
     expect(results.getByTestId('next-round-in')).toHaveTextContent('Next round in 9s');
     expect(results.queryByTestId('next-round')).toBeNull();
@@ -282,7 +301,7 @@ describe('Play online: a public table', () => {
         .map((m) => ({ ...m, host: false })),
     });
     line().set({ lobby: one });
-    await render(<OnlinePishpirik onBack={() => {}} />);
+    await render(<OnlineLobby onHome={() => {}} />);
     expect(screen.getByRole('header', { name: 'Looking for players' })).toBeOnTheScreen();
     expect(screen.getByTestId('pp-public-status')).toHaveTextContent('Waiting for another player…');
     expect(screen.getAllByTestId('pp-member')).toHaveLength(1);
@@ -307,7 +326,7 @@ describe('Play online: a public table', () => {
     };
     const over = play(play(last, 0, c('7S')), 1, c('5D'));
     line().set({ lobby: lobby({ kind: 'public', you: 1, game: playerView(over, 1) }) });
-    await render(<OnlinePishpirik onBack={() => {}} />);
+    await render(<OnlineLobby onHome={() => {}} />);
     const results = within(screen.getByTestId('results'));
     expect(results.getByRole('header')).toHaveTextContent(/win/);
     expect(results.queryByTestId('next-round-in')).toBeNull();

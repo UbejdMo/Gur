@@ -136,15 +136,18 @@ test('the table fits the screen: nothing is cut off and nothing scrolls', async 
 
 test('the whole rack is usable: slots reach from one end to the other', async ({ page }) => {
   await startGame(page);
-  const rack = (await page.getByTestId('rack').boundingBox())!;
   const slots = page
     .getByTestId('rack-row')
     .first()
     .locator('[data-testid="rack-tile"], [data-testid="rack-slot-empty"]');
-  const first = (await slots.first().boundingBox())!;
-  const lastSlot = (await slots.last().boundingBox())!;
-  expect(first.x - rack.x).toBeLessThan(first.width);
-  expect(rack.x + rack.width - (lastSlot.x + lastSlot.width)).toBeLessThan(first.width);
+  // Just after the deal the rack may still be fitting its slots to the screen: measure once it has.
+  const gaps = async () => {
+    const rack = (await page.getByTestId('rack').boundingBox())!;
+    const first = (await slots.first().boundingBox())!;
+    const lastSlot = (await slots.last().boundingBox())!;
+    return Math.max(first.x - rack.x, rack.x + rack.width - (lastSlot.x + lastSlot.width)) / first.width;
+  };
+  await expect.poll(gaps, { timeout: 5000 }).toBeLessThan(1);
 });
 
 test('a full turn: drag a tile up to discard it, the bots play, and it is your turn again', async ({ page }) => {

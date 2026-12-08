@@ -11,19 +11,16 @@ import type { PracticeSettings } from './settings';
 import { usePT } from './strings';
 
 /**
- * Pishpirik's first screen: Gurik's top bar (back to the games, the language, signing in, friends
- * and messages), then playing online, then the options before a game against bots, remembered on
- * this device.
+ * Before a game against bots: Gurik's top bar (back to Pishpirik's first screen, the language,
+ * signing in, friends and messages), then the options, remembered on this device.
  */
 export function Setup({
   onStart,
   onBack,
-  onOnline,
 }: {
   onStart: (s: PracticeSettings) => void;
+  /** Back to Pishpirik's first screen. */
   onBack: () => void;
-  /** Opens playing with friends online; left out where that is not offered. */
-  onOnline?: () => void;
 }) {
   const pt = usePT();
   const insets = useSafeAreaInsets();
@@ -48,7 +45,7 @@ export function Setup({
         ]}
       >
         <View style={styles.topBar}>
-          <TopBar onBack={onBack} />
+          <TopBar onBack={onBack} backText={pt.title} backLabel={pt.backToPishpirik} />
         </View>
         <View style={[styles.header, short && styles.headerShort]}>
           <View
@@ -71,23 +68,6 @@ export function Setup({
           </Text>
           <Text style={styles.tagline}>{pt.setupTitle}</Text>
         </View>
-
-        {onOnline && (
-          <Pressable
-            style={({ pressed }) => [styles.friends, pressed && styles.friendsPressed]}
-            onPress={onOnline}
-            accessibilityRole="button"
-            accessibilityLabel={pt.playOnline}
-            testID="play-online"
-          >
-            <Text style={styles.friendsIcon}>♠♥</Text>
-            <View style={styles.friendsText}>
-              <Text style={styles.friendsTitle}>{pt.playOnline}</Text>
-              <Text style={styles.friendsHint}>{pt.playOnlineHint}</Text>
-            </View>
-            <Text style={styles.friendsArrow}>›</Text>
-          </Pressable>
-        )}
 
         <View style={styles.board}>
           <View style={styles.felt}>
@@ -269,27 +249,7 @@ const styles = StyleSheet.create({
   },
   titleShort: { fontSize: 30 },
   tagline: { color: ink.ivoryMuted, fontSize: 15, fontStyle: 'italic', fontFamily: serif },
-  friends: {
-    width: '100%',
-    maxWidth: 600,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    paddingHorizontal: 18,
-    paddingVertical: 14,
-    borderRadius: 18,
-    backgroundColor: '#1E1712',
-    backgroundImage: material.panel,
-    borderWidth: 1,
-    borderColor: ink.brass,
-    boxShadow: '0px 10px 26px rgba(0, 0, 0, 0.55), inset 0px 1px 0px rgba(255, 240, 210, 0.1)',
-  },
   friendsPressed: { transform: [{ scale: 0.98 }] },
-  friendsIcon: { fontSize: 22, color: ink.brassLight, fontFamily: serif, letterSpacing: -2 },
-  friendsText: { flex: 1, gap: 2 },
-  friendsTitle: { color: ink.ivory, fontSize: 18, fontWeight: '700', fontFamily: serif },
-  friendsHint: { color: ink.ivoryMuted, fontSize: 13 },
-  friendsArrow: { color: ink.brass, fontSize: 30, lineHeight: 32 },
   board: {
     width: '100%',
     maxWidth: 600,
