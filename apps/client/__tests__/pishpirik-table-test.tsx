@@ -223,7 +223,14 @@ describe('the Pishpirik setup', () => {
 
 describe("Pishpirik's first screen", () => {
   it('has three ways to play, as Gur does: against bots, with friends and online', async () => {
-    const go = { onBots: jest.fn(), onFriends: jest.fn(), onOnline: jest.fn(), onBack: jest.fn(), onRejoin: jest.fn() };
+    const go = {
+      onBots: jest.fn(),
+      onFriends: jest.fn(),
+      onOnline: jest.fn(),
+      onBack: jest.fn(),
+      onRejoin: jest.fn(),
+      onDesigns: jest.fn(),
+    };
     await render(<PishpirikHome {...go} />);
     expect(screen.getByRole('header', { name: 'Pishpirik' })).toBeOnTheScreen();
     expect(screen.queryByTestId('pp-rejoin')).toBeNull();
@@ -235,6 +242,8 @@ describe("Pishpirik's first screen", () => {
     expect(go.onFriends).toHaveBeenCalled();
     expect(go.onOnline).toHaveBeenCalled();
     expect(go.onBack).toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Card designs' }));
+    expect(go.onDesigns).toHaveBeenCalled();
   });
 
   it('offers the way back to a table you still have a seat at', async () => {
@@ -247,6 +256,7 @@ describe("Pishpirik's first screen", () => {
         onOnline={jest.fn()}
         onBack={jest.fn()}
         onRejoin={onRejoin}
+        onDesigns={jest.fn()}
       />,
     );
     await fireEvent.press(screen.getByRole('button', { name: 'Go back to your game' }));

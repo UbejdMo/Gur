@@ -557,3 +557,53 @@ describe('teams in a friends lobby (rule 1.2)', () => {
     );
   });
 });
+
+describe('the design of the cards (a round is drawn in the dealer’s design)', () => {
+  const ana = { userId: 'user-ana', username: 'AnaK', publicId: '11111111', avatarUrl: null };
+  const ben = { userId: 'user-ben', username: 'BenM', publicId: '22222222', avatarUrl: null };
+
+  it('is Classic outside a game; in a game, the dealer’s, the same for everyone', () => {
+    const { lobby } = makeLobby();
+    const a = lobby.join('', ana, 'obsidian');
+    const b = lobby.join('', ben, 'eagle');
+    expect(lobby.stateFor(a).theme).toBe('classic');
+    lobby.start(a);
+    const dealer = lobby.stateFor(a).game!.dealer;
+    const expected = dealer === 0 ? 'obsidian' : 'eagle';
+    expect(lobby.stateFor(a).theme).toBe(expected);
+    expect(lobby.stateFor(b).theme).toBe(expected);
+  });
+
+  it('a guest’s design or a bot dealing is Classic', () => {
+    const guests = makeLobby().lobby;
+    const g = guests.join('Ana', undefined, 'royalGold');
+    guests.join('Ben', undefined, 'kosovo');
+    guests.start(g);
+    expect(guests.stateFor(g).theme).toBe('classic');
+
+    const withBots = makeLobby().lobby;
+    const solo = withBots.join('', ana, 'blackGold');
+    withBots.setSettings(solo, { fillWithBots: true });
+    withBots.start(solo);
+    const state = withBots.stateFor(solo);
+    expect(state.theme).toBe(state.game!.dealer === 0 ? 'blackGold' : 'classic');
+  });
+
+  it('the next round has the next dealer’s design; a change of mind waits for it', () => {
+    const { lobby } = makeLobby();
+    const a = lobby.join('', ana, 'kosovo');
+    const b = lobby.join('', ben, 'royalGold');
+    lobby.start(a);
+    const ids = [a, b];
+    const first = lobby.stateFor(a);
+    const theme = (seat: number, mine: string, theirs: string) => (seat === 0 ? mine : theirs);
+    expect(first.theme).toBe(theme(first.game!.dealer, 'kosovo', 'royalGold'));
+    lobby.equip(a, 'eagle');
+    expect(lobby.stateFor(a).theme).toBe(first.theme);
+    for (let i = 0; i < 60 && lobby.stateFor(a).game!.status === 'playing'; i++) playFirst(lobby, ids);
+    lobby.next(a);
+    const second = lobby.stateFor(b);
+    expect(second.game!.dealer).not.toBe(first.game!.dealer);
+    expect(second.theme).toBe(theme(second.game!.dealer, 'eagle', 'royalGold'));
+  });
+});

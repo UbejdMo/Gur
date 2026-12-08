@@ -4,6 +4,9 @@ import type { StyleProp, ViewStyle } from 'react-native';
 import { getCard } from '@gur/pishpirik';
 import type { CardId } from '@gur/pishpirik';
 import { usePT } from './strings';
+import { ThemedBack } from '@/cosmetics/CardBacks';
+import { themes, useThemeId } from '@/cosmetics/themes';
+import type { CardPalette, ThemeId } from '@/cosmetics/themes';
 import type { PishpirikStrings } from './strings';
 
 /**
@@ -29,6 +32,9 @@ export const cardColors = {
   redTint: '#FBE9EA',
   blackTint: '#ECEEF1',
 } as const;
+
+/** The colours a card face is printed in: Classic's own, or a design's. */
+type FaceInk = Record<'red' | 'black' | 'redTint' | 'blackTint' | 'goldTint' | 'gold' | 'goldDeep', string>;
 
 const SUIT_SYMBOL = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠' } as const;
 const RANK_LABEL: Record<number, string> = { 1: 'A', 11: 'J', 12: 'Q', 13: 'K' };
@@ -64,10 +70,15 @@ type Props = {
   disabled?: boolean;
   testID?: string;
   style?: StyleProp<ViewStyle>;
+  /** The design to draw it in; by default the round's (`ThemeContext`), Classic outside a game. */
+  themeId?: ThemeId;
 };
 
-export function Card({ id, width, selected, rotate = 0, onPress, hoverLift, disabled, testID, style }: Props) {
+export function Card({ id, width, selected, rotate = 0, onPress, hoverLift, disabled, testID, style, themeId }: Props) {
   const pt = usePT();
+  const round = useThemeId();
+  const design = themeId ?? round;
+  const palette = design === 'classic' ? null : themes[design].card;
   const height = Math.round(width * CARD_RATIO);
   const box = (hovered: boolean): ViewStyle => ({
     width,
@@ -78,12 +89,18 @@ export function Card({ id, width, selected, rotate = 0, onPress, hoverLift, disa
       { rotate: `${rotate}deg` },
     ],
   });
-  const body = id === undefined ? <CardBack width={width} /> : <CardFace id={id} width={width} height={height} />;
+  const body =
+    id === undefined ? (
+      <CardBack width={width} palette={palette} />
+    ) : (
+      <CardFace id={id} width={width} height={height} ink={palette ?? cardColors} />
+    );
   const label = id === undefined ? pt.hiddenCard : cardLabel(id, pt);
   const outer = (hovered: boolean) => [
     styles.card,
     box(hovered),
     id === undefined ? styles.backCard : styles.faceCard,
+    palette && (id === undefined ? backOf(palette) : faceOf(palette)),
     hovered && !selected && styles.hovered,
     selected && styles.selected,
     style,
@@ -196,10 +213,10 @@ const PIPS: Record<number, readonly (readonly [number, number])[]> = {
 /** Below this width a card shows one big suit instead of its pips, so it stays readable. */
 const PIP_MIN_WIDTH = 46;
 
-function CardFace({ id, width, height }: { id: CardId; width: number; height: number }) {
+function CardFace({ id, width, height, ink: pal }: { id: CardId; width: number; height: number; ink: FaceInk }) {
   const { rank, suit } = getCard(id);
   const red = suit === 'hearts' || suit === 'diamonds';
-  const ink = red ? cardColors.red : cardColors.black;
+  const ink = red ? pal.red : pal.black;
   const symbol = SUIT_SYMBOL[suit];
   const label = rankLabel(rank);
   const court = rank >= 11;
@@ -254,7 +271,18 @@ function CardFace({ id, width, height }: { id: CardId; width: number; height: nu
       </View>
     );
   } else if (court) {
-    middle = <CourtPanel rank={rank} label={label} symbol={symbol} ink={ink} red={red} width={width} height={height} />;
+    middle = (
+      <CourtPanel
+        rank={rank}
+        label={label}
+        symbol={symbol}
+        ink={ink}
+        red={red}
+        width={width}
+        height={height}
+        pal={pal}
+      />
+    );
   } else if (rank === 1) {
     // The ace: one large suit inside a fine double ring.
     const ring = width * 0.62;
@@ -327,6 +355,7 @@ function CourtPanel({
   red,
   width,
   height,
+  pal,
 }: {
   rank: number;
   label: string;
@@ -335,16 +364,17 @@ function CourtPanel({
   red: boolean;
   width: number;
   height: number;
+  pal: FaceInk;
 }) {
   const jack = rank === 11;
-  const tint = jack ? cardColors.goldTint : red ? cardColors.redTint : cardColors.blackTint;
-  const frame = jack ? cardColors.goldDeep : ink;
+  const tint = jack ? pal.goldTint : red ? pal.redTint : pal.blackTint;
+  const frame = jack ? pal.goldDeep : ink;
   const inset = { left: width * 0.23, right: width * 0.23, top: height * 0.07, bottom: height * 0.07 };
   const letter = Math.round(width * 0.22);
   const suitSize = Math.round(width * 0.13);
   const half = (flip: boolean) => (
     <View style={[styles.courtHalf, flip && styles.upsideDown]}>
-      <Crest rank={rank} color={jack ? cardColors.goldDeep : ink} size={width * 0.16} />
+      <Crest rank={rank} color={jack ? pal.goldDeep : ink} size={width * 0.16} />
       <Text
         selectable={false}
         style={[styles.courtLetter, { color: ink, fontSize: letter, lineHeight: Math.round(letter * 1.05) }]}
@@ -353,7 +383,7 @@ function CourtPanel({
       </Text>
       <Text
         selectable={false}
-        style={{ color: jack ? cardColors.goldDeep : ink, fontSize: suitSize, lineHeight: Math.round(suitSize * 1.1) }}
+        style={{ color: jack ? pal.goldDeep : ink, fontSize: suitSize, lineHeight: Math.round(suitSize * 1.1) }}
       >
         {symbol}
       </Text>
@@ -376,7 +406,7 @@ function CourtPanel({
         style={[
           styles.courtInner,
           {
-            borderColor: jack ? cardColors.gold : frame,
+            borderColor: jack ? pal.gold : frame,
             borderRadius: width * 0.03,
             margin: Math.max(2, width * 0.025),
             opacity: jack ? 1 : 0.35,
@@ -391,7 +421,7 @@ function CourtPanel({
             width: width * 0.07,
             height: width * 0.07,
             transform: [{ rotate: '45deg' }],
-            backgroundColor: jack ? cardColors.gold : frame,
+            backgroundColor: jack ? pal.gold : frame,
           }}
         />
         <View style={[styles.courtLine, { backgroundColor: frame }]} />
@@ -466,8 +496,12 @@ function Crest({ rank, color, size }: { rank: number; color: string; size: numbe
   );
 }
 
-/** The back: oxblood, a cream frame, a lattice of diamonds and a gold diamond in the middle. */
-export function CardBack({ width }: { width: number }) {
+/**
+ * The back: oxblood, a cream frame, a lattice of diamonds and a gold diamond in the middle; in
+ * another design, that design's back (cosmetics/CardBacks.tsx).
+ */
+export function CardBack({ width, palette = null }: { width: number; palette?: CardPalette | null }) {
+  if (palette) return <ThemedBack width={width} height={Math.round(width * CARD_RATIO)} palette={palette} />;
   const inset = Math.max(2, width * 0.07);
   const d = Math.max(3, width * 0.11);
   const cols = 4;
@@ -520,6 +554,22 @@ export function CardBack({ width }: { width: number }) {
       <View style={styles.sheen} />
     </View>
   );
+}
+
+/** A design's face: its card stock and edge; a dark face drops the white bevel. */
+function faceOf(p: CardPalette): ViewStyle {
+  return {
+    backgroundColor: p.face,
+    backgroundImage: p.faceImage,
+    borderColor: p.edge,
+    boxShadow: p.dark
+      ? '0px 1px 1px rgba(0, 0, 0, 0.35), 0px 3px 7px rgba(0, 0, 0, 0.35), inset 0px 0px 0px 1px rgba(255, 255, 255, 0.06)'
+      : '0px 1px 1px rgba(0, 0, 0, 0.3), 0px 3px 7px rgba(0, 0, 0, 0.3), inset 0px 0px 0px 1.5px rgba(255, 255, 255, 0.55)',
+  };
+}
+
+function backOf(p: CardPalette): ViewStyle {
+  return { backgroundColor: p.back, backgroundImage: p.backImage, borderColor: p.backEdge };
 }
 
 const styles = StyleSheet.create({
