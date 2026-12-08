@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { CardId } from '@gur/pishpirik';
 import { PlayCard } from '@/components/PlayCard';
@@ -7,13 +8,15 @@ import { TopBar } from '@/components/TopBar';
 import { pishpirikOnline } from '@/online/connection';
 import { Card } from './Card';
 import { brassButton, ink, material, serif } from './look';
+import { useRulebookText } from './rulebookText';
 import { usePT } from './strings';
 
 /**
  * Pishpirik's first screen, laid out like Gur's: Gurik's top bar, the name, and three ways to play,
  * each a little card table of its own: against bots, with friends (a table and its code), and
  * online (a table with whoever is looking). A seat you still hold somewhere (the page was closed
- * or reloaded) is offered first, to go straight back to it.
+ * or reloaded) is offered first, to go straight back to it. Below them, a box opens the short
+ * rulebook.
  */
 export function PishpirikHome({
   onBots,
@@ -21,14 +24,17 @@ export function PishpirikHome({
   onOnline,
   onBack,
   onRejoin,
+  onRules,
 }: {
   onBots: () => void;
   onFriends: () => void;
   onOnline: () => void;
   onBack: () => void;
   onRejoin: () => void;
+  onRules: () => void;
 }) {
   const pt = usePT();
+  const rules = useRulebookText();
   const insets = useSafeAreaInsets();
   const screen = useWindowDimensions();
   const [saved] = useState(() => pishpirikOnline.hasSavedSession());
@@ -104,6 +110,31 @@ export function PishpirikHome({
           testID="play-online"
         />
       </View>
+
+      <Pressable
+        style={({ pressed }) => [styles.rules, pressed && styles.pressed]}
+        onPress={onRules}
+        accessibilityRole="button"
+        accessibilityLabel={`${rules.boxTitle}. ${rules.boxHint}`}
+        testID="pp-rules"
+      >
+        <Svg width={30} height={30} viewBox="0 0 24 24" aria-hidden>
+          <Path
+            d="M4 5.5C4 4.7 4.7 4 5.5 4H11v15H5.5A1.5 1.5 0 0 1 4 17.5zM20 5.5c0-.8-.7-1.5-1.5-1.5H13v15h5.5c.8 0 1.5-.7 1.5-1.5z"
+            fill="none"
+            stroke={ink.brassLight}
+            strokeWidth={1.6}
+            strokeLinejoin="round"
+          />
+        </Svg>
+        <View style={styles.rulesWords}>
+          <Text style={styles.rulesTitle}>{rules.boxTitle}</Text>
+          <Text style={styles.rulesHint}>{rules.boxHint}</Text>
+        </View>
+        <Text style={styles.rulesGo} aria-hidden>
+          ›
+        </Text>
+      </Pressable>
     </ScrollView>
   );
 }
@@ -136,6 +167,24 @@ function Fan({ ids, width }: { ids: readonly (CardId | undefined)[]; width: numb
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: material.room, backgroundImage: material.roomLight },
+  rules: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    width: '100%',
+    maxWidth: 560,
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+    borderRadius: 18,
+    backgroundColor: '#1E1712',
+    backgroundImage: material.panel,
+    borderWidth: 1,
+    borderColor: material.plaqueEdge,
+  },
+  rulesWords: { flex: 1, gap: 2 },
+  rulesTitle: { color: ink.brassLight, fontFamily: serif, fontSize: 19, fontWeight: '700' },
+  rulesHint: { color: ink.ivoryMuted, fontSize: 14 },
+  rulesGo: { color: ink.brassLight, fontSize: 28, fontWeight: '300' },
   content: { flexGrow: 1, alignItems: 'center', gap: 28, width: '100%', maxWidth: 960, alignSelf: 'center' },
   contentShort: { gap: 14 },
   hero: { alignItems: 'center', gap: 4, marginTop: 8 },

@@ -178,3 +178,15 @@ test('with a finger: a card taken out and brought back stays in the hand; droppe
 });
 
 type Point = { x: number; y: number };
+
+test("the box on Pishpirik's first screen opens the rulebook, and its back button returns", async ({ page }) => {
+  await page.goto('/pishpirik');
+  const box = page.getByRole('button', { name: /How to play/ });
+  await expect(box).toBeVisible();
+  await box.click();
+  await expect(page).toHaveURL(/\/pishpirik\/rules$/);
+  await expect(page.getByRole('heading', { name: 'How to play Pishpirik' })).toBeVisible();
+  await expect(page.getByTestId('scene-pishpirik')).toContainText('Pishpirik +10');
+  await page.getByRole('button', { name: '‹ Pishpirik' }).click();
+  await expect(page).toHaveURL(/\/pishpirik$/);
+});
