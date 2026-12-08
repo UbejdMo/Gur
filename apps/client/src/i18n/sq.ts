@@ -207,6 +207,7 @@ export const sq: Strings = {
     youWinStock: 'Mesi mbaroi: fitove',
     winsStock: (name: string) => `Mesi mbaroi: fitoi ${name}`,
     youClosed: 'Mbylle',
+    skipMoment: 'Prek për të parë pikët',
     closed: (name: string) => `${name} mbylli`,
     double: (who: string) => `${who} me xhoker: dyfish!`,
     matchShared: (names: string[]) => `Ndeshja ndahet: ${names.join(' dhe ')}`,
@@ -423,6 +424,117 @@ export const sq: Strings = {
     noLongerIn: 'Nuk je më në atë dhomë',
   },
 
+  rulebook: {
+    boxTitle: 'Si luhet',
+    boxHint: 'Rregullat në pak minuta, me fotografi',
+    title: 'Si luhet Guri',
+    intro: 'E gjithë loja në pak minuta, me fotografi. Aplikacioni i ndan gurët, i kontrollon dhe i numëron për ty.',
+    back: 'Gur',
+    goal: {
+      title: 'Qëllimi',
+      body: [
+        'Rregulloji 14 gurët e tu në grupe dhe bëhu i pari që mbyll. Nëse mbyll dikush tjetër, numëron pikët e gurëve që s’i ke lidhur: sa më pak, aq më mirë.',
+      ],
+    },
+    tiles: {
+      title: 'Gurët dhe xhokeri',
+      body: [
+        '106 gurë: nga 1 deri në 13 në katër ngjyra, nga dy secili, dhe 2 xhokerë të shtypur.',
+        'Në fillim kthehet një gur: treguesi. Xhokeri është numri pasardhës me të njëjtën ngjyrë (pas 13 vjen 1). Të dy ata gurë janë të lirë: zënë vendin e cilitdo guri.',
+      ],
+      bullets: [
+        'Xhokeri i shtypur nuk është i lirë: vlen sa guri i xhokerit.',
+        'Aplikacioni i shënon gurët e lirë në raftin tënd.',
+      ],
+    },
+    melds: {
+      title: 'Grupet',
+      body: ['Një grup ka 3 ose më shumë gurë, të vendosur njëri pranë tjetrit në raft:'],
+      bullets: [
+        'Grup i njëjtë: një numër në ngjyra të ndryshme, 3 ose 4 gurë. Dy gurë identikë nuk bëjnë kurrë bashkë.',
+        'Seri: numra me radhë, një ngjyrë, 3 ose më shumë gurë.',
+        '12-13-1 lejohet vetëm kur e ka zgjedhur tavolina; 13-1-2 kurrë.',
+      ],
+    },
+    turn: {
+      title: 'Një radhë',
+      body: [
+        'Secili merr 14 gurë; lojtari i parë merr 15 dhe fillon duke hedhur një. Pastaj, kur të vjen radha: merr një gur, pastaj hidh një.',
+      ],
+      bullets: [
+        'Merr nga mesi, ose merr gurin që sapo hodhi lojtari para teje.',
+        'Mund të merret vetëm ai guri i fundit, dhe vetëm menjëherë: pasi merr nga mesi, ai ikën përgjithmonë.',
+        'Gurët e hedhur mbeten në tavolinë, para lojtarit për të cilin u lanë.',
+        'Tërhiqi gurët në raft: gurët njëri pranë tjetrit bëjnë një grup. Një gur i lëshuar mbi një tjetër futet pranë tij.',
+      ],
+    },
+    close: {
+      title: 'Mbyllja',
+      body: [
+        'Me 15 gurë në dorë, nëse 14 të tjerët janë të gjithë në grupe në raft, hidhe të 15-in: mbyll dhe e fiton raundin. Aplikacioni e tregon Mbyll vetëm atëherë.',
+      ],
+      bullets: [
+        'Vendos si janë rregulluar në raft: çdo grup duhet të jetë i vlefshëm. Gurët që mund të bënin grup, por janë veç e veç, nuk mbyllin.',
+        'Shtatë çifte (7 çifte gurësh identikë) mbyllin gjithashtu, si do që të jenë vendosur.',
+        'Mozaiku (1 deri në 13, pastaj 1, me ngjyrë që ndërrohet nga guri në gur) mbyll gjithashtu, vetëm me 12-13-1.',
+        'Treguesi mund të merret në vend të mesit, por vetëm kur ta plotëson dorën, dhe atëherë duhet të mbyllësh po në atë radhë.',
+      ],
+    },
+    points: {
+      title: 'Pikët',
+      bullets: [
+        'Kush mbyll merr -10.',
+        'Mbyllja duke hedhur një xhoker të vërtetë është dyfish: -20, dhe pikët e të gjithë të tjerëve numërohen dy herë.',
+        'Të tjerët numërojnë gurët që mbeten jashtë grupeve, sa vlen secili, në mënyrën më të mirë që mund të rregullohen gurët e tyre. Xhokeri vlen sa numri i xhokerit.',
+        'Nëse mbaron mesi, nuk mbyll askush: të gjithë numërojnë, dhe fitojnë pikët më të pakta.',
+        'Të kanë ardhur 3 ose më shumë çifte identike? Mund të kërkosh ndarje të re para se të hidhet guri i parë.',
+      ],
+    },
+    match: {
+      title: 'Një ndeshje',
+      body: [
+        'Me shokë një ndeshje zgjat 1, 3 ose 5 raunde; pikët mblidhen, dhe fiton totali më i ulët. Online, një raund.',
+      ],
+    },
+    tips: {
+      title: 'Si të luash mirë',
+      bullets: [
+        'Hidhi së pari gurët e mëdhenj e të vetmuar: nëse mbyll dikush, ata kushtojnë më së shumti.',
+        'Numrat e mesit (4 deri në 10) hyjnë në më shumë seri se 1-shat dhe 13-shat.',
+        'Shiko çfarë merr lojtari pas teje: mos ia hidh gurin që po pret.',
+        'Një xhoker i vërtetë i hedhur për të mbyllur ua dyfishon pikët të tjerëve. Ta mbash për këtë është joshëse, por është edhe një gur i lirë që s’po e përdor.',
+        'Mbaje raftin të rregulluar në grupe: aplikacioni të lë të mbyllësh vetëm kur i tregon ato.',
+      ],
+    },
+    scenes: {
+      joker:
+        'Treguesi është 7 i kuq, pra xhokeri është 8 i kuq: të dy 8-shat e kuq janë të lirë. Xhokeri i shtypur vlen sa një 8 i kuq.',
+      set: 'Grup i njëjtë: një numër, ngjyra të ndryshme.',
+      setTwin: 'Dy 7-sha të kuq identikë nuk mund të jenë në një grup.',
+      run: 'Seri: numra me radhë, një ngjyrë.',
+      runMixed: 'Ngjyra të përziera: nuk është seri.',
+      wild: 'Një gur i lirë (8 i kuq) zë vendin e 4-shit të zi.',
+      aceHigh: '12-13-1: vetëm kur e ka zgjedhur tavolina.',
+      wrap: '13-1-2: kurrë.',
+      take: 'Lojtari para teje hodhi një 6 blu: mund ta marrësh, të plotëson serinë.',
+      closeOk: 'Çdo grup është i vlefshëm: hidhe gurin e 15-të për të mbyllur.',
+      closeNo: 'Një grup nuk është i vlefshëm (ngjyrat janë të përziera): ende jo.',
+      pairs: 'Edhe shtatë çifte mbyllin, si do që të jenë vendosur.',
+    },
+    verdicts: {
+      meld: 'Grup i vlefshëm',
+      notMeld: 'Nuk është grup',
+      option: 'Vetëm me 12-13-1',
+      take: 'Mund ta marrësh',
+      close: 'Mund të mbyllësh',
+      notYet: 'Ende jo',
+    },
+    youThrew: 'Hedhur për ty',
+    theRack: 'Rafti yt',
+    fifteenth: 'I 15-ti',
+    indicator: 'Treguesi',
+    jokerIs: 'Xhokeri',
+  },
   refusals: {
     // game server
     'A match has 1, 3 or 5 rounds': 'Një ndeshje ka 1, 3 ose 5 raunde',

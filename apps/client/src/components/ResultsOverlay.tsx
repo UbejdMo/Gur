@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import type { PlayerView } from '@gur/engine';
+import { CloseMoment } from './CloseMoment';
 import { Tile } from './Tile';
 import { brassButton, colors, leatherButton, leatherPanel, serif } from '@/theme';
 import { strings, useT } from '@/i18n';
@@ -56,6 +58,9 @@ export function ResultsOverlay({ view, names, primary, note, menuLabel, onMenu }
   // and the buttons always in view under both.
   const screen = useWindowDimensions();
   const low = screen.height < 520 && screen.width > screen.height;
+  // Someone closed: that moment first (CloseMoment), then the points.
+  const [moment, setMoment] = useState(result.reason === 'close');
+  if (moment) return <CloseMoment view={view} headline={resultTitle(view, names, t)} onDone={() => setMoment(false)} />;
 
   return (
     <View style={[styles.overlay, low && styles.overlayLow]} testID="results">

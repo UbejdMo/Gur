@@ -208,6 +208,7 @@ export const en = {
     youWinStock: 'The middle ran out: you win',
     winsStock: (name: string) => `The middle ran out: ${name} wins`,
     youClosed: 'You closed',
+    skipMoment: 'Tap to see the points',
     closed: (name: string) => `${name} closed`,
     double: (who: string) => `${who} with the joker: double!`,
     matchShared: (names: string[]) => `The match is shared: ${names.join(' and ')}`,
@@ -429,6 +430,118 @@ export const en = {
   },
 
   // Refusals from the game server and the rules engine (written in English there), by their English text.
+  /** The short rulebook on Gur's first screen (`/gur-rules`). It follows the engine's rules. */
+  rulebook: {
+    boxTitle: 'How to play',
+    boxHint: 'The rules in a few minutes, with pictures',
+    title: 'How to play Gur',
+    intro: 'The whole game in a few minutes, with pictures. The app deals, checks and counts for you.',
+    back: 'Gur',
+    goal: {
+      title: 'The goal',
+      body: [
+        'Lay your 14 tiles out in groups (melds) and be the first to close. If someone else closes, you count the points of the tiles you could not connect: the fewer, the better.',
+      ],
+    },
+    tiles: {
+      title: 'The tiles and the joker',
+      body: [
+        '106 tiles: 1 to 13 in four colours, two of each, and 2 printed jokers.',
+        'At the start a tile is turned face up: the indicator. The joker is the next number in the same colour (after 13 comes 1). Both of those tiles are wild: they stand in for any tile.',
+      ],
+      bullets: [
+        'The printed joker is not wild: it counts as the joker tile.',
+        'The app marks the wild tiles in your rack.',
+      ],
+    },
+    melds: {
+      title: 'Melds',
+      body: ['A group of 3 or more tiles, laid side by side on your rack:'],
+      bullets: [
+        'A set: one number in different colours, 3 or 4 tiles. Two identical tiles never share a set.',
+        'A run: numbers in a row, one colour, 3 or more tiles.',
+        '12-13-1 is allowed only when the table chose it; 13-1-2 never is.',
+      ],
+    },
+    turn: {
+      title: 'A turn',
+      body: [
+        'Everyone gets 14 tiles; the first player gets 15 and starts by throwing one. Then, on your turn: take one tile, then throw one.',
+      ],
+      bullets: [
+        'Take from the middle, or take the tile the player before you has just thrown.',
+        'Only that newest tile can be taken, and only right away: once you have drawn from the middle, it is gone for good.',
+        'Thrown tiles stay on the table, in front of the player they were left for.',
+        'Drag tiles on your rack: tiles side by side make a group. A tile dropped on another slides in beside it.',
+      ],
+    },
+    close: {
+      title: 'Closing',
+      body: [
+        'With 15 tiles in hand, if the other 14 all lie in melds on your rack, throw the 15th: you close and win the round. The app shows Close only then.',
+      ],
+      bullets: [
+        'How the rack is laid out decides: every group on it must be a meld. Tiles that could make a meld but lie apart do not close.',
+        'Seven pairs (7 pairs of identical tiles) also close, however they are placed.',
+        'Mosaic (1 to 13, then 1, the colours changing from tile to tile) closes too, only with 12-13-1.',
+        'The indicator can be taken instead of drawing, but only when it completes your hand, and then you must close on that turn.',
+      ],
+    },
+    points: {
+      title: 'Points',
+      bullets: [
+        'Whoever closes gets -10.',
+        'Closing by throwing a real joker is a double: -20, and everyone else’s points count twice.',
+        'Everyone else counts the tiles left outside melds, at their face value, in the best way their tiles can be laid out. A joker counts the joker’s number.',
+        'If the middle runs out, nobody closes: everyone counts, and the fewest points win.',
+        'Dealt 3 or more identical pairs? You may ask for a new deal before the first tile is thrown.',
+      ],
+    },
+    match: {
+      title: 'A match',
+      body: [
+        'With friends a match lasts 1, 3 or 5 rounds; points add up, and the lowest total wins. Online, one round.',
+      ],
+    },
+    tips: {
+      title: 'Playing well',
+      bullets: [
+        'Throw your high, lonely tiles first: if someone closes, they cost the most.',
+        'Middle numbers (4 to 10) fit more runs than 1s and 13s.',
+        'Watch what the next player takes: do not throw them the tile they are waiting for.',
+        'A real joker thrown to close doubles everyone else’s points. Holding it for that is tempting, but it is also a wild you are not using.',
+        'Keep your rack laid out as melds: the app only lets you close when it already shows them.',
+      ],
+    },
+    scenes: {
+      joker:
+        'The indicator is a red 7, so the joker is the red 8: both red 8s are wild. The printed joker counts as a red 8.',
+      set: 'A set: one number, different colours.',
+      setTwin: 'Two identical red 7s cannot be in one set.',
+      run: 'A run: numbers in a row, one colour.',
+      runMixed: 'Mixed colours: not a run.',
+      wild: 'A wild (red 8) stands in for the black 4.',
+      aceHigh: '12-13-1: only when the table chose it.',
+      wrap: '13-1-2: never.',
+      take: 'The player before you threw a blue 6: you can take it, it makes your run.',
+      closeOk: 'Every group is a meld: throw the 15th tile to close.',
+      closeNo: 'One group is not a meld (the colours are mixed): not yet.',
+      pairs: 'Seven pairs close too, however they are placed.',
+    },
+    verdicts: {
+      meld: 'A meld',
+      notMeld: 'Not a meld',
+      option: 'With 12-13-1 only',
+      take: 'You can take it',
+      close: 'You can close',
+      notYet: 'Not yet',
+    },
+    youThrew: 'Thrown for you',
+    theRack: 'Your rack',
+    fifteenth: 'The 15th',
+    indicator: 'Indicator',
+    jokerIs: 'Joker',
+  },
   refusals: {} as Record<string, string>,
   refusalHandSize: (n: number) => `Each hand must have ${n} tiles`,
 };
