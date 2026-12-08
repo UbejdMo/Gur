@@ -16,6 +16,8 @@ import { brassButton, ink, leatherButton, material, medallion, serif, shadow, ta
 import { seatsAround } from './model';
 import type { PishpirikTableModel } from './model';
 import { DealIn, Flash, Halo, Pop, SWEEP_MS, Sparks, Sweep, Thrown, pileSeat, seatDirection, useShake } from './Motion';
+import { SoundButton } from './SoundButton';
+import { useTableFeel } from './useTableFeel';
 import { Results } from './Results';
 import { usePT } from './strings';
 import type { PishpirikStrings } from './strings';
@@ -88,6 +90,7 @@ function TableInRoundDesign({ model, onLeave }: Props) {
   const short = landscape && H < 560;
   const [confirmLeave, setConfirmLeave] = useState(false);
   const moment = usePishpirikMoment(model, 1800);
+  useTableFeel(model);
   // A card from your hand in the air: the felt lights up where it can be dropped.
   const [lifted, setLifted] = useState(false);
   const table = useRef<ComponentRef<typeof View>>(null);
@@ -224,6 +227,7 @@ function TableInRoundDesign({ model, onLeave }: Props) {
       >
         <Text style={styles.leaveText}>✕</Text>
       </Pressable>
+      <SoundButton style={styles.sound} />
       {model.chat && (
         <View style={styles.chatButton}>
           <TableChat
@@ -1185,6 +1189,7 @@ const styles = StyleSheet.create({
     ...leatherButton,
   },
   leaveText: { color: ink.ivory, fontSize: 15, fontWeight: '800' },
+  sound: { position: 'absolute', top: 56, left: 12 },
   chatButton: { position: 'absolute', top: 12, right: 12 },
   notice: {
     position: 'absolute',

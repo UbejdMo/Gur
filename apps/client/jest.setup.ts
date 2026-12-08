@@ -29,3 +29,16 @@ class MemoryStorage {
   }
 }
 Object.defineProperty(globalThis, 'localStorage', { value: new MemoryStorage(), configurable: true });
+
+// Sounds and vibration (Pishpirik's table): the tests have no speaker and no motor, so these
+// stand-ins do nothing. Tests that check which sound plays watch `feel` in `src/pishpirik/feel.ts`.
+jest.mock('expo-audio', () => ({
+  createAudioPlayer: () => ({ play: () => {}, seekTo: () => Promise.resolve(), remove: () => {} }),
+  setAudioModeAsync: () => Promise.resolve(),
+}));
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(() => Promise.resolve()),
+  notificationAsync: jest.fn(() => Promise.resolve()),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+}));
