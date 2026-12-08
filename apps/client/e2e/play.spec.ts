@@ -36,6 +36,25 @@ async function readyToDiscard(page: Page): Promise<boolean> {
 }
 
 /** Drags with the mouse in small steps, like a person would. */
+/** Waits until the rack has stopped fitting its slots to the screen (after the deal, or a resize). */
+async function rackSettled(page: Page) {
+  const slots = page.getByTestId('rack-row').first();
+  let last = '';
+  await expect
+    .poll(
+      async () => {
+        const box = await slots.boundingBox();
+        const count = await page.getByTestId(/^rack-slot/).count();
+        const now = box ? `${count}:${Math.round(box.x)}:${Math.round(box.width)}` : '';
+        const same = now !== '' && now === last;
+        last = now;
+        return same;
+      },
+      { timeout: 5000, intervals: [200] },
+    )
+    .toBe(true);
+}
+
 async function drag(page: Page, from: Locator, to: { x: number; y: number }) {
   const box = (await from.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -173,7 +192,8 @@ test('drag a tile into an empty slot', async ({ page }) => {
   await startGame(page);
   test.skip(!(await readyToDiscard(page)), 'a bot closed before your first turn');
 
-  // The first tile sits in slot 1; drag it into the last empty slot.
+  // The first tile sits in slot 1; drag it into the last empty slot, once the rack has its final size.
+  await rackSettled(page);
   const tile = page.getByTestId('rack-tile').first();
   const target = page.getByTestId('rack-slot-empty').last();
   const targetName = (await target.getAttribute('aria-label'))!;

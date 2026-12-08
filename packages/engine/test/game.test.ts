@@ -164,7 +164,8 @@ describe('the middle running out', () => {
       expect(r.winners).toEqual(r.scores.flatMap((x, i) => (x === best ? [i] : [])));
       expect(r.scores.every((x) => x >= 0)).toBe(true); // nobody scores -10
     }
-  });
+    // 20 whole games: well under a second, but several seconds on CI with coverage measured
+  }, 30_000);
 });
 
 describe('timer', () => {
