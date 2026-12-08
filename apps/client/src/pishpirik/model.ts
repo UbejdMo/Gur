@@ -6,10 +6,13 @@ import type { CardId, PlayerView } from '@gur/pishpirik';
 import type { Ack } from '@gur/server/protocol';
 import type { TableLine } from '@/online/connection';
 import type { ChatTable } from '@/online/tableChat';
+import type { ThemeId } from '@/cosmetics/themes';
 
 export type PishpirikTableModel = {
   /** Your view of the game: your own hand, and what everyone can see. */
   view: PlayerView;
+  /** The design the round's cards are drawn in (the dealer's); Classic if left out. */
+  theme?: ThemeId;
   /** The name shown for each seat. */
   names: readonly string[];
   /** A picture for each seat, where the player has one. */

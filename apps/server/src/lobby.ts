@@ -24,6 +24,8 @@ import {
 } from '@gur/engine';
 import type { Game, Rng } from '@gur/engine';
 import type { ChatLine, GameAction, LobbySettings, LobbyState } from './protocol';
+import { seatTheme, themeOf } from './cosmetics';
+import type { ThemeId } from './cosmetics';
 
 /** Something a player asked for that the lobby refuses. The message is shown to that player. */
 export class LobbyError extends Error {
@@ -96,6 +98,8 @@ interface Member {
   left: boolean;
   /** Names them in the chat; not secret. */
   chatId: string;
+  /** The design they chose for the pieces; used for a round only if they are signed in. */
+  theme?: ThemeId;
 }
 
 export class Lobby {
@@ -103,6 +107,10 @@ export class Lobby {
   /** A public table: no leader, one round, no bots, and it starts by itself. */
   readonly isOpen: boolean;
   private members: Member[] = [];
+  /** How many games this lobby has dealt, and the round the design below was fixed for. */
+  private games = 0;
+  private themeFor: string | null = null;
+  private roundTheme: ThemeId = 'classic';
   private hostId: string | null = null;
   private settings: LobbySettings = { ...DEFAULT_SETTINGS };
   private game: Game | null = null;
@@ -146,13 +154,14 @@ export class Lobby {
    * A new player comes in. Returns their secret id. A signed-in player goes by the name on
    * their profile; a guest by the name they typed.
    */
-  join(rawName: string, account?: SignedInPlayer): string {
+  join(rawName: string, account?: SignedInPlayer, theme?: unknown): string {
     if (this.game) throw new LobbyError('This game has already started');
     if (this.members.length >= MAX_PLAYERS) throw new LobbyError('This lobby is full');
     const member: Member = {
       id: this.config.newId(),
       name: this.freeName(account ? account.username : cleanName(rawName)),
       account,
+      theme: themeOf(theme),
       bot: false,
       connected: true,
       left: false,
@@ -337,6 +346,7 @@ export class Lobby {
     }
     if (seats.length < 2) throw new LobbyError('You need at least 2 players. Invite a friend, or turn on bots');
     this.members = seats;
+    this.games += 1;
     this.game = createGame(
       { aceHigh: this.settings.aceHigh, rounds: this.settings.rounds },
       seats.map((m) => m.name),
@@ -373,6 +383,32 @@ export class Lobby {
     this.changed();
   }
 
+  // ---------- the design of the pieces ----------
+
+  /** A player chose a design (an unknown one is Classic). It counts from the next round dealt. */
+  equip(memberId: string, theme: unknown): void {
+    const member = this.members.find((m) => m.id === memberId);
+    if (!member) throw new LobbyError('You are not in this lobby');
+    member.theme = themeOf(theme);
+  }
+
+  /**
+   * The design of the round being played: the starting player's (Classic for a guest or a bot), fixed the first time the
+   * round is shown, so a change of mind during the round waits for the next one.
+   */
+  private theme(): ThemeId {
+    if (!this.game) {
+      this.themeFor = null;
+      return 'classic';
+    }
+    const round = `${this.games}/${this.game.round.number}`;
+    if (this.themeFor !== round) {
+      this.themeFor = round;
+      this.roundTheme = seatTheme(this.members[this.game.round.starter]);
+    }
+    return this.roundTheme;
+  }
+
   // ---------- what a player sees ----------
 
   stateFor(memberId: string): LobbyState {
@@ -396,6 +432,7 @@ export class Lobby {
       game: this.game ? playerView(this.game, you) : null,
       turnEndsAt: this.turnEndsAt,
       nextRoundAt: this.nextRoundAt,
+      theme: this.theme(),
       now: this.config.scheduler.now(),
     };
   }

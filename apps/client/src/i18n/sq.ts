@@ -58,6 +58,27 @@ export const sq: Strings = {
     terms: 'Kushtet e përdorimit',
   },
 
+  designs: {
+    title: 'Dizajnet',
+    tiles: 'Dizajnet e gurëve',
+    cards: 'Dizajnet e letrave',
+    game: 'Loja',
+    note: 'Zgjidh si duken gurët dhe letrat. Një raund vizatohet me dizajnin e lojtarit që e fillon (Gur) ose që i ndan letrat (Pishpirik), njësoj për të gjithë në tavolinë.',
+    free: 'Të gjitha dizajnet janë falas, sa po i provojmë.',
+    guest: 'Hyr me llogari që lojtarët e tjerë ta shohin dizajnin tënd online. Mysafirët luajnë me Klasik.',
+    names: {
+      classic: 'Klasik',
+      obsidian: 'Obsidian i zi',
+      kosovo: 'Trashëgimia e Kosovës',
+      eagle: 'Shqiponja shqiptare',
+      blackGold: 'Zi e ar',
+      royalGold: 'Ari mbretëror',
+    },
+    use: 'Përdor këtë dizajn',
+    inUse: 'Në përdorim',
+    preview: (name) => `Shfaq ${name}`,
+  },
+
   chooser: {
     tagline: 'Letra e gurë, si në Kosovë',
     pick: 'Zgjidh një lojë',

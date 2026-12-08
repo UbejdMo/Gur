@@ -7,6 +7,9 @@
  * another player's rack or the order of the middle.
  */
 import type { PlayerView, TileId } from '@gur/engine';
+import type { ThemeId } from './cosmetics';
+
+export type { ThemeId } from './cosmetics';
 
 export interface LobbySettings {
   /** 12-13-1 allowed. */
@@ -72,6 +75,11 @@ export interface LobbyState {
   turnEndsAt: number | null;
   /** When the next round starts by itself, on the server's clock. Null unless a round just ended. */
   nextRoundAt: number | null;
+  /**
+   * The design the tiles are drawn in this round, the same for everyone: the starting player's
+   * (Classic for a guest or a bot), fixed when the round is dealt. Classic outside a game (and when missing: an older server).
+   */
+  theme?: ThemeId;
   /** The server's clock when this was sent, so the app can correct for a clock that is off. */
   now: number;
 }
@@ -90,7 +98,7 @@ type Reply<T = unknown> = (answer: Ack<T>) => void;
 export interface ClientToServerEvents {
   /** Open a new lobby. `memberId` is your key to this lobby: keep it to get back in after a dropped connection. */
   create: (
-    request: { name: string; settings?: Partial<LobbySettings>; token?: string | null },
+    request: { name: string; settings?: Partial<LobbySettings>; token?: string | null; theme?: string },
     reply: Reply<{ code: string; memberId: string }>,
   ) => void;
   /**
@@ -99,7 +107,7 @@ export interface ClientToServerEvents {
    * they are already in this lobby (from another device, say).
    */
   join: (
-    request: { code: string; name: string; token?: string | null },
+    request: { code: string; name: string; token?: string | null; theme?: string },
     reply: Reply<{ code: string; memberId: string }>,
   ) => void;
   /**
@@ -107,11 +115,16 @@ export interface ClientToServerEvents {
    * or at a new one where others will join you. Leaves the lobby you were in.
    */
   find: (
-    request: { name: string; aceHigh: boolean; token?: string | null },
+    request: { name: string; aceHigh: boolean; token?: string | null; theme?: string },
     reply: Reply<{ code: string; memberId: string }>,
   ) => void;
   /** Come back after losing the connection. */
-  rejoin: (request: { code: string; memberId: string }, reply: Reply) => void;
+  rejoin: (request: { code: string; memberId: string; theme?: string }, reply: Reply) => void;
+  /**
+   * The design you chose for this game's pieces (a `ThemeId`). It counts from the next round you
+   * start or deal; a guest's is not used (Classic).
+   */
+  equip: (request: { theme: string }, reply: Reply) => void;
   /** Host only, before the game starts. */
   settings: (request: Partial<LobbySettings>, reply: Reply) => void;
   /** Host only. */

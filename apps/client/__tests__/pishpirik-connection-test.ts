@@ -89,7 +89,12 @@ describe("the app's line to Pishpirik", () => {
     expect(connection.get().status).toBe('connecting');
     socket.fire('connect');
     expect(connection.get().status).toBe('online');
-    expect(socket.last('create').payload).toEqual({ name: ' Ana ', settings: { mode: 'teams' }, token: 'tok' });
+    expect(socket.last('create').payload).toEqual({
+      name: ' Ana ',
+      settings: { mode: 'teams' },
+      token: 'tok',
+      theme: 'classic',
+    });
     socket.last('create').reply({ ok: true, code: 'PQRST', memberId: 'key-1' });
     expect(await answer).toMatchObject({ ok: true, code: 'PQRST' });
     expect(JSON.parse(store.data.get('gur.pishpirik.session')!)).toEqual({ code: 'PQRST', memberId: 'key-1' });
@@ -112,7 +117,7 @@ describe("the app's line to Pishpirik", () => {
     await settle();
     const socket = sockets[0]!;
     socket.fire('connect');
-    expect(socket.last('find').payload).toEqual({ name: 'Ana' });
+    expect(socket.last('find').payload).toEqual({ name: 'Ana', theme: 'classic' });
     socket.last('find').reply({ ok: true, code: 'PUBLC', memberId: 'key-9' });
     expect(await found).toMatchObject({ ok: true, code: 'PUBLC' });
     expect(JSON.parse(store.data.get('gur.pishpirik.session')!)).toEqual({ code: 'PUBLC', memberId: 'key-9' });
@@ -124,7 +129,7 @@ describe("the app's line to Pishpirik", () => {
     await settle();
     const socket = sockets[0]!;
     socket.fire('connect');
-    expect(socket.last('join').payload).toEqual({ code: 'pqrst', name: 'Ben' });
+    expect(socket.last('join').payload).toEqual({ code: 'pqrst', name: 'Ben', theme: 'classic' });
     socket.last('join').reply({ ok: true, code: 'PQRST', memberId: 'key-2' });
     await joined;
 
@@ -182,7 +187,7 @@ describe("the app's line to Pishpirik", () => {
     socket.fire('disconnect');
     expect(connection.get().status).toBe('offline');
     socket.fire('connect');
-    expect(socket.last('rejoin').payload).toEqual({ code: 'PQRST', memberId: 'key-1' });
+    expect(socket.last('rejoin').payload).toEqual({ code: 'PQRST', memberId: 'key-1', theme: 'classic' });
     socket.last('rejoin').reply({ ok: true });
     expect(connection.get().lobby).not.toBeNull();
     socket.fire('disconnect');

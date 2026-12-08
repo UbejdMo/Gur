@@ -96,6 +96,7 @@ export function useOnlinePishpirikTable(
 
   return {
     view,
+    theme: lobby.theme ?? 'classic',
     names,
     avatars,
     selected: selected !== null && view.hand.includes(selected) ? selected : null,

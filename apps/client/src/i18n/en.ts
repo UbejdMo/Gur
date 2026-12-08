@@ -59,6 +59,27 @@ export const en = {
     terms: 'Terms of service',
   },
 
+  designs: {
+    title: 'Designs',
+    tiles: 'Tile designs',
+    cards: 'Card designs',
+    game: 'Game',
+    note: 'Choose how the stones and cards look. A round is drawn in the design of the player who starts it (Gur) or deals it (Pishpirik), the same for everyone at the table.',
+    free: 'Every design is free while we try them out.',
+    guest: 'Sign in so the other players see your design online. Guests play in Classic.',
+    names: {
+      classic: 'Classic',
+      obsidian: 'Obsidian Black',
+      kosovo: 'Kosovo Heritage',
+      eagle: 'Albanian Eagle',
+      blackGold: 'Black & Gold',
+      royalGold: 'Royal Gold',
+    } as Record<string, string>,
+    use: 'Use this design',
+    inUse: 'In use',
+    preview: (name: string) => `Show ${name}`,
+  },
+
   chooser: {
     tagline: 'Cards and stones, the Kosovo way',
     pick: 'Pick a game',

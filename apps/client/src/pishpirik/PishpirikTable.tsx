@@ -19,6 +19,7 @@ import { DealIn, Flash, Halo, Pop, SWEEP_MS, Sparks, Sweep, Thrown, pileSeat, se
 import { Results } from './Results';
 import { usePT } from './strings';
 import type { PishpirikStrings } from './strings';
+import { ThemeContext } from '@/cosmetics/themes';
 
 type Props = { model: PishpirikTableModel; onLeave: () => void };
 
@@ -70,7 +71,16 @@ function usePishpirikMoment(model: PishpirikTableModel, ms: number): PishpirikEv
  * lamp, leaning away from you in 3D, the other players' plaques around it, your hand in front.
  * Works for 2, 3 and 4 players and every screen size.
  */
-export function PishpirikTable({ model, onLeave }: Props) {
+/** The table, every card on it drawn in the round's design (the dealer's), the same for everyone. */
+export function PishpirikTable(props: Props) {
+  return (
+    <ThemeContext.Provider value={props.model.theme ?? 'classic'}>
+      <TableInRoundDesign {...props} />
+    </ThemeContext.Provider>
+  );
+}
+
+function TableInRoundDesign({ model, onLeave }: Props) {
   const pt = usePT();
   const { width: W, height: H } = useWindowDimensions();
   const { view, names } = model;
