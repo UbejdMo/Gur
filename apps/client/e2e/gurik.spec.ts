@@ -48,3 +48,13 @@ test('in Albanian', async ({ browser }, testInfo) => {
   await expect(page.getByRole('button', { name: 'Gur', exact: true })).toBeInViewport({ ratio: 1 });
   await context.close();
 });
+
+test("the box on Gur's first screen opens Gur's rulebook, and its back button returns", async ({ page }) => {
+  await page.goto('/gur');
+  await page.getByRole('button', { name: /How to play/ }).click();
+  await expect(page).toHaveURL(/\/gur-rules$/);
+  await expect(page.getByRole('heading', { name: 'How to play Gur' })).toBeVisible();
+  await expect(page.getByTestId('scene-closeOk')).toContainText('You can close');
+  await page.getByRole('button', { name: '‹ Gur' }).click();
+  await expect(page).toHaveURL(/\/gur$/);
+});

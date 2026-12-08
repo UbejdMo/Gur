@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import Gurik from '@/app/index';
 import Home from '@/app/gur';
+import { CLOSE_MOMENT_MS } from '@/components/CloseMoment';
 import { Table } from '@/components/Table';
 import { Linking, StyleSheet } from 'react-native';
 import { DiscardRow } from '@/components/DiscardRow';
@@ -189,9 +190,30 @@ describe('Table', () => {
     await renderTable(practiceGame({ you: READY, middleTop: ['Y4b'] }));
     await fireEvent.press(screen.getByRole('button', { name: 'yellow 4' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    // first the moment: your rack opened up, the closing tile, and the words; a tap skips it
+    const moment = screen.getByTestId('close-moment');
+    expect(within(moment).getByRole('header', { name: 'You closed!' })).toBeOnTheScreen();
+    expect(screen.queryByTestId('results')).toBeNull();
+    await fireEvent.press(moment);
     expect(screen.getByTestId('results')).toBeOnTheScreen();
     expect(screen.getByRole('header', { name: 'You closed!' })).toBeOnTheScreen();
     expect(screen.getByTestId('score-0')).toHaveTextContent('-10');
+  });
+
+  it('after the moment of the close, the results come by themselves', async () => {
+    jest.useFakeTimers();
+    try {
+      await renderTable(practiceGame({ you: READY, middleTop: ['Y4b'] }));
+      await fireEvent.press(screen.getByRole('button', { name: 'yellow 4' }));
+      await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+      expect(screen.getByTestId('close-moment')).toBeOnTheScreen();
+      expect(screen.queryByTestId('double-stamp')).toBeNull();
+      await act(() => jest.advanceTimersByTime(CLOSE_MOMENT_MS));
+      expect(screen.queryByTestId('close-moment')).toBeNull();
+      expect(screen.getByTestId('results')).toBeOnTheScreen();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('shows a green bar once tiles side by side form a meld', async () => {

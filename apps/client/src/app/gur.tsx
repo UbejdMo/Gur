@@ -8,6 +8,7 @@ import { BotsSetup } from '@/components/BotsSetup';
 import { OnlineSetup } from '@/components/OnlineSetup';
 import { PageLink } from '@/components/PageLink';
 import { PlayCard } from '@/components/PlayCard';
+import { RulebookBox } from '@/components/RulebookBox';
 import { Popover } from '@/components/Popover';
 import { TopBar } from '@/components/TopBar';
 import { loadBotSettings, playAddress, saveBotSettings } from '@/game/botSettings';
@@ -96,6 +97,8 @@ export default function GurHome() {
           onPress={() => setOnlineOpen(true)}
         />
       </View>
+
+      <RulebookBox title={t.rulebook.boxTitle} hint={t.rulebook.boxHint} onPress={() => router.push('/gur-rules')} />
 
       {cramped && !fullscreen.active && (
         <Text style={styles.note} testID="install-tip">
