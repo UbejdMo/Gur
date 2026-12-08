@@ -108,16 +108,25 @@ test('a player who reloads during the game is back in their seat, with their car
   await expect(ben).toHaveURL(/\/pishpirik\/lobby$/);
   const cards = await ben.getByTestId('hand-card').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
 
+  /**
+   * Back at the table with their own cards. The game goes on while they are away: if their turn
+   * ran out on the way back, the server played one of these cards for them, so the hand is the
+   * same cards, or the same less one.
+   */
+  async function backWithTheirCards() {
+    await expect(ben.getByTestId('hand-card').first()).toBeVisible();
+    const now = await ben.getByTestId('hand-card').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+    expect(now.length).toBeGreaterThanOrEqual(cards.length - 1);
+    for (const card of now) expect(cards).toContain(card);
+  }
+
   // the page is reloaded: straight back at the table, with the same cards
   await ben.reload();
-  await expect(ben.getByTestId('hand-card')).toHaveCount(4);
-  expect(await ben.getByTestId('hand-card').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))).toEqual(
-    cards,
-  );
+  await backWithTheirCards();
 
   // and from Pishpirik's first screen, the way back is offered
   await ben.goto('/pishpirik');
   await ben.getByRole('button', { name: 'Go back to your game' }).click();
-  await expect(ben.getByTestId('hand-card')).toHaveCount(4);
+  await backWithTheirCards();
   await expect(ben.getByText('Ana', { exact: false }).first()).toBeVisible();
 });
