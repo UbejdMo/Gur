@@ -244,6 +244,13 @@ export function attachPishpirik(server: Server, config: PishpirikServerConfig = 
       }),
     );
 
+    socket.on('rematch', (reply) =>
+      answer(reply, () => {
+        const { lobby, memberId } = seatOf(socket);
+        lobby.rematch(memberId);
+      }),
+    );
+
     socket.on('leave', (reply) => answer(reply, () => release(socket, true)));
 
     socket.on('equip', (request, reply) =>

@@ -44,12 +44,17 @@ export type PishpirikTableModel = {
     say: (text: string) => Promise<Ack>;
     report: (chatId: string, why: string, note: string, alsoBlock: boolean) => Promise<Ack>;
   };
-  /** Whether you may start the next round, or go back to the table after the game: the host. Default yes. */
+  /** Whether you may start the next round (online: the host) or go back to the table after the game (anyone). Default yes. */
   canAdvance?: boolean;
   /** Seconds until the next round starts by itself, while the results are up; null otherwise. */
   nextRoundIn?: number | null;
-  /** What "Play again" says at the end of the game (online: back to the table). */
+  /** What "Play again" says at the end of the game (online: back to the table, or a new table). */
   playAgainLabel?: string;
+  /**
+   * A public table whose game is over: playing again with the same players, at the same table.
+   * `count` of the `of` players still at the table have asked; `asked`: you are one of them.
+   */
+  rematch?: { ask: () => void; asked: boolean; count: number; of: number } | null;
   /** Something wrong with the connection, shown over the table. */
   notice?: string | null;
   /**

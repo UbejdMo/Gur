@@ -47,7 +47,7 @@ async function findPlayers(page: Page, name: string) {
   await page.getByTestId('find-players').click();
 }
 
-test('two strangers looking for a Pishpirik table play 1v1 once the wait is over, then can play again', async ({
+test('two strangers looking for a Pishpirik table play 1v1 once the wait is over, then a rematch at the same table', async ({
   browser,
 }, testInfo) => {
   // A whole round, card by card, in two browsers: over a minute on a busy machine.
@@ -86,13 +86,21 @@ test('two strangers looking for a Pishpirik table play 1v1 once the wait is over
   }
   await expect(results).toBeVisible({ timeout: 30_000 });
   await expect(results.getByRole('heading')).toContainText(/win/);
-  const again = results.getByRole('button', { name: 'Play again' });
-  await expect(again).toBeInViewport({ ratio: 1 });
-  await expect(results.getByRole('button', { name: 'Home' })).toBeInViewport({ ratio: 1 });
+  for (const name of ['Home', 'New table', 'Rematch']) {
+    await expect(results.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+  }
 
-  // Play again: a new table, looking for players
-  await again.click();
-  await expect(ana.getByRole('heading', { name: 'Looking for players' })).toBeVisible();
+  // a rematch: Ben asks, Ana sees it and asks too, and the two of them play again at the same table
+  await ben.getByTestId('results').getByRole('button', { name: 'Rematch' }).click();
+  await expect(ben.getByTestId('rematch-status')).toHaveText('Waiting for the others · 1 of 2');
+  await expect(results.getByTestId('rematch-status')).toHaveText('A player wants a rematch · 1 of 2');
+  await results.getByRole('button', { name: 'Rematch' }).click();
+  for (const page of [ana, ben]) {
+    await expect(page.getByTestId('results')).toBeHidden();
+    await expect(page.getByTestId('hand-card')).toHaveCount(4);
+  }
+  // both dealt at once: the same table, a new game (Bot-free, as every public table)
+  await expect(ana.getByText('Ben', { exact: false }).first()).toBeVisible();
   // gone, so nobody in the next test sits down with them
   for (const page of [ana, ben]) await page.context().close();
 });

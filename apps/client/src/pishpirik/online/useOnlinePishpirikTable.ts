@@ -134,10 +134,24 @@ export function useOnlinePishpirikTable(
         translated(await pishpirikOnline.report(chatId, why, note, alsoBlock)),
     },
     // Nobody leads a public table: its next round starts by itself, and anyone may play again at the end.
-    canAdvance: isPublic ? oneRound || view.status === 'over' : host,
+    // With friends, the host may hurry the next round, and anyone takes the table back after the game.
+    canAdvance: isPublic ? oneRound || view.status === 'over' : host || view.status === 'over',
     nextRoundIn,
-    playAgainLabel: isPublic ? pt.playAgain : pt.backToLobby,
+    playAgainLabel: isPublic ? pt.newTable : pt.backToLobby,
+    rematch:
+      isPublic && (view.status === 'over' || (oneRound && view.status === 'roundOver')) ? rematchOf(lobby) : null,
     tableWinners: oneRound && view.status !== 'playing' ? roundWinners(view) : null,
     notice: snapshot.status === 'offline' ? pt.offline : null,
+  };
+}
+
+/** Who would play again at this public table: everyone still here must ask, two at least. */
+function rematchOf(lobby: PishpirikLobbyState): NonNullable<PishpirikTableModel['rematch']> {
+  const asked = lobby.rematch ?? [];
+  return {
+    ask: () => void pishpirikOnline.rematch(),
+    asked: asked.includes(lobby.members[lobby.you]!.chatId),
+    count: asked.length,
+    of: lobby.members.filter((m) => !m.bot && m.connected).length,
   };
 }

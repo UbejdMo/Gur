@@ -54,6 +54,12 @@ export interface PishpirikLobbyState {
   /** A public table still waiting: when it starts with the players who are there. Null otherwise. */
   startsAt: number | null;
   /**
+   * A public table whose game is over: the `chatId`s of the players who asked for a rematch. Once
+   * everyone still at the table has asked (two at least), a new game starts at the same table.
+   * Empty otherwise (and missing from an older server).
+   */
+  rematch?: string[];
+  /**
    * The design the cards are drawn in this round, the same for everyone: the dealer's (Classic
    * for a guest or a bot), fixed when the round is dealt. Classic outside a game (and when missing: an older server).
    */
@@ -100,8 +106,13 @@ export interface PishpirikClientToServerEvents {
   play: (request: { card: CardId }, reply: Reply) => void;
   /** The player who took the hidden cards shows them to everyone (rule 9.3). */
   showHidden: (reply: Reply) => void;
-  /** Host only: the next round now, or back to the lobby once the game is over. */
+  /**
+   * The next round now (the host only), or back to the lobby once the game is over (anyone at the
+   * table, so a host who has gone away never holds the others up).
+   */
   next: (reply: Reply) => void;
+  /** A public table whose game is over: you would play again with the same players, at the same table. */
+  rematch: (reply: Reply) => void;
   leave: (reply: Reply) => void;
   /** Says something to the table: up to 200 characters, or one emoji. */
   say: (request: { text: string }, reply: Reply) => void;

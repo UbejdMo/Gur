@@ -25,6 +25,7 @@ export function Results({ model, onHome }: { model: PishpirikTableModel; onHome:
   // A public table's one round is the end too, and its winners come with the model.
   const winners = model.tableWinners ?? view.winners;
   const over = view.status === 'over' || !!model.tableWinners;
+  const rematch = model.rematch ?? null;
   const youWon = winners.includes(view.side);
   const headline = !over
     ? pt.roundOver(view.roundNumber)
@@ -127,18 +128,44 @@ export function Results({ model, onHome }: { model: PishpirikTableModel; onHome:
             </Text>
           )}
           {over && model.canAdvance === false && <Text style={styles.note}>{pt.waitingHostNext}</Text>}
+          {over && rematch && (
+            <Text style={styles.note} testID="rematch-status" accessibilityLiveRegion="polite">
+              {rematch.of < 2
+                ? pt.rematchAlone
+                : rematch.asked
+                  ? pt.rematchWaiting(rematch.count, rematch.of)
+                  : rematch.count > 0
+                    ? pt.rematchWanted(rematch.count, rematch.of)
+                    : ''}
+            </Text>
+          )}
           <View style={styles.buttons}>
             <Pressable style={[styles.button, leatherButton]} onPress={onHome} accessibilityRole="button">
               <Text style={styles.quietText}>{pt.home}</Text>
             </Pressable>
             {model.canAdvance !== false && (
               <Pressable
-                style={[styles.button, brassButton]}
+                // With a rematch on offer, a new table is the quieter choice beside it.
+                style={[styles.button, over && rematch ? leatherButton : brassButton]}
                 onPress={over ? model.playAgain : model.nextRound}
                 accessibilityRole="button"
                 testID={over ? 'play-again' : 'next-round'}
               >
-                <Text style={styles.goldText}>{over ? (model.playAgainLabel ?? pt.playAgain) : pt.nextRound}</Text>
+                <Text style={over && rematch ? styles.quietText : styles.goldText}>
+                  {over ? (model.playAgainLabel ?? pt.playAgain) : pt.nextRound}
+                </Text>
+              </Pressable>
+            )}
+            {over && rematch && (
+              <Pressable
+                style={[styles.button, brassButton, (rematch.asked || rematch.of < 2) && styles.disabled]}
+                onPress={rematch.ask}
+                disabled={rematch.asked || rematch.of < 2}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: rematch.asked || rematch.of < 2 }}
+                testID="rematch"
+              >
+                <Text style={styles.goldText}>{pt.rematch}</Text>
               </Pressable>
             )}
           </View>
@@ -222,7 +249,8 @@ const styles = StyleSheet.create({
   value: { fontWeight: '600' },
   valueStrong: { fontWeight: '800', fontSize: 15 },
   valueBig: { fontSize: 17, color: ink.brassLight },
-  buttons: { flexDirection: 'row', gap: 10, marginTop: 6 },
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 6 },
+  disabled: { opacity: 0.5 },
   button: { borderRadius: 12, paddingHorizontal: 22, paddingVertical: 11 },
   quietText: { color: ink.ivory, fontWeight: '700', fontSize: 15 },
   goldText: { color: '#2A1E05', fontWeight: '800', fontSize: 15, letterSpacing: 0.3 },

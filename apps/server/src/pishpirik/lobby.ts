@@ -102,6 +102,8 @@ export class PishpirikLobby {
   private themeFor: string | null = null;
   private roundTheme: ThemeId = 'classic';
   private hostId: string | null = null;
+  /** A public table whose game is over: who asked for a rematch (member ids). */
+  private rematchVotes = new Set<string>();
   private settings: PishpirikLobbySettings = { ...DEFAULT_LOBBY_SETTINGS };
   private game: Game | null = null;
 
@@ -249,6 +251,7 @@ export class PishpirikLobby {
     const member = this.member(memberId);
     if (member.connected === connected) return;
     member.connected = connected;
+    this.passHostIfAway();
     // Back during a turn the game was about to play for them: their own clock starts again.
     const game = this.game;
     if (
@@ -274,7 +277,51 @@ export class PishpirikLobby {
       this.members = this.members.filter((m) => m !== member);
     }
     if (this.hostId === memberId && !this.isOpen) this.hostId = this.humans()[0]?.id ?? null;
+    this.rematchVotes.delete(memberId);
     this.settle();
+    // Somebody going can leave a table where everyone who stays has asked for a rematch.
+    this.rematchIfAgreed();
+  }
+
+  /**
+   * A friends' table between games (or at the end of one) whose host's app is closed: the host's
+   * part passes to a player who is here, so the others can go back to the table and start again.
+   * A host who comes back is an ordinary player then.
+   */
+  private passHostIfAway(): void {
+    if (this.isOpen || (this.game && this.game.status !== 'over')) return;
+    const host = this.members.find((m) => m.id === this.hostId);
+    if (host?.connected) return;
+    const here = this.humans().find((m) => m.connected);
+    if (here) this.hostId = here.id;
+  }
+
+  // ---------- a rematch at a public table ----------
+
+  /** A public table's game is over: its one round for a short game, the whole game to 121 otherwise. */
+  private get finished(): boolean {
+    const status = this.game?.status;
+    return status === 'over' || (status === 'roundOver' && this.length === 'short');
+  }
+
+  /** You would play again with the same players at this public table. */
+  rematch(memberId: string): void {
+    this.member(memberId);
+    if (!this.isOpen) throw new LobbyError('At a friends table, go back to the table to play again');
+    if (!this.finished) throw new LobbyError('The game is not over yet');
+    this.rematchVotes.add(memberId);
+    this.changed();
+    this.rematchIfAgreed();
+  }
+
+  /** Everyone still at the table asked (two at least): a new game, the same players, the same table. */
+  private rematchIfAgreed(): void {
+    if (!this.isOpen || !this.finished) return;
+    const here = this.humans().filter((m) => m.connected);
+    if (here.length < 2 || !here.every((m) => this.rematchVotes.has(m.id))) return;
+    this.game = null;
+    this.clearNextRoundTimer();
+    this.begin();
   }
 
   /** Nobody is left who could come back: the lobby can be thrown away. */
@@ -327,6 +374,7 @@ export class PishpirikLobby {
   /** Seats the players (and bots) and deals. At a public table, players who are not here lose their seat. */
   private begin(): void {
     this.clearWaitTimer();
+    this.rematchVotes.clear();
     if (this.isOpen) {
       this.members = this.members.filter((m) => m.connected);
       this.settings = { ...this.settings, mode: PUBLIC_MODES[this.members.length]! };
@@ -393,13 +441,15 @@ export class PishpirikLobby {
   /** Host only: the next round now, or back to the lobby once the game is over. */
   next(memberId: string): void {
     this.assertNotOpen(memberId);
-    this.assertHost(memberId);
     if (!this.game || this.game.status === 'playing') throw new LobbyError('The round is still being played');
     if (this.game.status === 'roundOver') {
+      this.assertHost(memberId);
       this.game = nextRound(this.game, this.config.rng);
     } else {
+      // Anyone at the table takes everybody back to it: a host who has gone away holds nobody up.
       this.game = null;
       this.members = this.humans().map((m) => ({ ...m, left: false }));
+      this.passHostIfAway();
     }
     this.changed();
   }
@@ -457,6 +507,7 @@ export class PishpirikLobby {
       nextRoundAt: this.nextRoundAt,
       theme: this.theme(),
       startsAt: this.startsAt,
+      rematch: this.members.filter((m) => this.rematchVotes.has(m.id)).map((m) => m.chatId),
       now: this.config.scheduler.now(),
     };
   }

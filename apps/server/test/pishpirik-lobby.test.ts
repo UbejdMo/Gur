@@ -510,6 +510,117 @@ describe('a public Pishpirik table ("Play online")', () => {
   });
 });
 
+describe('playing again at the same table', () => {
+  const open = (config: Partial<PishpirikLobbyConfig> = {}) =>
+    makeLobby({ open: true, matchWaitMs: 30_000, ...config });
+
+  /** A short public table of `names`, its one round played to the end. */
+  function finishedTable(names: string[]) {
+    const { lobby } = open();
+    const ids = names.map((n) => lobby.join(n));
+    vi.advanceTimersByTime(30_000);
+    for (let i = 0; i < 80 && lobby.stateFor(ids[0]!).game!.status === 'playing'; i++) playFirst(lobby, ids);
+    expect(lobby.stateFor(ids[0]!).game!.status).toBe('roundOver');
+    return { lobby, ids };
+  }
+
+  it('a rematch: once everyone at the table has asked, a new game starts with the same players', () => {
+    const { lobby, ids } = finishedTable(['Ana', 'Ben']);
+    const [ana, ben] = ids as [string, string];
+    lobby.rematch(ana);
+    const asked = lobby.stateFor(ben);
+    // Ben sees that Ana would play again; nothing starts until he asks too
+    expect(asked.rematch).toEqual([asked.members[0]!.chatId]);
+    expect(asked.game!.status).toBe('roundOver');
+    lobby.rematch(ben);
+    const again = lobby.stateFor(ana);
+    expect(again.game!.status).toBe('playing');
+    expect(again.game!.roundNumber).toBe(1);
+    expect(again.code).toBe(lobby.code);
+    expect(again.members.map((m) => m.name)).toEqual(['Ana', 'Ben']);
+    expect(again.rematch).toEqual([]);
+  });
+
+  it('who leaves is not waited for; alone at the table, there is no rematch', () => {
+    const three = finishedTable(['Ana', 'Ben', 'Cen']);
+    const [a, b, c] = three.ids as [string, string, string];
+    three.lobby.rematch(a);
+    three.lobby.rematch(b);
+    expect(three.lobby.stateFor(a).game!.status).toBe('roundOver');
+    // Cen goes to another table: Ana and Ben play again, the two of them
+    three.lobby.leave(c);
+    const again = three.lobby.stateFor(a);
+    expect(again.game!.status).toBe('playing');
+    expect(again.game!.settings.mode).toBe('1v1');
+    expect(again.members.map((m) => m.name)).toEqual(['Ana', 'Ben']);
+
+    const two = finishedTable(['Ana', 'Ben']);
+    two.lobby.rematch(two.ids[0]!);
+    two.lobby.leave(two.ids[1]!);
+    expect(two.lobby.stateFor(two.ids[0]!).game!.status).toBe('roundOver');
+  });
+
+  it('a rematch only once the game is over, and only at a public table', () => {
+    const { lobby } = open();
+    const ids = ['Ana', 'Ben'].map((n) => lobby.join(n));
+    expect(refusal(() => lobby.rematch(ids[0]!))).toBe('The game is not over yet');
+    vi.advanceTimersByTime(30_000);
+    expect(refusal(() => lobby.rematch(ids[0]!))).toBe('The game is not over yet');
+    const friends = makeLobby().lobby;
+    expect(refusal(() => friends.rematch(friends.join('Ana')))).toBe(
+      'At a friends table, go back to the table to play again',
+    );
+  });
+
+  it('a game to 121 can be played again too, once a side has won', () => {
+    const { lobby } = open({ length: 'full', nextRoundDelayMs: 10, botDelayMs: [10, 10] });
+    const ids = ['Ana', 'Ben'].map((n) => lobby.join(n));
+    vi.advanceTimersByTime(30_000);
+    // round over, not the game: no rematch yet
+    for (let i = 0; i < 80 && lobby.stateFor(ids[0]!).game!.status === 'playing'; i++) playFirst(lobby, ids);
+    expect(refusal(() => lobby.rematch(ids[0]!))).toBe('The game is not over yet');
+    for (let i = 0; i < 5000 && lobby.stateFor(ids[0]!).game!.status !== 'over'; i++) {
+      if (lobby.stateFor(ids[0]!).game!.status === 'playing') playFirst(lobby, ids);
+      else vi.advanceTimersByTime(10);
+    }
+    expect(lobby.stateFor(ids[0]!).game!.status).toBe('over');
+    lobby.rematch(ids[0]!);
+    lobby.rematch(ids[1]!);
+    expect(lobby.stateFor(ids[0]!).game!.status).toBe('playing');
+  });
+
+  it('with friends, anyone takes the table back after the game, and a host who is away hands over', () => {
+    const { lobby } = makeLobby({ botDelayMs: [10, 10], nextRoundDelayMs: 10 });
+    const ana = lobby.join('Ana');
+    const ben = lobby.join('Ben');
+    lobby.setSettings(ana, { target: 101 });
+    lobby.start(ana);
+    for (let i = 0; i < 5000 && lobby.stateFor(ana).game!.status !== 'over'; i++) {
+      if (lobby.stateFor(ana).game!.status === 'playing') playFirst(lobby, [ana, ben]);
+      else vi.advanceTimersByTime(10);
+    }
+    expect(lobby.stateFor(ana).game!.status).toBe('over');
+    // Ana, the host, closes the app: Ben takes everybody back, and starts the next game
+    lobby.setConnected(ana, false);
+    lobby.next(ben);
+    const back = lobby.stateFor(ben);
+    expect(back.game).toBeNull();
+    expect(back.members.find((m) => m.host)!.name).toBe('Ben');
+    lobby.start(ben);
+    expect(lobby.stateFor(ben).game!.status).toBe('playing');
+  });
+
+  it('between rounds, only the host may hurry the next one', () => {
+    const { lobby } = makeLobby({ nextRoundDelayMs: 60_000 });
+    const ana = lobby.join('Ana');
+    const ben = lobby.join('Ben');
+    lobby.start(ana);
+    for (let i = 0; i < 80 && lobby.stateFor(ana).game!.status === 'playing'; i++) playFirst(lobby, [ana, ben]);
+    expect(lobby.stateFor(ana).game!.status).toBe('roundOver');
+    expect(refusal(() => lobby.next(ben))).toBe('Only the player who created the lobby can do that');
+  });
+});
+
 describe('teams in a friends lobby (rule 1.2)', () => {
   /** Ana (host) and Ben in a 2v2 lobby with bots for the empty seats. */
   function teamsLobby() {

@@ -294,6 +294,15 @@ describe('Play online: public Pishpirik tables', () => {
     expect((await until(ben.seen, (s) => s.members.length === 1)).length).toBe('short');
   });
 
+  it('a rematch is asked over the socket, and refused while the game is still on', async () => {
+    const url = await startServer({ lobby: { matchWaitMs: 60_000 } });
+    const ana = await connect(url);
+    const found = await ask<{ code: string }>((reply) => ana.socket.emit('find', { name: 'Ana' }, reply));
+    expect(found.ok).toBe(true);
+    const asked = await ask((reply) => ana.socket.emit('rematch', reply));
+    expect(asked).toEqual({ ok: false, error: 'The game is not over yet' });
+  });
+
   it('a guest needs a name; a signed-in player looking again from another device gets their own seat', async () => {
     const url = await startServer({ verify: async (token) => accounts[token] ?? null });
     const guest = await connect(url);
