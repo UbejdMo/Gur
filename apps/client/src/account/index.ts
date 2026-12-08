@@ -2,6 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { Account } from './account';
 import type { AccountSnapshot } from './account';
 import { accountsConfig } from './config';
+import { AccountDesigns } from './designs';
 import { Friends } from './friends';
 import type { FriendsSnapshot } from './friends';
 import { Messages } from './messages';
@@ -13,6 +14,10 @@ const backend = config ? supabaseBackend(config.url, config.key) : null;
 
 /** The app's one account. */
 export const account = new Account(backend);
+
+/** Keeps a signed-in player's designs with their account. */
+export const accountDesigns = new AccountDesigns(account, backend?.designs ?? null);
+accountDesigns.start();
 
 /** The signed-in player's friends and requests. */
 export const friends = new Friends(backend?.friends ?? null);

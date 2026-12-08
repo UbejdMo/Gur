@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import type { AuthBackend, Profile } from './account';
+import type { DesignsBackend } from './designs';
 import type { AddStatus, FriendsBackend, Person } from './friends';
 import type { Blocked, Chat, Line, MessagesBackend, ReportStatus, SendStatus } from './messages';
 import { strings } from '@/i18n';
@@ -30,11 +31,24 @@ const toLine = (row: LineRow): Line => ({
 export function supabaseBackend(
   url: string,
   key: string,
-): AuthBackend & { friends: FriendsBackend; messages: MessagesBackend } {
+): AuthBackend & { friends: FriendsBackend; messages: MessagesBackend; designs: DesignsBackend } {
   const client = createClient(url, key, {
     auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true, autoRefreshToken: true },
   });
   return {
+    designs: {
+      // `my_designs` and `set_design` (supabase/migrations/0006_designs.sql) only ever act for the caller.
+      load: async () => {
+        const { data, error } = await client.rpc('my_designs');
+        if (error) throw new Error(error.message);
+        const rows = (data ?? []) as { gur: string; pishpirik: string }[];
+        return rows[0] ?? null;
+      },
+      save: async (game, design) => {
+        const { data, error } = await client.rpc('set_design', { game, design });
+        return !error && data === true;
+      },
+    },
     session: async () => {
       const { data } = await client.auth.getSession();
       return data.session ? { userId: data.session.user.id, token: data.session.access_token } : null;

@@ -1,10 +1,15 @@
-import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react-native';
+import { Account } from '@/account/account';
+import type { AuthBackend, Profile } from '@/account/account';
+import { AccountDesigns } from '@/account/designs';
+import type { DesignsBackend } from '@/account/designs';
 import { StyleSheet } from 'react-native';
 import { tileId } from '@gur/engine';
 import { DEFAULT_SETTINGS, createGameWithDeck } from '@gur/pishpirik';
 import Designs from '@/app/themes';
 import { Tile } from '@/components/Tile';
 import { equip, equipped, onEquip, resetEquipped } from '@/cosmetics/equipped';
+import type { DesignGame } from '@/cosmetics/equipped';
 import { ThemeContext, isThemeId, themeIds, themes } from '@/cosmetics/themes';
 import { usePracticeGame } from '@/game/usePracticeGame';
 import { Card } from '@/pishpirik/Card';
@@ -133,30 +138,137 @@ describe("the round's design in a bots game", () => {
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
 
-  it('Gur: your design when you start the round, Classic when a bot starts', async () => {
+  it('Gur: always your design, whoever starts the round', async () => {
     equip('gur', 'kosovo');
     const opts = { aceHigh: true, botDelayMs: 100, timer: false };
     const you = await renderHook(() => usePracticeGame({ ...opts, newGame: () => practiceGame({ starter: 0 }) }));
     expect(you.result.current.theme).toBe('kosovo');
     const bot = await renderHook(() => usePracticeGame({ ...opts, newGame: () => practiceGame({ starter: 1 }) }));
-    expect(bot.result.current.theme).toBe('classic');
-    // a change counts at once for the round you start, as the server counts it from the next round
+    expect(bot.result.current.theme).toBe('kosovo');
+    // a new choice shows at once
     await act(() => equip('gur', 'obsidian'));
     expect(you.result.current.theme).toBe('obsidian');
+    expect(bot.result.current.theme).toBe('obsidian');
   });
 
-  it('Pishpirik: your design when you deal, Classic when a bot deals', async () => {
+  it('Pishpirik: always your design, whoever deals', async () => {
     equip('pishpirik', 'eagle');
     const cards = deck('2C 3C 4C 7H 7S 9S QD 5H 9D KD 5C 6C');
     const dealing = (dealer: number) => () =>
       createGameWithDeck(DEFAULT_SETTINGS, playerIds(DEFAULT_SETTINGS), dealer, cards);
-    const you = await renderHook(() =>
-      usePishpirikPractice({ settings: DEFAULT_SETTINGS, timer: false, newGame: dealing(0) }),
-    );
-    expect(you.result.current.theme).toBe('eagle');
-    const bot = await renderHook(() =>
-      usePishpirikPractice({ settings: DEFAULT_SETTINGS, timer: false, newGame: dealing(1) }),
-    );
-    expect(bot.result.current.theme).toBe('classic');
+    for (const dealer of [0, 1]) {
+      const game = await renderHook(() =>
+        usePishpirikPractice({ settings: DEFAULT_SETTINGS, timer: false, newGame: dealing(dealer) }),
+      );
+      expect(game.result.current.theme).toBe('eagle');
+    }
+  });
+});
+
+describe('designs kept with the account', () => {
+  const ANA: Profile = { id: 'user-a', publicId: '11111111', username: 'Ana', avatarUrl: null };
+  const BEN: Profile = { id: 'user-b', publicId: '22222222', username: 'Ben', avatarUrl: null };
+
+  /** A stand-in for Supabase: who is signed in, and the designs saved with each account. */
+  function service(saved: Record<string, Partial<Record<DesignGame, string>>> = {}) {
+    let who: Profile | null = null;
+    let down = false;
+    const listeners = new Set<() => void>();
+    const saves: string[] = [];
+    const auth: AuthBackend = {
+      session: async () => (who ? { userId: who.id, token: 't' } : null),
+      onChange: (l) => {
+        listeners.add(l);
+        return () => listeners.delete(l);
+      },
+      signInWithGoogle: async () => null,
+      signOut: async () => {
+        who = null;
+      },
+      profile: async (id) => [ANA, BEN].find((p) => p.id === id) ?? null,
+      rename: async () => ({ ok: false, reason: 'failed' }),
+      deleteAccount: async () => false,
+    };
+    const designs: DesignsBackend = {
+      load: async () => {
+        if (down) throw new Error('offline');
+        return who ? (saved[who.id] ?? null) : null;
+      },
+      save: async (game, theme) => {
+        if (down) throw new Error('offline');
+        saves.push(`${who?.username}:${game}:${theme}`);
+        saved[who!.id] = { ...saved[who!.id], [game]: theme };
+        return true;
+      },
+    };
+    const signIn = async (p: Profile) => {
+      who = p;
+      listeners.forEach((l) => l());
+      await waitFor(() => expect(account.get().profile?.id).toBe(p.id));
+    };
+    const account = new Account(auth);
+    const sync = new AccountDesigns(account, designs);
+    return {
+      account,
+      saves,
+      saved,
+      signIn,
+      goOffline: () => (down = true),
+      start: async () => {
+        sync.start();
+        account.start();
+        await waitFor(() => expect(account.get().status).not.toBe('starting'));
+      },
+    };
+  }
+
+  it("signing in puts the account's designs on the device; signed out, the device shows Classic", async () => {
+    const s = service({ [ANA.id]: { gur: 'royalGold', pishpirik: 'kosovo' } });
+    equip('gur', 'eagle'); // chosen on this device before
+    await s.start();
+    expect(equipped('gur')).toBe('classic'); // a guest plays in Classic
+    await s.signIn(ANA);
+    await waitFor(() => expect(equipped('gur')).toBe('royalGold'));
+    expect(equipped('pishpirik')).toBe('kosovo');
+    expect(s.saves).toEqual([]); // putting them on the device does not save them back
+    await act(() => s.account.signOut());
+    expect(equipped('gur')).toBe('classic');
+    expect(equipped('pishpirik')).toBe('classic');
+  });
+
+  it('a design chosen while signed in is saved with the account, and follows it to another device', async () => {
+    const s = service();
+    await s.start();
+    await s.signIn(BEN);
+    equip('pishpirik', 'blackGold');
+    await waitFor(() => expect(s.saves).toEqual(['Ben:pishpirik:blackGold']));
+
+    // another device: nothing chosen there, Ben signs in and gets his design
+    localStorage.clear();
+    resetEquipped();
+    const other = service(s.saved);
+    await other.start();
+    await other.signIn(BEN);
+    await waitFor(() => expect(equipped('pishpirik')).toBe('blackGold'));
+    expect(equipped('gur')).toBe('classic');
+  });
+
+  it('an account that never chose a design takes the ones the device already has', async () => {
+    const s = service();
+    equip('gur', 'obsidian');
+    s.signIn(ANA).catch(() => undefined); // already signed in when the app opens
+    await s.start();
+    await waitFor(() => expect(s.saves).toEqual(['Ana:gur:obsidian']));
+    expect(equipped('gur')).toBe('obsidian');
+  });
+
+  it('offline, the device keeps its choice', async () => {
+    const s = service({ [ANA.id]: { gur: 'kosovo' } });
+    await s.start();
+    s.goOffline();
+    await s.signIn(ANA);
+    equip('gur', 'eagle');
+    await act(async () => undefined);
+    expect(equipped('gur')).toBe('eagle');
   });
 });

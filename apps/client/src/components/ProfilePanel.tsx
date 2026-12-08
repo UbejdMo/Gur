@@ -1,8 +1,14 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { router } from 'expo-router';
+import { tileId } from '@gur/engine';
 import { account } from '@/account';
 import type { Profile } from '@/account/account';
+import { useEquipped } from '@/cosmetics/equipped';
+import type { DesignGame } from '@/cosmetics/equipped';
+import { Card } from '@/pishpirik/Card';
 import { Avatar } from './Avatar';
+import { Tile } from './Tile';
 import { colors } from '@/theme';
 import { useT } from '@/i18n';
 
@@ -19,6 +25,8 @@ export async function copyText(text: string): Promise<boolean> {
 }
 
 type Props = {
+  /** Called when a button leaves for another screen (the designs), so the panel can close. */
+  onLeave?: () => void;
   profile: Profile;
   /** The account is gone: the panel closes and the first screen says so. */
   onDeleted: () => void;
@@ -26,9 +34,10 @@ type Props = {
 
 /**
  * Your profile, under the picture at the top right: your name and the ID friends can add you
- * by (with a copy button), and changing the name, signing out, and deleting the account.
+ * by (with a copy button), your designs for Gur's tiles and Pishpirik's cards, and changing the
+ * name, signing out, and deleting the account.
  */
-export function ProfilePanel({ profile, onDeleted }: Props) {
+export function ProfilePanel({ profile, onDeleted, onLeave }: Props) {
   const t = useT();
   const [mode, setMode] = useState<'view' | 'rename' | 'delete'>('view');
   const [name, setName] = useState('');
@@ -135,6 +144,14 @@ export function ProfilePanel({ profile, onDeleted }: Props) {
       )}
 
       {mode === 'view' && (
+        <View style={styles.designs} testID="profile-designs">
+          <Text style={styles.heading}>{t.designs.title}</Text>
+          <DesignRow game="gur" onLeave={onLeave} />
+          <DesignRow game="pishpirik" onLeave={onLeave} />
+        </View>
+      )}
+
+      {mode === 'view' && (
         <View style={styles.list}>
           <Pressable
             accessibilityRole="button"
@@ -177,8 +194,59 @@ export function ProfilePanel({ profile, onDeleted }: Props) {
   );
 }
 
+/** One game's design: a small sample, its name, and the way to the designs screen to change it. */
+function DesignRow({ game, onLeave }: { game: DesignGame; onLeave?: () => void }) {
+  const t = useT();
+  const design = useEquipped(game);
+  const what = game === 'gur' ? t.designs.tiles : t.designs.cards;
+  const name = t.designs.names[design] ?? design;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t.designs.change(what, name)}
+      onPress={() => {
+        onLeave?.();
+        router.push(`/themes?game=${game}`);
+      }}
+      style={({ pressed }) => [styles.design, pressed && styles.pressed]}
+      testID={`profile-design-${game}`}
+    >
+      <View style={styles.sample} pointerEvents="none">
+        {game === 'gur' ? (
+          <Tile id={tileId('red', 7)} width={24} themeId={design} />
+        ) : (
+          <Card width={26} themeId={design} />
+        )}
+      </View>
+      <View style={styles.designText}>
+        <Text style={styles.designWhat}>{what}</Text>
+        <Text style={styles.designName} numberOfLines={1}>
+          {name}
+        </Text>
+      </View>
+      <Text style={styles.chevron}>›</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   box: { gap: 12 },
+  designs: { gap: 6 },
+  heading: { color: colors.textMuted, fontSize: 12, fontWeight: '800', letterSpacing: 1, textTransform: 'uppercase' },
+  design: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    backgroundColor: colors.table,
+  },
+  sample: { width: 30, alignItems: 'center' },
+  designText: { flex: 1, gap: 1 },
+  designWhat: { color: colors.textMuted, fontSize: 12, fontWeight: '700' },
+  designName: { color: colors.text, fontSize: 15, fontWeight: '800' },
+  chevron: { color: colors.textMuted, fontSize: 22, fontWeight: '700' },
   who: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   names: { flex: 1, gap: 4 },
   username: { color: colors.text, fontSize: 20, fontWeight: '900' },

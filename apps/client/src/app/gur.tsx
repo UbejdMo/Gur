@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tileId } from '@gur/engine';
@@ -14,7 +14,7 @@ import { loadBotSettings, playAddress, saveBotSettings } from '@/game/botSetting
 import { inPhoneBrowser, useFullscreen } from '@/hooks/useFullscreen';
 import { online } from '@/online/connection';
 import { loadOnlineAceHigh, saveOnlineAceHigh } from '@/online/onlineSettings';
-import { colors, leatherButton, room, serif } from '@/theme';
+import { colors, room, serif } from '@/theme';
 import { useT } from '@/i18n';
 
 // Bots play a run with the joker in it; friends sit together like a set of one number.
@@ -97,15 +97,6 @@ export default function GurHome() {
         />
       </View>
 
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => router.push('/themes?game=gur')}
-        style={({ pressed }) => [styles.designs, pressed && styles.designsPressed]}
-        testID="open-designs"
-      >
-        <Text style={styles.designsText}>{t.designs.tiles}</Text>
-      </Pressable>
-
       {cramped && !fullscreen.active && (
         <Text style={styles.note} testID="install-tip">
           {fullscreen.supported ? t.home.tipFullscreen : t.home.tipInstall}
@@ -176,9 +167,6 @@ const styles = StyleSheet.create({
   cardsTwo: { flexWrap: 'wrap', rowGap: 18 },
   cardsStacked: { flexDirection: 'column', alignItems: 'center' },
   note: { fontSize: 13, color: colors.textMuted, textAlign: 'center', maxWidth: 340 },
-  designs: { paddingVertical: 9, paddingHorizontal: 20, borderRadius: 20, ...leatherButton },
-  designsPressed: { opacity: 0.8 },
-  designsText: { color: colors.text, fontSize: 15, fontWeight: '800' },
   footer: { alignItems: 'center', gap: 6, marginTop: 'auto', maxWidth: 360 },
   about: { fontSize: 13, color: colors.textMuted, textAlign: 'center' },
   links: { flexDirection: 'row', gap: 8, alignItems: 'center' },

@@ -229,7 +229,6 @@ describe("Pishpirik's first screen", () => {
       onOnline: jest.fn(),
       onBack: jest.fn(),
       onRejoin: jest.fn(),
-      onDesigns: jest.fn(),
     };
     await render(<PishpirikHome {...go} />);
     expect(screen.getByRole('header', { name: 'Pishpirik' })).toBeOnTheScreen();
@@ -242,8 +241,6 @@ describe("Pishpirik's first screen", () => {
     expect(go.onFriends).toHaveBeenCalled();
     expect(go.onOnline).toHaveBeenCalled();
     expect(go.onBack).toHaveBeenCalled();
-    await fireEvent.press(screen.getByRole('button', { name: 'Card designs' }));
-    expect(go.onDesigns).toHaveBeenCalled();
   });
 
   it('offers the way back to a table you still have a seat at', async () => {
@@ -256,7 +253,6 @@ describe("Pishpirik's first screen", () => {
         onOnline={jest.fn()}
         onBack={jest.fn()}
         onRejoin={onRejoin}
-        onDesigns={jest.fn()}
       />,
     );
     await fireEvent.press(screen.getByRole('button', { name: 'Go back to your game' }));

@@ -6,8 +6,7 @@ import { PlayCard } from '@/components/PlayCard';
 import { TopBar } from '@/components/TopBar';
 import { pishpirikOnline } from '@/online/connection';
 import { Card } from './Card';
-import { brassButton, ink, leatherButton, material, serif } from './look';
-import { useT } from '@/i18n';
+import { brassButton, ink, material, serif } from './look';
 import { usePT } from './strings';
 
 /**
@@ -22,18 +21,14 @@ export function PishpirikHome({
   onOnline,
   onBack,
   onRejoin,
-  onDesigns,
 }: {
   onBots: () => void;
   onFriends: () => void;
   onOnline: () => void;
   onBack: () => void;
   onRejoin: () => void;
-  /** The card designs, to look at and choose. */
-  onDesigns: () => void;
 }) {
   const pt = usePT();
-  const t = useT();
   const insets = useSafeAreaInsets();
   const screen = useWindowDimensions();
   const [saved] = useState(() => pishpirikOnline.hasSavedSession());
@@ -109,15 +104,6 @@ export function PishpirikHome({
           testID="play-online"
         />
       </View>
-
-      <Pressable
-        style={({ pressed }) => [styles.designs, leatherButton, pressed && styles.pressed]}
-        onPress={onDesigns}
-        accessibilityRole="button"
-        testID="open-designs"
-      >
-        <Text style={styles.designsText}>{t.designs.cards}</Text>
-      </Pressable>
     </ScrollView>
   );
 }
@@ -173,6 +159,4 @@ const styles = StyleSheet.create({
   cardsTwo: { flexWrap: 'wrap', rowGap: 18 },
   cardsStacked: { flexDirection: 'column', alignItems: 'center' },
   fan: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
-  designs: { paddingVertical: 9, paddingHorizontal: 20, borderRadius: 20 },
-  designsText: { color: ink.ivory, fontSize: 15, fontWeight: '800' },
 });
