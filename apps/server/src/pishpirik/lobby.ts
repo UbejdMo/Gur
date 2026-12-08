@@ -37,7 +37,7 @@ import {
 } from '../lobby';
 import type { Scheduler, SignedInPlayer } from '../lobby';
 import type { ChatLine } from '../protocol';
-import type { PishpirikLobbySettings, PishpirikLobbyState } from './protocol';
+import type { PishpirikLobbySettings, PishpirikLobbyState, PublicLength } from './protocol';
 
 export interface PishpirikLobbyConfig {
   code: string;
@@ -53,8 +53,10 @@ export interface PishpirikLobbyConfig {
   awayDelayMs?: number;
   /** How long the results stay up before the next round starts by itself. */
   nextRoundDelayMs?: number;
-  /** A public table ("Play online"), as in Gur: no leader, no bots, one round, it starts by itself. */
+  /** A public table ("Play online"), as in Gur: no leader, no bots, it starts by itself. */
   open?: boolean;
+  /** A public table: one round ('short', the default) or rounds up to the target ('full'). */
+  length?: PublicLength;
   /** How long a public table waits, once two players are there, for a third and fourth before it starts. */
   matchWaitMs?: number;
 }
@@ -86,8 +88,10 @@ const TEAM_SIZE = 2;
 
 export class PishpirikLobby {
   readonly code: string;
-  /** A public table: no leader, one round, no bots, and it starts by itself. */
+  /** A public table: no leader, no bots, and it starts by itself. */
   readonly isOpen: boolean;
+  /** One round ('short') or up to the target ('full'). Friends' lobbies always play to the target. */
+  readonly length: PublicLength;
   private members: Member[] = [];
   private hostId: string | null = null;
   private settings: PishpirikLobbySettings = { ...DEFAULT_LOBBY_SETTINGS };
@@ -116,6 +120,7 @@ export class PishpirikLobby {
   constructor(private readonly config: PishpirikLobbyConfig) {
     this.code = config.code;
     this.isOpen = config.open === true;
+    this.length = this.isOpen && config.length !== 'full' ? 'short' : 'full';
     this.botDelayMs = config.botDelayMs ?? [1500, 4000];
     this.awayDelayMs = config.awayDelayMs ?? 1500;
     this.nextRoundDelayMs = config.nextRoundDelayMs ?? 12_000;
@@ -397,6 +402,7 @@ export class PishpirikLobby {
     return {
       code: this.code,
       kind: this.isOpen ? 'public' : 'friends',
+      length: this.length,
       you,
       members: this.members.map((m) => ({
         name: m.name,
@@ -521,8 +527,8 @@ export class PishpirikLobby {
       }
     }
 
-    // A public table plays one round: its results are the end.
-    if (game?.status === 'roundOver' && !this.isOpen) {
+    // The next round starts by itself, except at a short public table: its one round is the end.
+    if (game?.status === 'roundOver' && this.length === 'full') {
       if (this.nextRoundTimer === null) {
         this.nextRoundAt = this.config.scheduler.now() + this.nextRoundDelayMs;
         this.nextRoundTimer = this.config.scheduler.set(() => {

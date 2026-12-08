@@ -183,6 +183,8 @@ export function Option({
       accessibilityRole="radio"
       accessibilityLabel={a11y ?? label}
       accessibilityState={{ checked: selected, disabled: !!disabled }}
+      // The web reads the choice from here (as Gur's options do): screen readers and tests see which is on.
+      aria-checked={selected}
       style={[
         styles.option,
         wide && styles.optionWide,

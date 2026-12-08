@@ -22,7 +22,7 @@ import {
 } from 'react-native';
 import { MODES, TARGETS, playerCountOf, rrezimiAllowed } from '@gur/pishpirik';
 import type { PlayerView } from '@gur/pishpirik';
-import type { PishpirikLobbySettings, PishpirikLobbyState } from '@gur/server/pishpirik';
+import type { PishpirikLobbySettings, PishpirikLobbyState, PublicLength } from '@gur/server/pishpirik';
 import { avatarColor, initialOf } from '@/components/PlayerPanel';
 import { TableChat } from '@/components/TableChat';
 import { pishpirikOnline } from '@/online/connection';
@@ -33,6 +33,7 @@ import { Appear, Pop } from '../Motion';
 import { PishpirikTable } from '../PishpirikTable';
 import { Group, OnOff, Option } from '../Setup';
 import { usePT } from '../strings';
+import { loadOnlineLength, saveOnlineLength } from './onlineLength';
 import { translated, useOnlinePishpirikTable, usePishpirikOnline } from './useOnlinePishpirikTable';
 
 /**
@@ -125,6 +126,14 @@ function OnlineHome({
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [working, setWorking] = useState<'find' | 'create' | 'join' | null>(null);
+  // Play online: a short game or a game to 121, remembered on this device.
+  const [length, setLength] = useState<PublicLength>(loadOnlineLength);
+  // A sideways phone has little height: the choices without their explanations.
+  const short = useWindowDimensions().height < 560;
+  const choose = (next: PublicLength) => {
+    setLength(next);
+    saveOnlineLength(next);
+  };
   const waking = working !== null && snapshot.status === 'connecting';
 
   const run = async (kind: 'find' | 'create' | 'join') => {
@@ -132,7 +141,7 @@ function OnlineHome({
     setWorking(kind);
     const answer = translated(
       kind === 'find'
-        ? await pishpirikOnline.find(name)
+        ? await pishpirikOnline.find(name, length)
         : kind === 'create'
           ? await pishpirikOnline.create(name)
           : await pishpirikOnline.join(code, name),
@@ -175,15 +184,26 @@ function OnlineHome({
             />
             {mode === 'online' && (
               <>
-                <Pressable
-                  style={[styles.button, brassButton, working !== null && styles.disabled]}
-                  onPress={() => void run('find')}
-                  disabled={working !== null}
-                  accessibilityRole="button"
-                  testID="find-players"
-                >
-                  <Text style={styles.brassText}>{pt.findPlayers}</Text>
-                </Pressable>
+                <Group label={pt.gameLength} hint={pt.gameLengthHint} testID="game-length">
+                  <View style={styles.lengths} accessibilityRole="radiogroup">
+                    <Option
+                      label={pt.shortGame}
+                      hint={short ? undefined : pt.shortGameHint}
+                      selected={length === 'short'}
+                      onPress={() => choose('short')}
+                      disabled={working !== null}
+                      wide
+                    />
+                    <Option
+                      label={pt.fullGame}
+                      hint={short ? undefined : pt.fullGameHint}
+                      selected={length === 'full'}
+                      onPress={() => choose('full')}
+                      disabled={working !== null}
+                      wide
+                    />
+                  </View>
+                </Group>
                 <Text style={styles.hint}>{pt.findHint}</Text>
               </>
             )}
@@ -239,9 +259,23 @@ function OnlineHome({
         </Appear>
       </ScrollView>
       <Footer>
-        <Pressable style={[styles.button, leatherButton]} onPress={onBack} accessibilityRole="button">
-          <Text style={styles.leatherText}>{pt.backToBots}</Text>
-        </Pressable>
+        <View style={styles.footerButtons}>
+          <Pressable style={[styles.button, leatherButton]} onPress={onBack} accessibilityRole="button">
+            <Text style={styles.leatherText}>{pt.backToBots}</Text>
+          </Pressable>
+          {/* Play online's main action stays in sight on every screen, like Start the game for bots. */}
+          {mode === 'online' && (
+            <Pressable
+              style={[styles.button, brassButton, working !== null && styles.disabled]}
+              onPress={() => void run('find')}
+              disabled={working !== null}
+              accessibilityRole="button"
+              testID="find-players"
+            >
+              <Text style={styles.brassText}>{pt.findPlayers}</Text>
+            </Pressable>
+          )}
+        </View>
       </Footer>
     </Room>
   );
@@ -289,6 +323,9 @@ function PublicWaiting({
         <Searching />
         <Text style={styles.footerNote} testID="pp-public-status">
           {seconds === null ? pt.lookingAlone : pt.startsIn(seconds)}
+        </Text>
+        <Text style={styles.rules} testID="pp-public-rules">
+          {pt.publicRules(lobby.length === 'full', lobby.settings.lastCardPishpirik, lobby.settings.rrezimi)}
         </Text>
         <Appear delay={80} style={styles.board}>
           <View style={styles.felt}>
@@ -674,6 +711,8 @@ const styles = StyleSheet.create({
   label: { color: ink.ivory, fontSize: 16, fontWeight: '700', fontFamily: serif },
   subLabel: { color: ink.ivoryMuted, fontSize: 14, fontWeight: '700' },
   hint: { color: ink.ivoryMuted, fontSize: 13, textAlign: 'center', marginTop: -4 },
+  lengths: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  rules: { color: ink.ivoryMuted, fontSize: 13, textAlign: 'center', maxWidth: 420 },
   searching: { flexDirection: 'row', gap: 10, marginVertical: 6 },
   input: {
     backgroundColor: 'rgba(10, 8, 6, 0.65)',

@@ -19,6 +19,14 @@ export interface PishpirikLobbySettings extends Settings {
   fillWithBots: boolean;
 }
 
+/**
+ * How long a public table ("Play online") plays, chosen before looking for players; players are
+ * only matched with players who chose the same. 'short': one round, the most points win (what
+ * every public table played before the choice). 'full': rounds until a side reaches the target
+ * (121), as with friends.
+ */
+export type PublicLength = 'short' | 'full';
+
 /** Everything one player sees: the lobby, and their view of the game once it has started. */
 export interface PishpirikLobbyState {
   /** The code friends type in to join. */
@@ -28,6 +36,8 @@ export interface PishpirikLobbyState {
    * 'public': a table for anyone ("Play online"): no leader, no bots, one round, it starts by itself.
    */
   kind: 'friends' | 'public';
+  /** A public table: one round ('short') or to the target ('full'). A friends' lobby always plays to the target. */
+  length: PublicLength;
   /** Your place in `members`. In a game it is also your seat. */
   you: number;
   members: MemberView[];
@@ -59,8 +69,14 @@ export interface PishpirikClientToServerEvents {
     request: { code: string; name: string; token?: string | null },
     reply: Reply<{ code: string; memberId: string }>,
   ) => void;
-  /** Sits you at a public table with whoever else is looking for one (or opens a new one). */
-  find: (request: { name: string; token?: string | null }, reply: Reply<{ code: string; memberId: string }>) => void;
+  /**
+   * Sits you at a public table with whoever else is looking for one and chose the same `length`
+   * (or opens a new one). Without `length`, a short game: one round.
+   */
+  find: (
+    request: { name: string; length?: PublicLength; token?: string | null },
+    reply: Reply<{ code: string; memberId: string }>,
+  ) => void;
   /** Come back after losing the connection. */
   rejoin: (request: { code: string; memberId: string }, reply: Reply) => void;
   /** Host only, before the game starts. */
