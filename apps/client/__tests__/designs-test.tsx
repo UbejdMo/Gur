@@ -210,6 +210,8 @@ describe('designs kept with the account', () => {
     const sync = new AccountDesigns(account, designs);
     return {
       account,
+      auth,
+      sync,
       saves,
       saved,
       signIn,
@@ -221,6 +223,15 @@ describe('designs kept with the account', () => {
       },
     };
   }
+
+  it('only listens: the account starts when a screen first asks for it, not when the app loads', async () => {
+    const s = service();
+    const session = jest.spyOn(s.auth, 'session');
+    s.sync.start();
+    await act(async () => undefined);
+    expect(session).not.toHaveBeenCalled();
+    expect(s.account.get().status).toBe('starting');
+  });
 
   it("signing in puts the account's designs on the device; signed out, the device shows Classic", async () => {
     const s = service({ [ANA.id]: { gur: 'royalGold', pishpirik: 'kosovo' } });

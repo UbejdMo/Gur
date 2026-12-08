@@ -39,7 +39,7 @@ export class AccountDesigns {
   start(): void {
     if (this.started || !this.backend) return;
     this.started = true;
-    this.account.subscribe(() => this.follow());
+    this.account.observe(() => this.follow());
     onEquip((game, theme) => {
       if (this.applying || !this.signedInAs) return;
       void this.backend?.save(game, theme).catch(() => false);
