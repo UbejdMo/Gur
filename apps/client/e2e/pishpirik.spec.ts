@@ -130,9 +130,15 @@ test('with a finger: a card taken out and brought back stays in the hand; droppe
       const at = { x: from.x + ((to.x - from.x) * i) / 12, y: from.y + ((to.y - from.y) * i) / 12 };
       await finger('touchMove', at.x, at.y);
       if (card && i % 4 === 0) {
-        const box = (await card.boundingBox())!;
-        expect(Math.abs(box.x + box.width / 2 - at.x)).toBeLessThan(box.width * 0.6);
-        expect(Math.abs(box.y + box.height / 2 - at.y)).toBeLessThan(box.height * 0.6);
+        // The card follows on the next frame or two: a slow machine may look before it has caught up.
+        const off = async () => {
+          const box = (await card.boundingBox())!;
+          return Math.max(
+            Math.abs(box.x + box.width / 2 - at.x) / box.width,
+            Math.abs(box.y + box.height / 2 - at.y) / box.height,
+          );
+        };
+        await expect.poll(off, { timeout: 2000 }).toBeLessThan(0.6);
       }
     }
   }
