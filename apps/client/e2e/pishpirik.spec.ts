@@ -6,11 +6,31 @@ async function open(page: Page, address: string): Promise<void> {
   await page.goto(address);
 }
 
-test('the setup keeps every button on screen and starts a game', async ({ page }) => {
+test("Pishpirik's first screen: three ways to play, as in Gur, all on screen", async ({ page }) => {
   await open(page, '/pishpirik');
+  for (const name of ['Play against bots', 'Play with friends', 'Play online']) {
+    await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+  }
+  await expect(page.getByRole('button', { name: 'Back to the games' })).toBeInViewport({ ratio: 1 });
+  await page.getByRole('button', { name: 'Play with friends' }).click();
+  await expect(page).toHaveURL(/\/pishpirik\/friends$/);
+  await expect(page.getByTestId('create-table')).toBeVisible();
+  await expect(page.getByTestId('find-players')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: 'Play online' }).click();
+  await expect(page).toHaveURL(/\/pishpirik\/online$/);
+  await expect(page.getByTestId('find-players')).toBeVisible();
+  await expect(page.getByTestId('create-table')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: 'Play against bots' }).click();
+  await expect(page).toHaveURL(/\/pishpirik\/bots$/);
+});
+
+test('the setup keeps every button on screen and starts a game', async ({ page }) => {
+  await open(page, '/pishpirik/bots');
   const start = page.getByRole('button', { name: 'Start the game' });
   await expect(start).toBeInViewport({ ratio: 1 });
-  await expect(page.getByRole('button', { name: 'Back to the games' })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: 'Back to Pishpirik' })).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole('button', { name: 'Switch to Shqip' })).toBeInViewport({ ratio: 1 });
   await page.getByRole('radio', { name: '1 second' }).click();
   await start.click();
@@ -42,12 +62,12 @@ test('a whole round against bots, then the results with their buttons in view', 
   await expect(page.getByTestId('hand-card')).toHaveCount(4);
 });
 
-test('leaving asks first, then goes back to the setup', async ({ page }) => {
+test("leaving asks first, then goes back to Pishpirik's first screen", async ({ page }) => {
   await open(page, '/pishpirik/play?mode=teams&seconds=10&timer=0');
   await page.getByRole('button', { name: 'Leave the game' }).click();
   await expect(page.getByText('Leave this game?')).toBeVisible();
   await page.getByRole('button', { name: 'Leave', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Start the game' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Play against bots' })).toBeVisible();
 });
 
 /** Picks a card up with the mouse and lets it go at a point, in small steps like a hand would. */

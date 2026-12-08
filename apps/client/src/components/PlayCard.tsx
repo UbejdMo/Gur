@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { TileId } from '@gur/engine';
 import { Tile } from './Tile';
@@ -6,8 +7,11 @@ import { colors, material, serif, shadow } from '@/theme';
 type Props = {
   title: string;
   subtitle: string;
-  /** Three tiles fanned out on the card. */
-  tiles: readonly [TileId, TileId, TileId];
+  /** Three tiles fanned out on the card (Gur)… */
+  tiles?: readonly [TileId, TileId, TileId];
+  /** …or any other picture for it (Pishpirik's cards). */
+  art?: ReactNode;
+  testID?: string;
   width: number;
   onPress: () => void;
 };
@@ -17,7 +21,7 @@ type Props = {
  * a brass hairline) with three tiles fanned out on it like a hand, as Pishpirik's door is drawn
  * on Gurik's first page. Hovered it lifts; pressed, it sinks a little.
  */
-export function PlayCard({ title, subtitle, tiles, width, onPress }: Props) {
+export function PlayCard({ title, subtitle, tiles, art, width, onPress, testID }: Props) {
   const tile = Math.round(Math.min(44, width * 0.19));
   return (
     <Pressable
@@ -25,6 +29,7 @@ export function PlayCard({ title, subtitle, tiles, width, onPress }: Props) {
       accessibilityLabel={title}
       accessibilityHint={subtitle}
       onPress={onPress}
+      testID={testID}
       style={(state) => {
         const hovered = !!(state as { hovered?: boolean }).hovered;
         return [
@@ -38,17 +43,18 @@ export function PlayCard({ title, subtitle, tiles, width, onPress }: Props) {
     >
       <View style={styles.felt}>
         <View style={[styles.fan, { height: tile * 1.4 + 18 }]}>
-          {tiles.map((id, i) => (
-            <View
-              key={id}
-              style={{
-                marginHorizontal: -tile * 0.08,
-                transform: [{ rotate: `${(i - 1) * 14}deg` }, { translateY: i === 1 ? -6 : 4 }],
-              }}
-            >
-              <Tile id={id} width={tile} testID="card-tile" />
-            </View>
-          ))}
+          {art ??
+            tiles?.map((id, i) => (
+              <View
+                key={id}
+                style={{
+                  marginHorizontal: -tile * 0.08,
+                  transform: [{ rotate: `${(i - 1) * 14}deg` }, { translateY: i === 1 ? -6 : 4 }],
+                }}
+              >
+                <Tile id={id} width={tile} testID="card-tile" />
+              </View>
+            ))}
         </View>
         <Text style={[styles.title, width < 170 && styles.titleSmall]}>{title}</Text>
         <Text style={styles.subtitle}>{subtitle}</Text>

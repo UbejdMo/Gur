@@ -1,7 +1,10 @@
 /**
- * Pishpirik with friends, online: your name and a new table or a code; the table's waiting room
- * (the code to share, who is here, the host's options, the chat); then the game itself, drawn by
- * the same table as a game against bots.
+ * Pishpirik online, as in Gur: with friends (your name, then a new table or a friend's code) and
+ * with players from everywhere (your name, then a table with whoever is looking), each on a
+ * screen of its own; then the table at an address of its own (/pishpirik/lobby): its waiting room
+ * (the code to share, who is here, the host's options, the chat) and the game itself, drawn by
+ * the same table as a game against bots. Reloaded, or opened again after the app was closed, that
+ * address takes you straight back to your seat.
  */
 import { useEffect, useState } from 'react';
 import {
@@ -32,19 +35,29 @@ import { Group, OnOff, Option } from '../Setup';
 import { usePT } from '../strings';
 import { translated, useOnlinePishpirikTable, usePishpirikOnline } from './useOnlinePishpirikTable';
 
-/** The whole online flow; `onBack` goes back to the game against bots. */
-export function OnlinePishpirik({ onBack }: { onBack: () => void }) {
+/**
+ * The table: its waiting room, then the game. Opened without a table (a reloaded page, the app
+ * opened again), it goes back into the one you were in if it is still there; otherwise home.
+ */
+export function OnlineLobby({ onHome }: { onHome: () => void }) {
+  const pt = usePT();
   const snapshot = usePishpirikOnline();
-  const [resuming, setResuming] = useState(() => pishpirikOnline.hasSavedSession());
-  // Back into the table from an earlier visit (a reload, or the app closed by accident).
-  useEffect(() => {
-    if (!resuming) return;
-    void pishpirikOnline.resume().finally(() => setResuming(false));
-  }, [resuming]);
-
   const lobby = snapshot.lobby;
+  const missing = lobby === null;
+  useEffect(() => {
+    if (!missing) return;
+    let gone = false;
+    void pishpirikOnline.resume().then((back) => {
+      if (!back && !gone) onHome();
+    });
+    return () => {
+      gone = true;
+    };
+  }, [missing, onHome]);
+
   const leave = () => {
     void pishpirikOnline.leave();
+    onHome();
   };
   if (lobby?.game) {
     return (
@@ -53,7 +66,32 @@ export function OnlinePishpirik({ onBack }: { onBack: () => void }) {
   }
   if (lobby?.kind === 'public') return <PublicWaiting snapshot={snapshot} lobby={lobby} onLeave={leave} />;
   if (lobby) return <LobbyRoom snapshot={snapshot} lobby={lobby} onLeave={leave} />;
-  return <OnlineHome snapshot={snapshot} busy={resuming} onBack={onBack} />;
+  return (
+    <Room>
+      <View style={styles.homeContent}>
+        <Searching />
+        <Text style={styles.note}>{pt.gettingBack}</Text>
+      </View>
+    </Room>
+  );
+}
+
+/**
+ * Playing with friends (`friends`: a new table, or a friend's by its code) or with players from
+ * everywhere (`online`), under your name. A seat you still hold is offered first, as in Gur.
+ */
+export function OnlineEntry({
+  mode,
+  onBack,
+  onLobby,
+}: {
+  mode: 'friends' | 'online';
+  onBack: () => void;
+  /** Opens the table: after making, joining or finding one, or to go back to the one you hold. */
+  onLobby: () => void;
+}) {
+  const snapshot = usePishpirikOnline();
+  return <OnlineHome snapshot={snapshot} mode={mode} onBack={onBack} onLobby={onLobby} />;
 }
 
 function OnlineGame({
@@ -69,9 +107,20 @@ function OnlineGame({
   return <PishpirikTable model={model} onLeave={onLeave} />;
 }
 
-/** Your name, then a new table, or a friend's table by its code. */
-function OnlineHome({ snapshot, busy, onBack }: { snapshot: PishpirikSnapshot; busy: boolean; onBack: () => void }) {
+/** Your name, then a table with players from everywhere, or a new table, or a friend's table by its code. */
+function OnlineHome({
+  snapshot,
+  mode,
+  onBack,
+  onLobby,
+}: {
+  snapshot: PishpirikSnapshot;
+  mode: 'friends' | 'online';
+  onBack: () => void;
+  onLobby: () => void;
+}) {
   const pt = usePT();
+  const [saved] = useState(() => pishpirikOnline.hasSavedSession());
   const [name, setName] = useState(() => pishpirikOnline.savedName());
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -89,7 +138,8 @@ function OnlineHome({ snapshot, busy, onBack }: { snapshot: PishpirikSnapshot; b
           : await pishpirikOnline.join(code, name),
     );
     setWorking(null);
-    if (!answer.ok) setError(answer.error);
+    if (answer.ok) onLobby();
+    else setError(answer.error);
   };
 
   return (
@@ -97,9 +147,19 @@ function OnlineHome({ snapshot, busy, onBack }: { snapshot: PishpirikSnapshot; b
       <ScrollView contentContainerStyle={styles.homeContent} keyboardShouldPersistTaps="handled">
         <Appear>
           <Text style={styles.title} accessibilityRole="header">
-            {pt.onlineTitle}
+            {mode === 'online' ? pt.onlineTitle : pt.playFriends}
           </Text>
         </Appear>
+        {saved && (
+          <Pressable
+            style={[styles.button, brassButton]}
+            onPress={onLobby}
+            accessibilityRole="button"
+            testID="pp-rejoin"
+          >
+            <Text style={styles.brassText}>{pt.goBack}</Text>
+          </Pressable>
+        )}
         <Appear delay={80} style={styles.board}>
           <View style={styles.felt}>
             <Text style={styles.label}>{pt.yourName}</Text>
@@ -113,61 +173,63 @@ function OnlineHome({ snapshot, busy, onBack }: { snapshot: PishpirikSnapshot; b
               style={styles.input}
               autoCapitalize="words"
             />
-            <Pressable
-              style={[styles.button, brassButton, (busy || working !== null) && styles.disabled]}
-              onPress={() => void run('find')}
-              disabled={busy || working !== null}
-              accessibilityRole="button"
-              testID="find-players"
-            >
-              <Text style={styles.brassText}>{pt.findPlayers}</Text>
-            </Pressable>
-            <Text style={styles.hint}>{pt.findHint}</Text>
-            <View style={styles.or}>
-              <View style={styles.orLine} />
-              <Text style={styles.orText}>◆</Text>
-              <View style={styles.orLine} />
-            </View>
-            <Text style={styles.label}>{pt.playFriends}</Text>
-            <Pressable
-              style={[styles.button, leatherButton, (busy || working !== null) && styles.disabled]}
-              onPress={() => void run('create')}
-              disabled={busy || working !== null}
-              accessibilityRole="button"
-              testID="create-table"
-            >
-              <Text style={styles.leatherText}>{pt.createLobby}</Text>
-            </Pressable>
-            <Text style={styles.subLabel}>{pt.joinWithCode}</Text>
-            <View style={styles.codeRow}>
-              <TextInput
-                value={code}
-                onChangeText={setCode}
-                placeholder={pt.codePlaceholder}
-                placeholderTextColor={ink.ivoryFaint}
-                accessibilityLabel={pt.codePlaceholder}
-                autoCapitalize="characters"
-                autoCorrect={false}
-                maxLength={8}
-                style={[styles.input, styles.codeInput]}
-              />
-              <Pressable
-                style={[
-                  styles.button,
-                  styles.joinButton,
-                  leatherButton,
-                  (busy || working !== null || !code.trim()) && styles.disabled,
-                ]}
-                onPress={() => void run('join')}
-                disabled={busy || working !== null || !code.trim()}
-                accessibilityRole="button"
-                accessibilityLabel={pt.join}
-                testID="join-table"
-              >
-                <Text style={styles.leatherText}>{pt.join}</Text>
-              </Pressable>
-            </View>
-            {(busy || working !== null) && <Text style={styles.note}>{waking ? pt.waking : pt.connecting}</Text>}
+            {mode === 'online' && (
+              <>
+                <Pressable
+                  style={[styles.button, brassButton, working !== null && styles.disabled]}
+                  onPress={() => void run('find')}
+                  disabled={working !== null}
+                  accessibilityRole="button"
+                  testID="find-players"
+                >
+                  <Text style={styles.brassText}>{pt.findPlayers}</Text>
+                </Pressable>
+                <Text style={styles.hint}>{pt.findHint}</Text>
+              </>
+            )}
+            {mode === 'friends' && (
+              <>
+                <Pressable
+                  style={[styles.button, brassButton, working !== null && styles.disabled]}
+                  onPress={() => void run('create')}
+                  disabled={working !== null}
+                  accessibilityRole="button"
+                  testID="create-table"
+                >
+                  <Text style={styles.brassText}>{pt.createLobby}</Text>
+                </Pressable>
+                <Text style={styles.subLabel}>{pt.joinWithCode}</Text>
+                <View style={styles.codeRow}>
+                  <TextInput
+                    value={code}
+                    onChangeText={setCode}
+                    placeholder={pt.codePlaceholder}
+                    placeholderTextColor={ink.ivoryFaint}
+                    accessibilityLabel={pt.codePlaceholder}
+                    autoCapitalize="characters"
+                    autoCorrect={false}
+                    maxLength={8}
+                    style={[styles.input, styles.codeInput]}
+                  />
+                  <Pressable
+                    style={[
+                      styles.button,
+                      styles.joinButton,
+                      leatherButton,
+                      (working !== null || !code.trim()) && styles.disabled,
+                    ]}
+                    onPress={() => void run('join')}
+                    disabled={working !== null || !code.trim()}
+                    accessibilityRole="button"
+                    accessibilityLabel={pt.join}
+                    testID="join-table"
+                  >
+                    <Text style={styles.leatherText}>{pt.join}</Text>
+                  </Pressable>
+                </View>
+              </>
+            )}
+            {working !== null && <Text style={styles.note}>{waking ? pt.waking : pt.connecting}</Text>}
             {(error || snapshot.notice) && (
               <Text style={styles.error} accessibilityRole="alert">
                 {error ?? snapshot.notice}
@@ -627,9 +689,6 @@ const styles = StyleSheet.create({
   codeRow: { flexDirection: 'row', gap: 10 },
   codeInput: { flex: 1, minWidth: 0, letterSpacing: 4, fontWeight: '800', fontFamily: serif },
   joinButton: { paddingHorizontal: 16 },
-  or: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 2 },
-  orLine: { flex: 1, height: 1, backgroundColor: 'rgba(212, 174, 98, 0.35)' },
-  orText: { color: ink.brass, fontSize: 9 },
   button: { borderRadius: 14, paddingHorizontal: 22, paddingVertical: 13, alignItems: 'center' },
   smallButton: { borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8 },
   disabled: { opacity: 0.45 },

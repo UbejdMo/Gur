@@ -12,7 +12,7 @@ async function player(browser: Browser, contextOptions: Parameters<Browser['newC
     (window as unknown as { __GUR_SERVER__: string }).__GUR_SERVER__ = url;
   }, `http://localhost:${SERVER_PORT}`);
   const page = await context.newPage();
-  await page.goto('/pishpirik/online');
+  await page.goto('/pishpirik/friends');
   return page;
 }
 
@@ -87,4 +87,37 @@ test('in 2v2 two friends pick the same team, and the bots make the other one', a
   await expect(ana.getByText('Ben ★')).toBeVisible();
   await expect(ben.getByText('Ana ★')).toBeVisible();
   await expect(ana.getByText('Bot 1', { exact: true })).toBeVisible();
+});
+
+test('a player who reloads during the game is back in their seat, with their cards, as in Gur', async ({
+  browser,
+}, testInfo) => {
+  test.setTimeout(90_000);
+  const options = testInfo.project.use;
+  const ana = await player(browser, options);
+  const ben = await player(browser, options);
+  await ana.getByLabel('Your name').fill('Ana');
+  await ana.getByTestId('create-table').click();
+  const code = (await ana.getByTestId('pp-lobby-code').textContent())!;
+  await ben.getByLabel('Your name').fill('Ben');
+  await ben.getByLabel('Code').fill(code);
+  await ben.getByTestId('join-table').click();
+  await expect(ana.getByTestId('pp-member')).toHaveCount(2);
+  await ana.getByTestId('pp-start').click();
+  await expect(ben.getByTestId('hand-card')).toHaveCount(4);
+  await expect(ben).toHaveURL(/\/pishpirik\/lobby$/);
+  const cards = await ben.getByTestId('hand-card').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+
+  // the page is reloaded: straight back at the table, with the same cards
+  await ben.reload();
+  await expect(ben.getByTestId('hand-card')).toHaveCount(4);
+  expect(await ben.getByTestId('hand-card').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))).toEqual(
+    cards,
+  );
+
+  // and from Pishpirik's first screen, the way back is offered
+  await ben.goto('/pishpirik');
+  await ben.getByRole('button', { name: 'Go back to your game' }).click();
+  await expect(ben.getByTestId('hand-card')).toHaveCount(4);
+  await expect(ben.getByText('Ana', { exact: false }).first()).toBeVisible();
 });
