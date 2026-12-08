@@ -159,6 +159,7 @@ export function TopBar({
           >
             <ProfilePanel
               profile={profile}
+              onLeave={() => setOpen(null)}
               onDeleted={() => {
                 setOpen(null);
                 setNotice({

@@ -7,6 +7,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { PGlite } from '@electric-sql/pglite';
+import { THEME_IDS } from '../src/cosmetics';
 
 const folder = fileURLToPath(new URL('../../../supabase/migrations/', import.meta.url));
 const files = readdirSync(folder)
@@ -577,5 +578,45 @@ describe('the chat at a table', () => {
     await expect(as(null, `select public.report_table_player('${LEA}', 'spam', null, '[]')`)).rejects.toThrow(
       /permission denied/,
     );
+  });
+});
+
+describe('designs', () => {
+  const MIA = '00000000-0000-0000-0000-0000000000a4';
+  const NOA = '00000000-0000-0000-0000-0000000000b4';
+  const mine = async (who: string) => (await as(who, 'select * from public.my_designs()')).rows;
+  const set = async (who: string | null, game: string, design: string | null) =>
+    ((await as(who, 'select public.set_design($1, $2) as ok', [game, design])).rows[0] as { ok: boolean }).ok;
+
+  beforeAll(async () => {
+    await signUp(MIA, { name: 'Mia' });
+    await signUp(NOA, { name: 'Noa' });
+  });
+
+  it('keeps each player their own two designs, which nobody else can read or change', async () => {
+    expect(await mine(MIA)).toEqual([]); // nothing chosen yet
+    expect(await set(MIA, 'gur', 'royalGold')).toBe(true);
+    expect(await mine(MIA)).toEqual([{ gur: 'royalGold', pishpirik: 'classic' }]);
+    expect(await set(MIA, 'pishpirik', 'kosovo')).toBe(true);
+    expect(await set(MIA, 'gur', 'eagle')).toBe(true);
+    expect(await mine(MIA)).toEqual([{ gur: 'eagle', pishpirik: 'kosovo' }]);
+    expect(await mine(NOA)).toEqual([]);
+    await expect(as(NOA, 'select * from public.player_designs')).rejects.toThrow(/permission denied/);
+    await expect(as(NOA, `update public.player_designs set gur = 'classic'`)).rejects.toThrow(/permission denied/);
+    await expect(as(null, 'select * from public.my_designs()')).rejects.toThrow(/permission denied/);
+    await expect(as(null, "select public.set_design('gur', 'eagle')")).rejects.toThrow(/permission denied/);
+  });
+
+  it('knows exactly the designs the game server knows, and refuses any other game or design', async () => {
+    for (const id of THEME_IDS) expect(await set(NOA, 'pishpirik', id)).toBe(true);
+    expect(await set(NOA, 'pishpirik', 'diamond')).toBe(false);
+    expect(await set(NOA, 'chess', 'eagle')).toBe(false);
+    expect(await set(NOA, 'gur', null)).toBe(false);
+    expect(await mine(NOA)).toEqual([{ gur: 'classic', pishpirik: THEME_IDS.at(-1) }]);
+  });
+
+  it('goes with the account', async () => {
+    await as(MIA, 'select public.delete_account()');
+    expect((await db.query('select 1 from public.player_designs where id = $1', [MIA])).rows).toEqual([]);
   });
 });

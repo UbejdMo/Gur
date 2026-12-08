@@ -3,7 +3,10 @@ import type * as ReactModule from 'react';
 import { Account, usernameProblem } from '@/account/account';
 import type { AuthBackend, Profile, RenameResult } from '@/account/account';
 import type { Person } from '@/account/friends';
+import Designs from '@/app/themes';
 import Friends from '@/app/friends';
+import { router } from 'expo-router';
+import { equip } from '@/cosmetics/equipped';
 import { InviteFriends } from '@/components/InviteFriends';
 import { Invites } from '@/components/Invites';
 import { TopBar } from '@/components/TopBar';
@@ -38,7 +41,7 @@ jest.mock('@/account', () => ({
   },
 }));
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), replace: jest.fn() },
+  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: jest.fn(() => ({})),
 }));
 jest.mock('@/online/connection', () => ({
@@ -307,6 +310,31 @@ describe('the top bar of the first screen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Your profile' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Copy your ID' }));
     expect(screen.getByText(/Select the number/)).toBeOnTheScreen();
+  });
+
+  it('the profile shows your designs, and opens the designs screen to change them', async () => {
+    equip('gur', 'royalGold');
+    mockHolder.account = (await started({ signedIn: true })).account;
+    await render(<TopBar />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Your profile' }));
+    expect(screen.getByTestId('profile-designs')).toHaveTextContent(/Royal Gold/);
+    expect(screen.getByRole('button', { name: 'Card designs: Classic. Change it' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Tile designs: Royal Gold. Change it' }));
+    expect(router.push).toHaveBeenCalledWith('/themes?game=gur');
+    expect(screen.queryByTestId('account-name')).toBeNull(); // the panel closes on the way
+    await fireEvent.press(screen.getByRole('button', { name: 'Your profile' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Card designs: Classic. Change it' }));
+    expect(router.push).toHaveBeenCalledWith('/themes?game=pishpirik');
+    equip('gur', 'classic');
+  });
+
+  it('a guest can look at the designs, and is asked to sign in to choose one', async () => {
+    mockHolder.account = (await started()).account;
+    await render(<Designs />);
+    await fireEvent.press(screen.getByTestId('design-eagle'));
+    expect(screen.getByTestId('design-sign-in')).toHaveTextContent('Sign in to choose');
+    expect(screen.queryByTestId('design-use')).toBeNull();
+    expect(screen.getByText(/Guests play in Classic/)).toBeOnTheScreen();
   });
 
   it('in the profile you change your name, and sign out', async () => {

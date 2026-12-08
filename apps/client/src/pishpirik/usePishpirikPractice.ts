@@ -63,7 +63,8 @@ export function usePishpirikPractice({
   const secondsLeft = timing ? (tick?.turn === turn ? tick.left : TURN_SECONDS) : null;
 
   const view = useMemo(() => playerView(game, YOU), [game]);
-  const mine = useEquipped('pishpirik');
+  // Against bots every round is in your own design (online, the dealer's design counts).
+  const theme = useEquipped('pishpirik');
   const names = useMemo(
     () => game.players.map((_, seat) => (seat === YOU ? pt.you : pt.bot(seat))),
     [game.players, pt],
@@ -82,7 +83,7 @@ export function usePishpirikPractice({
   return {
     view,
     // As online: the round is drawn in the dealer's design, yours when you deal; a bot's is Classic.
-    theme: view.dealer === view.seat ? mine : 'classic',
+    theme,
     names,
     selected,
     message,

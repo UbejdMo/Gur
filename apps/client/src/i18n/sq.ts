@@ -63,9 +63,12 @@ export const sq: Strings = {
     tiles: 'Dizajnet e gurëve',
     cards: 'Dizajnet e letrave',
     game: 'Loja',
-    note: 'Zgjidh si duken gurët dhe letrat. Një raund vizatohet me dizajnin e lojtarit që e fillon (Gur) ose që i ndan letrat (Pishpirik), njësoj për të gjithë në tavolinë.',
+    note: 'Zgjidh si duken gurët dhe letrat. Kundër kompjuterit çdo raund është me dizajnin tënd. Online, një raund vizatohet me dizajnin e lojtarit që e fillon (Gur) ose që i ndan letrat (Pishpirik), njësoj për të gjithë në tavolinë.',
     free: 'Të gjitha dizajnet janë falas, sa po i provojmë.',
-    guest: 'Hyr me llogari që lojtarët e tjerë ta shohin dizajnin tënd online. Mysafirët luajnë me Klasik.',
+    guest:
+      'Hyr me llogari për të zgjedhur një dizajn: ruhet me llogarinë tënde, në çdo pajisje, dhe e shohin lojtarët e tjerë online. Mysafirët luajnë me Klasik.',
+    signInToChoose: 'Hyr për të zgjedhur',
+    change: (what, name) => `${what}: ${name}. Ndryshoje`,
     names: {
       classic: 'Klasik',
       obsidian: 'Obsidian i zi',

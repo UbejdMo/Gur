@@ -11,7 +11,6 @@ export default function PishpirikFirstScreen() {
       onFriends={() => router.push('/pishpirik/friends')}
       onOnline={() => router.push('/pishpirik/online')}
       onRejoin={() => router.push('/pishpirik/lobby')}
-      onDesigns={() => router.push('/themes?game=pishpirik')}
       onBack={() => router.replace('/')}
     />
   );

@@ -64,6 +64,16 @@ export class Account {
     return () => this.listeners.delete(listener);
   };
 
+  /**
+   * Hears every change without starting the account (the screens start it when they first ask):
+   * starting it as the app loads would settle the sign-in before the router is ready to tidy
+   * Google's code out of the address.
+   */
+  observe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
   get = (): AccountSnapshot => this.snapshot;
 
   /** Looks up the saved sign-in and keeps following it. Safe to call more than once. */

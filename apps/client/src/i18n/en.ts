@@ -64,9 +64,12 @@ export const en = {
     tiles: 'Tile designs',
     cards: 'Card designs',
     game: 'Game',
-    note: 'Choose how the stones and cards look. A round is drawn in the design of the player who starts it (Gur) or deals it (Pishpirik), the same for everyone at the table.',
+    note: 'Choose how the stones and cards look. Against bots every round is in your design. Online, a round is drawn in the design of the player who starts it (Gur) or deals it (Pishpirik), the same for everyone at the table.',
     free: 'Every design is free while we try them out.',
-    guest: 'Sign in so the other players see your design online. Guests play in Classic.',
+    guest:
+      'Sign in to choose a design: it is kept with your account, on every device, and shown to the other players online. Guests play in Classic.',
+    signInToChoose: 'Sign in to choose',
+    change: (what: string, name: string) => `${what}: ${name}. Change it`,
     names: {
       classic: 'Classic',
       obsidian: 'Obsidian Black',

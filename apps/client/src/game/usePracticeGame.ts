@@ -104,9 +104,8 @@ export function usePracticeGame({
   const view = useMemo(() => playerView(game, YOU), [game]);
   // Your own seat is called "You" in the language the app shows; the bots keep their names.
   const names = useMemo(() => [t.common.you, ...PLAYER_NAMES.slice(1)], [t]);
-  // As online: the round is drawn in the starting player's design, yours when you start; a bot's is Classic.
-  const mine = useEquipped('gur');
-  const theme = round.starter === YOU ? mine : 'classic';
+  // Against bots every round is in your own design (online, the starting player's design counts).
+  const theme = useEquipped('gur');
 
   return {
     game,

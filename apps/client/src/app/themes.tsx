@@ -87,7 +87,12 @@ export default function Designs() {
           ) : (
             <TilesPreview theme={shown} width={previewW} />
           )}
-          {shown === chosen ? (
+          {available && !profile ? (
+            // Designs come with an account (they are chosen in the profile): the top bar has Sign in.
+            <View style={[styles.useButton, styles.inUse]} testID="design-sign-in">
+              <Text style={styles.inUseText}>{t.designs.signInToChoose}</Text>
+            </View>
+          ) : shown === chosen ? (
             <View style={[styles.useButton, styles.inUse]} testID="design-in-use">
               <Text style={styles.inUseText}>{t.designs.inUse}</Text>
             </View>
