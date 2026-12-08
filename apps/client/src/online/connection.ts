@@ -502,6 +502,11 @@ export class PishpirikConnection {
     return this.request('next');
   }
 
+  /** A public table whose game is over: play again with the same players, at the same table. */
+  rematch(): Promise<Ack> {
+    return this.request('rematch');
+  }
+
   say(text: string): Promise<Ack> {
     return this.request('say', { text });
   }

@@ -134,6 +134,13 @@ const en = {
   total: 'Total',
   nextRound: 'Next round',
   playAgain: 'Play again',
+  rematch: 'Rematch',
+  newTable: 'New table',
+  /** Others at the table have asked for a rematch, you have not yet. */
+  rematchWanted: (count: number, of: number) =>
+    `${count === 1 ? 'A player wants' : `${count} players want`} a rematch · ${count} of ${of}`,
+  rematchWaiting: (count: number, of: number) => `Waiting for the others · ${count} of ${of}`,
+  rematchAlone: 'Everyone else has left the table',
   home: 'Home',
   voided: 'No captures in this round: it does not count.',
   // Card names, for screen readers and the log
@@ -268,6 +275,12 @@ const sq: PishpirikStrings = {
   total: 'Gjithsej',
   nextRound: 'Raundi tjetër',
   playAgain: 'Luaj prapë',
+  rematch: 'Revansh',
+  newTable: 'Tavolinë e re',
+  rematchWanted: (count, of) =>
+    `${count === 1 ? 'Një lojtar do' : `${count} lojtarë duan`} revansh · ${count} nga ${of}`,
+  rematchWaiting: (count, of) => `Në pritje të të tjerëve · ${count} nga ${of}`,
+  rematchAlone: 'Të tjerët e kanë lënë tavolinën',
   home: 'Ballina',
   voided: 'Asnjë marrje në këtë raund: nuk llogaritet.',
   ranks: { 1: 'as', 11: 'xhandar', 12: 'mbretëreshë', 13: 'mbret' },
@@ -296,6 +309,9 @@ const SQ_REFUSALS: Record<string, string> = {
   'That team is full': 'Ai ekip është plot',
   'The round is not over yet': 'Raundi ende s’ka mbaruar',
   'The round is not over, or the game has ended': 'Raundi s’ka mbaruar, ose loja ka përfunduar',
+  'The game is not over yet': 'Loja ende s’ka mbaruar',
+  'At a friends table, go back to the table to play again':
+    'Në tavolinën me shokë, kthehu te tavolina për të luajtur prapë',
 };
 
 /** A refusal from the server or the engine, in the app's language. */

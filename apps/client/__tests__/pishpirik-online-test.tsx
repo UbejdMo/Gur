@@ -46,6 +46,7 @@ jest.mock('@/online/connection', () => {
       play: jest.fn(async () => ({ ok: true })),
       showHidden: jest.fn(async () => ({ ok: true })),
       next: jest.fn(async () => ({ ok: true })),
+      rematch: jest.fn(async () => ({ ok: true })),
       say: jest.fn(async () => ({ ok: true })),
       report: jest.fn(async () => ({ ok: true })),
       leave: jest.fn(async () => {}),
@@ -66,6 +67,7 @@ type FakeLine = {
   start: jest.Mock;
   play: jest.Mock;
   next: jest.Mock;
+  rematch: jest.Mock;
   leave: jest.Mock;
 };
 const line = () => (jest.requireMock('@/online/connection') as { pishpirikOnline: FakeLine }).pishpirikOnline;
@@ -330,7 +332,7 @@ describe('Play online: a public table', () => {
     expect(line().leave).toHaveBeenCalled();
   });
 
-  it('its one round is the end: the winner, and Play again finds a new table', async () => {
+  it('its one round is the end: the winner, and New table finds another table', async () => {
     const game = fixed();
     const last: Game = {
       ...game,
@@ -347,8 +349,65 @@ describe('Play online: a public table', () => {
     const results = within(screen.getByTestId('results'));
     expect(results.getByRole('header')).toHaveTextContent(/win/);
     expect(results.queryByTestId('next-round-in')).toBeNull();
-    await fireEvent.press(results.getByRole('button', { name: 'Play again' }));
+    await fireEvent.press(results.getByRole('button', { name: 'New table' }));
     expect(line().find).toHaveBeenCalledWith('Ana', 'short');
+  });
+
+  /** A short public table of Ana and Ben (you), its one round over. */
+  function finished(over: Partial<PishpirikLobbyState> = {}) {
+    const game = fixed();
+    const last: Game = {
+      ...game,
+      round: {
+        ...game.round,
+        current: 0,
+        cards: { hands: [[c('7S')], [c('5D')]], stock: [], hidden: [], pile: [c('9H'), c('7H')] },
+        lastCapture: 1,
+      },
+    };
+    const end = play(play(last, 0, c('7S')), 1, c('5D'));
+    return lobby({ kind: 'public', length: 'short', you: 1, game: playerView(end, 1), ...over });
+  }
+
+  it('with friends, anyone takes the table back after the game, not only the host', async () => {
+    const end = finished().game!;
+    line().set({ lobby: lobby({ kind: 'friends', you: 1, game: { ...end, status: 'over', winners: [0] } }) });
+    await render(<OnlineLobby onHome={() => {}} />);
+    const results = within(screen.getByTestId('results'));
+    expect(results.queryByText('The host goes back to the table')).toBeNull();
+    expect(results.queryByRole('button', { name: 'Rematch' })).toBeNull();
+    await fireEvent.press(results.getByRole('button', { name: 'Back to the table' }));
+    expect(line().next).toHaveBeenCalled();
+  });
+
+  it('a rematch: ask, then wait for the others; it says who has asked', async () => {
+    line().set({ lobby: finished({ rematch: ['chat-Ana'] }) });
+    await render(<OnlineLobby onHome={() => {}} />);
+    const results = within(screen.getByTestId('results'));
+    expect(results.getByTestId('rematch-status')).toHaveTextContent('A player wants a rematch · 1 of 2');
+    await fireEvent.press(results.getByRole('button', { name: 'Rematch' }));
+    expect(line().rematch).toHaveBeenCalled();
+    await act(() => line().set({ lobby: finished({ rematch: ['chat-Ana', 'chat-Ben'] }) }));
+    expect(results.getByRole('button', { name: 'Rematch' })).toBeDisabled();
+  });
+
+  it('a rematch waits for you; alone at the table there is none', async () => {
+    line().set({ lobby: finished({ rematch: ['chat-Ben'] }) });
+    await render(<OnlineLobby onHome={() => {}} />);
+    const results = within(screen.getByTestId('results'));
+    expect(results.getByTestId('rematch-status')).toHaveTextContent('Waiting for the others · 1 of 2');
+    expect(results.getByRole('button', { name: 'Rematch' })).toBeDisabled();
+    await act(() =>
+      line().set({
+        lobby: finished({
+          rematch: [],
+          members: lobby().members.map((m) => (m.name === 'Ana' ? { ...m, connected: false } : m)),
+        }),
+      }),
+    );
+    expect(results.getByTestId('rematch-status')).toHaveTextContent('Everyone else has left the table');
+    expect(results.getByRole('button', { name: 'Rematch' })).toBeDisabled();
+    expect(results.getByRole('button', { name: 'New table' })).toBeEnabled();
   });
 
   it('a game to 121: after a round, the next one starts by itself, and nobody can hurry it', async () => {
