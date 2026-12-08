@@ -843,6 +843,8 @@ function Hand({
   const pressed = useRef<{ id: CardId; x: number; y: number } | null>(null);
   // Each drag has its own number, so a late "go back" never moves a newer drag.
   const drag = useRef(0);
+  // True from picking a card up to letting it go: a second finger meanwhile must not drop it.
+  const active = useRef(false);
   // What the responder needs from the latest render; it is built once and never during a drag.
   const live = useRef({ yourTurn: model.yourTurn, hand: view.hand, onDrop, onLift });
   useLayoutEffect(() => {
@@ -859,9 +861,17 @@ function Hand({
         },
       );
     };
+    // Forgets the card once it has left the hand, so the same card dealt again in a later round
+    // is drawn in the hand, not where this one was dropped.
+    const forget = (id: CardId) => {
+      pan.setOffset({ x: 0, y: 0 });
+      pan.setValue({ x: 0, y: 0 });
+      setDragged((d) => (d === id ? null : d));
+    };
     const letGo = (x: number, y: number, over: boolean) => {
       const from = pressed.current;
       pressed.current = null;
+      active.current = false;
       if (!from) return;
       const n = drag.current;
       live.current.onLift(false);
@@ -869,16 +879,21 @@ function Hand({
       if (!over) return home(from.id, n);
       live.current.onDrop(from.id, x, y, (played) => {
         if (!played) return home(from.id, n);
-        // Waits where it landed; if it is somehow still in the hand a while later, it comes back.
-        setTimeout(() => {
-          if (drag.current === n && live.current.hand.includes(from.id)) home(from.id, n);
-        }, 2500);
+        // Waits where it landed until it leaves the hand; if it is somehow still there a while
+        // later (the play was refused), it comes back.
+        const check = (waited: number) => {
+          if (drag.current !== n) return;
+          if (!live.current.hand.includes(from.id)) return forget(from.id);
+          if (waited >= 2500) return home(from.id, n);
+          setTimeout(() => check(waited + 250), 250);
+        };
+        setTimeout(() => check(250), 250);
       });
     };
     return PanResponder.create({
       // Runs first on every press (outermost first); the card underneath then marks itself.
       onStartShouldSetPanResponderCapture: () => {
-        pressed.current = null;
+        if (!active.current) pressed.current = null;
         return false;
       },
       // A tap stays a tap (the card's own press); once the finger moves, the drag takes over.
@@ -888,6 +903,7 @@ function Hand({
         const from = pressed.current;
         if (!from) return;
         drag.current += 1;
+        active.current = true;
         pan.stopAnimation();
         // The drag only starts after a few points: count the movement from where the press began.
         pan.setOffset({ x: g.moveX - from.x, y: g.moveY - from.y });
@@ -932,7 +948,7 @@ function Hand({
             >
               <Animated.View
                 onStartShouldSetResponderCapture={(e) => {
-                  pressed.current = { id, x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
+                  if (!active.current) pressed.current = { id, x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
                   return false;
                 }}
                 style={inAir && [styles.handCardInAir, { transform: pan.getTranslateTransform() }]}

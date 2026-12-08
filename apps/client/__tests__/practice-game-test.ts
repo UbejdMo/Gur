@@ -227,11 +227,11 @@ describe('usePracticeGame', () => {
     expect(result.current.selected).toBeNull();
   });
 
-  it('the timer gives 15 seconds, then plays for you', async () => {
+  it('the timer gives 20 seconds, then plays for you', async () => {
     const { result } = await setup(practiceGame(), true);
-    expect(result.current.secondsLeft).toBe(15);
+    expect(result.current.secondsLeft).toBe(20);
     await act(async () => {
-      jest.advanceTimersByTime(10_500);
+      jest.advanceTimersByTime(15_500);
     });
     expect(result.current.yourTurn).toBe(true);
     await act(async () => {

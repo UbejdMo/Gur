@@ -97,8 +97,8 @@ export interface Game {
 }
 
 export const HAND_SIZE = 14;
-export const FIRST_TURN_SECONDS = 15;
-export const TURN_SECONDS = 15;
+export const FIRST_TURN_SECONDS = 20;
+export const TURN_SECONDS = 20;
 export const CLOSE_SCORE = -10;
 export const DOUBLE_CLOSE_SCORE = -20;
 

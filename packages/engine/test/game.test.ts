@@ -62,10 +62,10 @@ describe('dealing', () => {
     }
   });
 
-  it('gives 15 seconds for every turn, including the first', () => {
+  it('gives 20 seconds for every turn, including the first', () => {
     const g = closingGame('R12', 'R4b');
-    expect(turnSeconds(g)).toBe(15);
-    expect(turnSeconds(discard(g, 0, t('R4b')))).toBe(15);
+    expect(turnSeconds(g)).toBe(20);
+    expect(turnSeconds(discard(g, 0, t('R4b')))).toBe(20);
   });
 });
 

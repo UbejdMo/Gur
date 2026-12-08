@@ -16,7 +16,7 @@ export type PracticeOptions = {
    * random time in between. Bots are slow on purpose, so you have time to arrange your rack.
    */
   botDelayMs?: number | readonly [number, number];
-  /** Turn timer for your turns (15 seconds). */
+  /** Turn timer for your turns (20 seconds). */
   timer?: boolean;
   /** Starts a round; tests pass a fixed deal. */
   newGame?: (aceHigh: boolean) => Game;
