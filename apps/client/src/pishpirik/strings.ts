@@ -66,6 +66,19 @@ const en = {
   backToPishpirik: 'Back to Pishpirik',
   findPlayers: 'Find players',
   findHint: 'Sit at a table with whoever is looking for one',
+  gameLength: 'Game length',
+  gameLengthHint: 'You only play with players who chose the same',
+  shortGame: 'Short game',
+  shortGameHint: 'One round, about 5 minutes',
+  fullGame: 'Game to 121',
+  fullGameHint: 'Round after round, about 25 minutes',
+  /** The rules of a public table, shown while it waits. Rrëzimi only counts if it ends up 1 v 1. */
+  publicRules: (full: boolean, lastCard: boolean, rrezimi: boolean) =>
+    [
+      full ? 'Game to 121' : 'Short game: one round',
+      ...(lastCard ? ['last card counts as pishpirik'] : []),
+      ...(rrezimi ? ['rrëzimi in 1 v 1'] : []),
+    ].join(' · '),
   lookingTitle: 'Looking for players',
   lookingAlone: 'Waiting for another player…',
   startsIn: (n: number) => `Starts in ${n}s`,
@@ -189,6 +202,18 @@ const sq: PishpirikStrings = {
   backToPishpirik: 'Kthehu te Pishpiriku',
   findPlayers: 'Gjej lojtarë',
   findHint: 'Ulu në një tavolinë me këdo që po kërkon',
+  gameLength: 'Gjatësia e lojës',
+  gameLengthHint: 'Do të luash vetëm me lojtarë që zgjodhën të njëjtën gjë',
+  shortGame: 'Lojë e shkurtër',
+  shortGameHint: 'Një raund, rreth 5 minuta',
+  fullGame: 'Lojë deri në 121',
+  fullGameHint: 'Raund pas raundi, rreth 25 minuta',
+  publicRules: (full, lastCard, rrezimi) =>
+    [
+      full ? 'Lojë deri në 121' : 'Lojë e shkurtër: një raund',
+      ...(lastCard ? ['letra e fundit vlen si pishpirik'] : []),
+      ...(rrezimi ? ['rrëzimi në 1 kundër 1'] : []),
+    ].join(' · '),
   lookingTitle: 'Po kërkojmë lojtarë',
   lookingAlone: 'Duke pritur një lojtar tjetër…',
   startsIn: (n) => `Fillon pas ${n}s`,

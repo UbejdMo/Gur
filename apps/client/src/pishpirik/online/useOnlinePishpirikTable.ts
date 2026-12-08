@@ -84,6 +84,8 @@ export function useOnlinePishpirikTable(
       : null;
   const host = lobby.members[lobby.you]?.host ?? false;
   const isPublic = lobby.kind === 'public';
+  // A short public table plays one round; a game to 121 goes on round after round by itself.
+  const oneRound = isPublic && lobby.length !== 'full';
 
   const play = (card: CardId) => {
     setSelected(null);
@@ -122,7 +124,7 @@ export function useOnlinePishpirikTable(
     nextRound: () => void pishpirikOnline.next(),
     // A public table: a new one with whoever is looking. With friends: back to the table's lobby.
     playAgain: isPublic
-      ? () => void pishpirikOnline.find(pishpirikOnline.savedName())
+      ? () => void pishpirikOnline.find(pishpirikOnline.savedName(), lobby.length)
       : () => void pishpirikOnline.next(),
     chat: {
       table: lobby,
@@ -131,10 +133,11 @@ export function useOnlinePishpirikTable(
       report: async (chatId, why, note, alsoBlock) =>
         translated(await pishpirikOnline.report(chatId, why, note, alsoBlock)),
     },
-    canAdvance: isPublic || host,
+    // Nobody leads a public table: its next round starts by itself, and anyone may play again at the end.
+    canAdvance: isPublic ? oneRound || view.status === 'over' : host,
     nextRoundIn,
     playAgainLabel: isPublic ? pt.playAgain : pt.backToLobby,
-    tableWinners: isPublic && view.status !== 'playing' ? roundWinners(view) : null,
+    tableWinners: oneRound && view.status !== 'playing' ? roundWinners(view) : null,
     notice: snapshot.status === 'offline' ? pt.offline : null,
   };
 }

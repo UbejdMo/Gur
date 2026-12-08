@@ -78,6 +78,7 @@ function lobby(over: Partial<PishpirikLobbyState> = {}): PishpirikLobbyState {
   return {
     code: 'PQRST',
     kind: 'friends',
+    length: 'full',
     you: 0,
     members: ['Ana', 'Ben'].map((name, i) => ({
       name,
@@ -104,6 +105,7 @@ beforeEach(() => {
   // Fake time: the table's animations then only move when the test says so.
   jest.useFakeTimers();
   jest.clearAllMocks();
+  localStorage.clear();
   setLanguage('en');
   line().set({ status: 'online', lobby: null, notice: null, chat: [] });
 });
@@ -125,7 +127,22 @@ describe('Pishpirik with friends: before the table', () => {
     expect(screen.queryByTestId('create-table')).toBeNull();
     expect(screen.queryByTestId('join-table')).toBeNull();
     await fireEvent.press(screen.getByTestId('find-players'));
-    expect(line().find).toHaveBeenCalledWith('Ana');
+    expect(line().find).toHaveBeenCalledWith('Ana', 'short');
+  });
+
+  it('online: a short game or a game to 121, remembered on this device', async () => {
+    const view = await render(<OnlineEntry mode="online" onBack={() => {}} onLobby={() => {}} />);
+    const short = screen.getByRole('radio', { name: 'Short game' });
+    const full = screen.getByRole('radio', { name: 'Game to 121' });
+    expect(short).toBeChecked();
+    await fireEvent.press(full);
+    expect(full).toBeChecked();
+    await fireEvent.press(screen.getByTestId('find-players'));
+    expect(line().find).toHaveBeenLastCalledWith('Ana', 'full');
+    // the next time, the same choice
+    await view.unmount();
+    await render(<OnlineEntry mode="online" onBack={() => {}} onLobby={() => {}} />);
+    expect(screen.getByRole('radio', { name: 'Game to 121' })).toBeChecked();
   });
 
   it('joins by code, and shows a refusal in the player’s language', async () => {
@@ -325,13 +342,58 @@ describe('Play online: a public table', () => {
       },
     };
     const over = play(play(last, 0, c('7S')), 1, c('5D'));
-    line().set({ lobby: lobby({ kind: 'public', you: 1, game: playerView(over, 1) }) });
+    line().set({ lobby: lobby({ kind: 'public', length: 'short', you: 1, game: playerView(over, 1) }) });
     await render(<OnlineLobby onHome={() => {}} />);
     const results = within(screen.getByTestId('results'));
     expect(results.getByRole('header')).toHaveTextContent(/win/);
     expect(results.queryByTestId('next-round-in')).toBeNull();
     await fireEvent.press(results.getByRole('button', { name: 'Play again' }));
-    expect(line().find).toHaveBeenCalledWith('Ana');
+    expect(line().find).toHaveBeenCalledWith('Ana', 'short');
+  });
+
+  it('a game to 121: after a round, the next one starts by itself, and nobody can hurry it', async () => {
+    const game = fixed();
+    const last: Game = {
+      ...game,
+      round: {
+        ...game.round,
+        current: 0,
+        cards: { hands: [[c('7S')], [c('5D')]], stock: [], hidden: [], pile: [c('9H'), c('7H')] },
+        lastCapture: 1,
+      },
+    };
+    const roundOver = play(play(last, 0, c('7S')), 1, c('5D'));
+    line().set({
+      lobby: lobby({
+        kind: 'public',
+        length: 'full',
+        you: 1,
+        game: playerView(roundOver, 1),
+        nextRoundAt: Date.now() + 12_000,
+      }),
+    });
+    await render(<OnlineLobby onHome={() => {}} />);
+    const results = within(screen.getByTestId('results'));
+    expect(results.getByRole('header')).toHaveTextContent('Round 1 is over');
+    expect(results.getByTestId('next-round-in')).toBeOnTheScreen();
+    expect(results.queryByRole('button', { name: 'Next round' })).toBeNull();
+    expect(results.queryByRole('button', { name: 'Play again' })).toBeNull();
+  });
+
+  it('the waiting room says which game it is', async () => {
+    line().set({
+      lobby: lobby({
+        kind: 'public',
+        length: 'full',
+        members: [
+          { name: 'Ana', bot: false, connected: true, host: false, avatarUrl: null, publicId: null, chatId: 'c-ana' },
+        ],
+      }),
+    });
+    await render(<OnlineLobby onHome={() => {}} />);
+    expect(screen.getByTestId('pp-public-rules')).toHaveTextContent(
+      'Game to 121 · last card counts as pishpirik · rrëzimi in 1 v 1',
+    );
   });
 });
 

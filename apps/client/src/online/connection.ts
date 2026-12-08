@@ -19,7 +19,12 @@ import type {
   LobbyState,
   News,
 } from '@gur/server/protocol';
-import type { PishpirikClientToServerEvents, PishpirikLobbySettings, PishpirikLobbyState } from '@gur/server/pishpirik';
+import type {
+  PishpirikClientToServerEvents,
+  PishpirikLobbySettings,
+  PishpirikLobbyState,
+  PublicLength,
+} from '@gur/server/pishpirik';
 import type { CardId } from '@gur/pishpirik';
 import { account } from '@/account';
 import { serverUrl } from './config';
@@ -441,12 +446,12 @@ export class PishpirikConnection {
     return answer;
   }
 
-  /** Sits you at a public table ("Play online") with whoever else is looking for one. */
-  async find(name: string): Promise<Ack<{ code: string }>> {
+  /** Sits you at a public table ("Play online") with whoever else is looking for one of the same length. */
+  async find(name: string, length: PublicLength): Promise<Ack<{ code: string }>> {
     this.store.set(NAME_KEY, name.trim());
     const answer = await this.request<{ code: string; memberId: string }>(
       'find',
-      await this.signed({ name, theme: equipped('pishpirik') }),
+      await this.signed({ name, length, theme: equipped('pishpirik') }),
     );
     if (answer.ok) this.keep({ code: answer.code, memberId: answer.memberId });
     return answer;

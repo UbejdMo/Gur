@@ -44,6 +44,7 @@ function memoryStore(initial: Record<string, string> = {}): SessionStore & { dat
 const lobbyState = (over: Partial<PishpirikLobbyState> = {}): PishpirikLobbyState => ({
   code: 'PQRST',
   kind: 'friends',
+  length: 'full',
   you: 0,
   members: [
     { name: 'Ana', bot: false, connected: true, host: true, avatarUrl: null, publicId: null, chatId: 'chat-ana' },
@@ -113,11 +114,11 @@ describe("the app's line to Pishpirik", () => {
 
   it('looks for a public table and keeps the seat it gets', async () => {
     const { connection, sockets, store } = make();
-    const found = connection.find('Ana');
+    const found = connection.find('Ana', 'full');
     await settle();
     const socket = sockets[0]!;
     socket.fire('connect');
-    expect(socket.last('find').payload).toEqual({ name: 'Ana', theme: 'classic' });
+    expect(socket.last('find').payload).toEqual({ name: 'Ana', length: 'full', theme: 'classic' });
     socket.last('find').reply({ ok: true, code: 'PUBLC', memberId: 'key-9' });
     expect(await found).toMatchObject({ ok: true, code: 'PUBLC' });
     expect(JSON.parse(store.data.get('gur.pishpirik.session')!)).toEqual({ code: 'PUBLC', memberId: 'key-9' });

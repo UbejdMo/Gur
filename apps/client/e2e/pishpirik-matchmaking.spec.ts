@@ -50,7 +50,8 @@ async function findPlayers(page: Page, name: string) {
 test('two strangers looking for a Pishpirik table play 1v1 once the wait is over, then can play again', async ({
   browser,
 }, testInfo) => {
-  test.setTimeout(120_000);
+  // A whole round, card by card, in two browsers: over a minute on a busy machine.
+  test.setTimeout(180_000);
   const ana = await guest(browser, testInfo.project.use);
   const ben = await guest(browser, testInfo.project.use);
 
@@ -92,4 +93,33 @@ test('two strangers looking for a Pishpirik table play 1v1 once the wait is over
   // Play again: a new table, looking for players
   await again.click();
   await expect(ana.getByRole('heading', { name: 'Looking for players' })).toBeVisible();
+  // gone, so nobody in the next test sits down with them
+  for (const page of [ana, ben]) await page.context().close();
+});
+
+test('a game to 121 is only matched with players who chose the same, and the waiting room says so', async ({
+  browser,
+}, testInfo) => {
+  const ana = await guest(browser, testInfo.project.use);
+  const ben = await guest(browser, testInfo.project.use);
+  const cen = await guest(browser, testInfo.project.use);
+
+  // a short game unless the player chose otherwise; Find players stays in sight
+  await expect(ana.getByRole('radio', { name: 'Short game' })).toBeChecked();
+  await ana.getByRole('radio', { name: 'Game to 121' }).click();
+  await expect(ana.getByTestId('find-players')).toBeInViewport({ ratio: 1 });
+  await findPlayers(ana, 'Ana');
+  await expect(ana.getByTestId('pp-public-rules')).toContainText('Game to 121');
+
+  // Ben wants a short game: not at Ana's table
+  await findPlayers(ben, 'Ben');
+  await expect(ben.getByTestId('pp-public-rules')).toContainText('Short game: one round');
+  await expect(ana.getByTestId('pp-member')).toHaveCount(1);
+
+  // Cen wants a game to 121 too: he sits with Ana
+  await cen.getByRole('radio', { name: 'Game to 121' }).click();
+  await findPlayers(cen, 'Cen');
+  await expect(ana.getByTestId('pp-member')).toHaveCount(2);
+  await expect(ana.getByTestId('pp-member').filter({ hasText: 'Cen' })).toHaveCount(1);
+  for (const page of [ana, ben, cen]) await page.context().close();
 });

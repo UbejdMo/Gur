@@ -437,6 +437,8 @@ describe('a public Pishpirik table ("Play online")', () => {
   it('plays one round: its results are the end, with no next round', () => {
     const { lobby } = open();
     const ids = [lobby.join('Ana'), lobby.join('Ben')];
+    // without a choice, a short game
+    expect(lobby.stateFor(ids[0]!).length).toBe('short');
     vi.advanceTimersByTime(30_000);
     for (let i = 0; i < 60 && lobby.stateFor(ids[0]!).game!.status === 'playing'; i++) playFirst(lobby, ids);
     const state = lobby.stateFor(ids[0]!);
@@ -446,28 +448,64 @@ describe('a public Pishpirik table ("Play online")', () => {
     expect(lobby.stateFor(ids[0]!).game!.roundNumber).toBe(1);
   });
 
+  it('a game to 121 plays round after round, each starting by itself, and nobody can hurry it', () => {
+    const { lobby } = open({ length: 'full', nextRoundDelayMs: 12_000 });
+    const ids = [lobby.join('Ana'), lobby.join('Ben')];
+    const before = lobby.stateFor(ids[0]!);
+    expect(before.length).toBe('full');
+    expect(before.settings.target).toBe(121);
+    vi.advanceTimersByTime(30_000);
+    for (let i = 0; i < 60 && lobby.stateFor(ids[0]!).game!.status === 'playing'; i++) playFirst(lobby, ids);
+    const state = lobby.stateFor(ids[0]!);
+    expect(state.game!.status).toBe('roundOver');
+    expect(state.nextRoundAt).toBe(Date.now() + 12_000);
+    expect(refusal(() => lobby.next(ids[0]!))).toBe('This table starts by itself');
+    vi.advanceTimersByTime(12_000);
+    const next = lobby.stateFor(ids[0]!).game!;
+    expect(next.roundNumber).toBe(2);
+    expect(next.status).toBe('playing');
+  });
+
+  it('a friends lobby always plays to the target', () => {
+    const { lobby } = makeLobby();
+    expect(lobby.stateFor(lobby.join('Ana')).length).toBe('full');
+  });
+
+  it('players are only matched with players who chose the same length', () => {
+    const lobbies = new PishpirikLobbies({ onChange: () => {}, lobby: { matchWaitMs: 30_000 } });
+    const full = lobbies.create(true, 'full');
+    full.join('Ana');
+    expect(lobbies.findOpen('short')).toBeNull();
+    expect(lobbies.findOpen('full')).toBe(full);
+    const short = lobbies.create(true);
+    short.join('Ben');
+    expect(lobbies.findOpen('short')).toBe(short);
+    expect(lobbies.findOpen('full')).toBe(full);
+    lobbies.dispose();
+  });
+
   it('the registry finds the fullest waiting table, your own from another device, and skips started, full or empty ones', () => {
     const lobbies = new PishpirikLobbies({ onChange: () => {}, lobby: { matchWaitMs: 30_000 } });
-    expect(lobbies.findOpen()).toBeNull();
+    expect(lobbies.findOpen('short')).toBeNull();
     const friends = lobbies.create();
     friends.join('Fia');
-    expect(lobbies.findOpen()).toBeNull();
+    expect(lobbies.findOpen('short')).toBeNull();
     const small = lobbies.create(true);
     small.join('Ana');
     const big = lobbies.create(true);
     big.join('Ben');
     big.join('Cen');
-    expect(lobbies.findOpen()).toBe(big);
+    expect(lobbies.findOpen('short')).toBe(big);
     const account = { userId: 'u-9', username: 'Gent', publicId: '99999999', avatarUrl: null };
     small.join('x', account);
-    expect(lobbies.findOpen('u-9')).toBe(small);
+    expect(lobbies.findOpen('short', 'u-9')).toBe(small);
     // started: four sat down
     big.join('Dea');
     big.join('Eda');
     expect(big.waiting).toBe(false);
     // nobody connected at the small one any more
     for (const id of small.memberIds()) small.setConnected(id, false);
-    expect(lobbies.findOpen()).toBeNull();
+    expect(lobbies.findOpen('short')).toBeNull();
     lobbies.dispose();
   });
 });

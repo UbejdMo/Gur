@@ -280,6 +280,20 @@ describe('Play online: public Pishpirik tables', () => {
     expect(playing.game!.settings.mode).toBe('1v1');
   });
 
+  it('players who chose a game to 121 sit together, apart from those who chose a short game (or did not choose)', async () => {
+    const url = await startServer({ lobby: { matchWaitMs: 60_000 } });
+    const [ana, ben, cen] = await Promise.all([connect(url), connect(url), connect(url)]);
+    const a = await ask<{ code: string }>((reply) => ana.socket.emit('find', { name: 'Ana', length: 'full' }, reply));
+    const b = await ask<{ code: string }>((reply) => ben.socket.emit('find', { name: 'Ben' }, reply));
+    const c = await ask<{ code: string }>((reply) => cen.socket.emit('find', { name: 'Cen', length: 'full' }, reply));
+    expect(a.ok && b.ok && c.ok).toBe(true);
+    if (!a.ok || !b.ok || !c.ok) return;
+    expect(c.code).toBe(a.code);
+    expect(b.code).not.toBe(a.code);
+    expect((await until(ana.seen, (s) => s.members.length === 2)).length).toBe('full');
+    expect((await until(ben.seen, (s) => s.members.length === 1)).length).toBe('short');
+  });
+
   it('a guest needs a name; a signed-in player looking again from another device gets their own seat', async () => {
     const url = await startServer({ verify: async (token) => accounts[token] ?? null });
     const guest = await connect(url);

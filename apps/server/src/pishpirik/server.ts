@@ -14,7 +14,7 @@ import type { Ack } from '../protocol';
 import { PishpirikLobbies } from './lobbies';
 import type { PishpirikLobbiesConfig } from './lobbies';
 import type { PishpirikLobby } from './lobby';
-import type { PishpirikClientToServerEvents, PishpirikServerToClientEvents } from './protocol';
+import type { PishpirikClientToServerEvents, PishpirikServerToClientEvents, PublicLength } from './protocol';
 
 export const PISHPIRIK_NAMESPACE = '/pishpirik';
 
@@ -179,7 +179,9 @@ export function attachPishpirik(server: Server, config: PishpirikServerConfig = 
         // A guest's name is checked before they leave the table they were at.
         if (!player) cleanName(request?.name);
         release(socket, true);
-        const lobby = lobbies.findOpen(player?.userId) ?? lobbies.create(true);
+        // Without a choice (an app from before there was one), a short game: one round.
+        const length: PublicLength = request?.length === 'full' ? 'full' : 'short';
+        const lobby = lobbies.findOpen(length, player?.userId) ?? lobbies.create(true, length);
         const seat = player ? lobby.seatOfAccount(player.userId) : null;
         const memberId = seat ?? lobby.join(request?.name, player, request?.theme);
         if (seat && request?.theme !== undefined) lobby.equip(seat, request.theme);

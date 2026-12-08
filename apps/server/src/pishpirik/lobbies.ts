@@ -6,6 +6,7 @@ import { LobbyError, MAX_PLAYERS, realScheduler } from '../lobby';
 import type { Scheduler } from '../lobby';
 import { PishpirikLobby } from './lobby';
 import type { PishpirikLobbyConfig } from './lobby';
+import type { PublicLength } from './protocol';
 
 /** The same easy-to-read letters as Gur's codes: no O/0, no I/1/L. */
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -47,8 +48,8 @@ export class PishpirikLobbies {
     return this.byCode.has(code);
   }
 
-  /** A new lobby; with `open`, a public table for anyone ("Play online"). */
-  create(open = false): PishpirikLobby {
+  /** A new lobby; with `open`, a public table for anyone ("Play online"), one round or up to the target. */
+  create(open = false, length: PublicLength = 'short'): PishpirikLobby {
     this.sweep();
     if (this.byCode.size >= this.maxLobbies)
       throw new LobbyError('The server is full right now. Please try again later');
@@ -57,6 +58,7 @@ export class PishpirikLobbies {
       ...this.config.lobby,
       code,
       open,
+      length,
       rng: this.rng,
       scheduler: this.scheduler,
       newId: randomUUID,
@@ -73,14 +75,14 @@ export class PishpirikLobbies {
   }
 
   /**
-   * A public table to sit at, as in Gur: the one where this account is already waiting (from
-   * another device), or the one with the most players waiting (the oldest of those), or null
-   * when none is waiting. A table where nobody is connected is skipped.
+   * A public table to sit at, as in Gur, among those of the same length: the one where this
+   * account is already waiting (from another device), or the one with the most players waiting
+   * (the oldest of those), or null when none is waiting. A table where nobody is connected is skipped.
    */
-  findOpen(userId?: string): PishpirikLobby | null {
+  findOpen(length: PublicLength, userId?: string): PishpirikLobby | null {
     let best: PishpirikLobby | null = null;
     for (const lobby of this.byCode.values()) {
-      if (!lobby.isOpen || !lobby.waiting) continue;
+      if (!lobby.isOpen || !lobby.waiting || lobby.length !== length) continue;
       if (userId && lobby.seatOfAccount(userId)) return lobby;
       if (lobby.size >= MAX_PLAYERS || lobby.here === 0) continue;
       if (!best || lobby.here > best.here) best = lobby;
