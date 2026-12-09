@@ -26,7 +26,6 @@ import {
   RoundEndPlate,
   Plis,
   QuickCut,
-  useBotLines,
   useDealRitual,
   useDealing,
   useLastCards,
@@ -112,7 +111,6 @@ function TableInRoundDesign({ model, onLeave }: Props) {
   const ritual = useDealRitual(model);
   const lastCards = useLastCards(view);
   const roundEnd = useRoundEndPause(view);
-  const botSpeech = useBotLines(model, pt);
   // A card from your hand in the air: the felt lights up where it can be dropped.
   const [lifted, setLifted] = useState(false);
   const table = useRef<ComponentRef<typeof View>>(null);
@@ -163,7 +161,7 @@ function TableInRoundDesign({ model, onLeave }: Props) {
         stacked={short && where === 'side'}
         tall={tall}
         pileOutside={outside}
-        speech={speech[s] ?? botSpeech[s] ?? null}
+        speech={speech[s] ?? null}
         speechBelow={where === 'top'}
         plis={model.plis?.includes(s) ?? false}
         pt={pt}

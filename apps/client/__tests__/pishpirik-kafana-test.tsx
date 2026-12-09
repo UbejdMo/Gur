@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
-import { BOT_NAMES, DEFAULT_SETTINGS, createGameWithDeck } from '@gur/pishpirik';
+import { DEFAULT_SETTINGS, createGameWithDeck } from '@gur/pishpirik';
 import type { Game, Settings } from '@gur/pishpirik';
 import { PishpirikTable } from '@/pishpirik/PishpirikTable';
 import { playerIds } from '@/pishpirik/practice';
@@ -57,7 +57,7 @@ afterEach(() => jest.useRealTimers());
 describe('cutting the deck', () => {
   it('the dealer shuffles, then you cut with a tap, and only then are the cards in your hand', async () => {
     await render(<Harness game={() => fixed()} cut />);
-    expect(screen.getByTestId('deck-cut')).toHaveTextContent(new RegExp(`(${BOT_NAMES.join('|')}) shuffles`));
+    expect(screen.getByTestId('deck-cut')).toHaveTextContent(/Bot 1 shuffles/);
     expect(handSize()).toBe(0);
     await act(() => jest.advanceTimersByTime(1000));
     await fireEvent.press(screen.getByRole('button', { name: en.cutYours }));
@@ -160,21 +160,6 @@ describe('the table at the kafana', () => {
     expect(within(screen.getByTestId('hidden-cards')).queryByText(en.onlyYourSide)).toBeNull();
   });
 
-  it('in Albanian the bots talk Gheg, the way it is talked at the table', async () => {
-    setLanguage('sq');
-    await render(<Harness game={() => fixed()} />);
-    await play('9 pik');
-    await act(() => jest.advanceTimersByTime(1000));
-    expect(screen.getByText(new RegExp(PISHPIRIK_STRINGS.sq.botLines.bigTake.join('|')))).toBeOnTheScreen();
-  });
-
-  it('a bot has something to say when it takes a big pile', async () => {
-    await render(<Harness game={() => fixed()} />);
-    await play('9 of spades');
-    await act(() => jest.advanceTimersByTime(1000)); // the bot takes 6 cards with the hidden ones
-    expect(screen.getByText(new RegExp(en.botLines.bigTake.join('|')))).toBeOnTheScreen();
-  });
-
   it('rrëzimi on the spot: the banner says so, and both pishpirik cards turn face down', async () => {
     // The bot already has a pishpirik (on 7S); the pile is a lone 5C for your 5H.
     const game = fixed();
@@ -197,8 +182,6 @@ describe('the table at the kafana', () => {
     expect(screen.queryByTestId('pishpirik-card-0')).toBeNull();
     expect(screen.getByTestId('knocked-card-0')).toBeOnTheScreen();
     expect(screen.getByTestId('knocked-card-1')).toBeOnTheScreen();
-    // and the bot whose pishpirik fell has something to say about it
-    expect(screen.getByText(new RegExp(en.botLines.knocked.join('|')))).toBeOnTheScreen();
   });
 
   it('a table opened on the results shows them at once', async () => {

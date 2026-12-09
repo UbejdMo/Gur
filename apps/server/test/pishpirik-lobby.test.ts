@@ -1,12 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BOT_NAMES, TURN_SECONDS, seededRng } from '@gur/pishpirik';
+import { TURN_SECONDS, seededRng } from '@gur/pishpirik';
 import { LobbyError, realScheduler } from '../src/lobby';
 import { PishpirikLobbies } from '../src/pishpirik/lobbies';
 import { DEFAULT_LOBBY_SETTINGS, PishpirikLobby } from '../src/pishpirik/lobby';
 import type { PishpirikLobbyConfig } from '../src/pishpirik/lobby';
-
-/** Names with every bot's name (one of ours) written as 'bot', so tests do not depend on the shuffle. */
-const named = (names: string[]) => names.map((n) => ((BOT_NAMES as readonly string[]).includes(n) ? 'bot' : n));
 
 /** A Pishpirik lobby on fake time, with a counter for how often it told its players something changed. */
 function makeLobby(config: Partial<PishpirikLobbyConfig> = {}) {
@@ -161,9 +158,8 @@ describe('a Pishpirik lobby: before the game', () => {
       ['Ana', false],
       ['Ben', false],
       ['Cen', false],
-      [state.members[3]!.name, true],
+      ['Bot 1', true],
     ]);
-    expect(BOT_NAMES).toContain(state.members[3]!.name);
     expect(state.game!.players).toHaveLength(4);
     expect(refusal(() => lobby.start(ana))).toBe('This game has already started');
     expect(refusal(() => lobby.setSettings(ana, { target: 101 }))).toBe('The options cannot change during a game');
@@ -637,7 +633,7 @@ describe('the bots and the plis', () => {
     expect(lobby.stateFor(ana).game!.status).toBe('over');
   }
 
-  it('the bots go by our names, and keep them from one game to the next at the same table', () => {
+  it('the bots keep their names from one game to the next at the same table', () => {
     const { lobby } = makeLobby({ botDelayMs: [10, 10], nextRoundDelayMs: 10 });
     const ana = lobby.join('Ana');
     const ben = lobby.join('Ben');
@@ -647,9 +643,7 @@ describe('the bots and the plis', () => {
       .stateFor(ana)
       .members.filter((m) => m.bot)
       .map((m) => m.name);
-    expect(bots).toHaveLength(2);
-    for (const name of bots) expect(BOT_NAMES).toContain(name);
-    expect(new Set(bots).size).toBe(2);
+    expect(bots).toEqual(['Bot 1', 'Bot 2']);
     playedTo(lobby, ana, ben);
     lobby.next(ana);
     lobby.start(ana);
@@ -712,7 +706,7 @@ describe('teams in a friends lobby (rule 1.2)', () => {
     const { lobby, ana } = teamsLobby();
     lobby.start(ana);
     const state = lobby.stateFor(ana);
-    expect(named(state.members.map((m) => m.name))).toEqual(['Ana', 'Ben', 'bot', 'bot']);
+    expect(state.members.map((m) => m.name)).toEqual(['Ana', 'Ben', 'Bot 1', 'Bot 2']);
     expect(state.members[2]!.name).not.toBe(state.members[3]!.name);
     expect(state.game!.players.map((p) => p.side)).toEqual([0, 1, 0, 1]);
   });
@@ -723,7 +717,7 @@ describe('teams in a friends lobby (rule 1.2)', () => {
     expect(lobby.stateFor(ana).teams).toEqual([0, 0]);
     lobby.start(ana);
     const state = lobby.stateFor(ben);
-    expect(named(state.members.map((m) => m.name))).toEqual(['Ana', 'bot', 'Ben', 'bot']);
+    expect(state.members.map((m) => m.name)).toEqual(['Ana', 'Bot 1', 'Ben', 'Bot 2']);
     expect(state.you).toBe(2);
     expect(state.game!.players[0]!.side).toBe(state.game!.players[2]!.side);
     expect(state.members.filter((m) => m.bot).map((_, i) => state.game!.players[[1, 3][i]!]!.side)).toEqual([1, 1]);

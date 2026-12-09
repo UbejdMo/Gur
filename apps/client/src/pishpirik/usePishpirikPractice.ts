@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useReducer, useState } from 'react';
-import { BOT_NAMES, TURN_SECONDS, playerView, shuffle, sideOf } from '@gur/pishpirik';
+import { TURN_SECONDS, playerView, sideOf } from '@gur/pishpirik';
 import type { CardId, Game, Settings } from '@gur/pishpirik';
 import { YOU, initialState, newPracticeGame, practiceReducer } from './practice';
 import type { PishpirikTableModel } from './model';
@@ -31,8 +31,6 @@ export function usePishpirikPractice({
   const pt = usePT();
   const [state, dispatch] = useReducer(practiceReducer, undefined, () => initialState(newGame(settings)));
   const [tick, setTick] = useState<{ turn: string; left: number } | null>(null);
-  // The bots' names: shuffled once, the same in every game of this session, like a table online.
-  const [botNames] = useState(() => shuffle(BOT_NAMES, Math.random));
   // Who won the last game against the bots wears the plis, remembered on this device.
   const [plisNames, setPlisNames] = useState(loadPlis);
   // While the deck is being cut, the bots and your clock wait.
@@ -75,8 +73,8 @@ export function usePishpirikPractice({
   // Against bots every round is in your own design (online, the dealer's design counts).
   const theme = useEquipped('pishpirik');
   const names = useMemo(
-    () => game.players.map((_, seat) => (seat === YOU ? pt.you : botNames[(seat - 1) % botNames.length]!)),
-    [game.players, pt, botNames],
+    () => game.players.map((_, seat) => (seat === YOU ? pt.you : pt.bot(seat))),
+    [game.players, pt],
   );
   const seatKey = (seat: number) => (seat === YOU ? PLIS_YOU : names[seat]!);
 
@@ -116,7 +114,6 @@ export function usePishpirikPractice({
     yourTurn,
     ...actions,
     playAgain,
-    bots: game.players.map((_, seat) => seat !== YOU),
     plis,
     hold: setHeld,
     cut,

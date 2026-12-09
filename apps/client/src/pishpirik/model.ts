@@ -55,8 +55,6 @@ export type PishpirikTableModel = {
    * `count` of the `of` players still at the table have asked; `asked`: you are one of them.
    */
   rematch?: { ask: () => void; asked: boolean; count: number; of: number } | null;
-  /** Which seats are bots (they say a line now and then). */
-  bots?: readonly boolean[];
   /** The seats wearing the plis: the winners of the last game at this table. */
   plis?: readonly number[];
   /**

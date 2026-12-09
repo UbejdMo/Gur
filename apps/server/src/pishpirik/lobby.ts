@@ -22,8 +22,6 @@ import {
   playerCountOf,
   playerView,
   showHiddenCards,
-  BOT_NAMES,
-  shuffle,
   sideOf,
   timeoutMove,
 } from '@gur/pishpirik';
@@ -107,8 +105,6 @@ export class PishpirikLobby {
   private hostId: string | null = null;
   /** A public table whose game is over: who asked for a rematch (member ids). */
   private rematchVotes = new Set<string>();
-  /** The bots' names at this table, in the order bots take them: the same in every game here. */
-  private readonly botNames: string[];
   /** Who won the last game here (names): the plis. */
   private plis: string[] = [];
   /** Whether this game's winners have their plis already. */
@@ -145,7 +141,6 @@ export class PishpirikLobby {
     // The app lets the last card sit on the table for 3 seconds before the results: 12 left for the score.
     this.nextRoundDelayMs = config.nextRoundDelayMs ?? 15_000;
     this.emptySince = config.scheduler.now();
-    this.botNames = shuffle(BOT_NAMES, config.rng);
   }
 
   // ---------- who is here ----------
@@ -415,7 +410,7 @@ export class PishpirikLobby {
     let bots = 0;
     const bot = (team: Team, taken: readonly Member[]): Member => ({
       id: this.config.newId(),
-      name: this.freeName(this.botNames[bots++ % this.botNames.length]!, taken),
+      name: this.freeName(`Bot ${++bots}`, taken),
       bot: true,
       connected: true,
       left: false,
