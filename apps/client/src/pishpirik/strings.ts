@@ -76,17 +76,6 @@ const en = {
     n === 1 ? `The card left on the table goes to ${who}` : `The ${n} cards left on the table go to ${who}`,
   toScore: 'Tap for the score',
   /** What the bots say now and then, over their place. */
-  botLines: {
-    pishpirik: ['Pishpirik!', 'Ha! Did you see that?', 'That is how it is played!'],
-    theirPishpirik: ['Well played…', 'Lucky hand!', 'Hmm, I saw that coming.'],
-    bigTake: ['All mine!', 'Thank you very much!'],
-    won: ['Again?', 'Better luck next time!'],
-    lost: ['Revenge!', 'You got lucky this time.'],
-    /** Its pishpirik knocked one of yours down (rrëzimi). */
-    knock: ['Knocked you down!', 'Now we are even.', "Didn't last long, did it?"],
-    /** Yours knocked its pishpirik down. */
-    knocked: ['You knocked mine down!', 'Ugh, you ruined it.', 'Fine, fine, we are even.'],
-  },
   leaveQuestion: 'Leave this game?',
   leaveYes: 'Leave',
   stay: 'Stay',
@@ -250,53 +239,6 @@ const sq: PishpirikStrings = {
   leftoversTo: (n, who) =>
     n === 1 ? `Letra që mbeti në tavolinë shkon te ${who}` : `${n} letrat që mbetën në tavolinë shkojnë te ${who}`,
   toScore: 'Prek për hesapin',
-  // The bots talk the way people talk at a table in Kosovo: Gheg, street talk, on purpose. This is
-  // their voice, not the app's: every button, title and message stays in standard Albanian.
-  botLines: {
-    pishpirik: [
-      'Pishpirik, bre!',
-      'Hajt bre, pishpirik!',
-      'A e pe qita?',
-      'Kshtu lujet, lalë!',
-      'Kqyre, kqyre… pishpirik!',
-      "Ta kom thanë, s'ki shans!",
-      "Qysh t'duket kjo, a?",
-    ],
-    theirPishpirik: [
-      "Ec, ec… t'ka ra fati.",
-      'Fat i verbër, bre!',
-      'Hajt mo, prej kah e gjete?',
-      "Mirë, mirë… po s't'ndihmon.",
-      'E pash un qita qysh po vjen.',
-      'Të lumtë dora… po mos u gzo shum.',
-    ],
-    bigTake: [
-      'Krejt për mu!',
-      'Faleminderit, vlla!',
-      "Hajt, krejt n'xhep!",
-      'Rahat, rahat…',
-      'Qe kshtu merren kartat.',
-      'Krejt tavolinën e mora!',
-    ],
-    won: [
-      'Edhe ni, a?',
-      'Kaq ishte, lalë!',
-      'Kafen e paguan ti sot!',
-      "S'ke pas shans sot.",
-      'Herën tjetër ma mirë!',
-      "Hajt n'shpi, ushtrohu pak.",
-    ],
-    lost: [
-      'Revansh, menjëherë!',
-      "Ta lash, se m'erdhi keq.",
-      'Fat, veç fat!',
-      "Kartat s'm'erdhën hiç sot.",
-      "Hajt, ulu prap, s'kemi mbaru.",
-      'Mirë e ke lujt… po veç sot.',
-    ],
-    knock: ['Ta rrzova, bre!', 'Hajt tash, jemi barazi.', "Rrzim! Kqyre qysh t'ra.", "S'ta la gjatë, a?"],
-    knocked: ['Ma rrzove, bre!', 'Uh, ma prishe.', 'Hajt mo… e kom pas aq mirë.', 'Mirë, mirë, barazi jemi.'],
-  },
   leaveQuestion: 'Do të dalësh nga kjo lojë?',
   leaveYes: 'Dil',
   stay: 'Qëndro',

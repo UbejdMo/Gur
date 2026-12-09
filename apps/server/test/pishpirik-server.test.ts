@@ -1,4 +1,3 @@
-import { BOT_NAMES } from '@gur/pishpirik';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { io } from 'socket.io-client';
@@ -138,11 +137,10 @@ describe('Pishpirik on the game server', () => {
     const state = await until(ben.seen, (s) => s.game !== null);
     expect(state.members.map((m) => [m.name, m.bot])).toEqual([
       ['Ana', false],
-      [state.members[1]!.name, true],
+      ['Bot 1', true],
       ['Ben', false],
-      [state.members[3]!.name, true],
+      ['Bot 2', true],
     ]);
-    expect(BOT_NAMES).toContain(state.members[1]!.name);
     expect(state.game!.side).toBe(state.game!.players[0]!.side);
   });
 

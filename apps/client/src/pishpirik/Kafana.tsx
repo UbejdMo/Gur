@@ -92,53 +92,6 @@ export function CajGlass({
   );
 }
 
-// ---------- the bots' lines ----------
-
-export type Speech = { id: number; text: string } | null;
-
-/**
- * Now and then a bot says something over its place: on its own pishpirik, on yours, on a rrëzim,
- * on a big take, and when the game ends. The line follows from what happened, so every player at an
- * online table sees the same one.
- */
-export function useBotLines(model: PishpirikTableModel, pt: PishpirikStrings): Record<number, Speech> {
-  const { view, moves, bots } = model;
-  const [said, setSaid] = useState<{ key: string; seat: number; text: string; id: number } | null>(null);
-  const isBot = (seat: number) => bots?.[seat] === true;
-  const over = view.status === 'over' || !!model.tableWinners;
-
-  let next: { key: string; seat: number; text: string } | null = null;
-  if (bots) {
-    const pick = (lines: readonly string[]) => lines[moves % lines.length]!;
-    const last = view.lastPlay;
-    const otherSideBot = (side: number) => view.players.findIndex((p, seat) => isBot(seat) && p.side !== side);
-    if (over) {
-      const winners = model.tableWinners ?? view.winners;
-      const winner = view.players.findIndex((p, seat) => isBot(seat) && winners.includes(p.side));
-      const loser = view.players.findIndex((p, seat) => isBot(seat) && !winners.includes(p.side));
-      if (winner >= 0) next = { key: `over:${view.roundNumber}`, seat: winner, text: pick(pt.botLines.won) };
-      else if (loser >= 0) next = { key: `over:${view.roundNumber}`, seat: loser, text: pick(pt.botLines.lost) };
-    } else if (last) {
-      const side = view.players[last.seat]!.side;
-      if (last.knockedDown && isBot(last.seat)) {
-        next = { key: `m${moves}`, seat: last.seat, text: pick(pt.botLines.knock) };
-      } else if (last.knockedDown && otherSideBot(side) >= 0) {
-        next = { key: `m${moves}`, seat: otherSideBot(side), text: pick(pt.botLines.knocked) };
-      } else if (last.pishpirik && isBot(last.seat)) {
-        next = { key: `m${moves}`, seat: last.seat, text: pick(pt.botLines.pishpirik) };
-      } else if (last.pishpirik && otherSideBot(side) >= 0) {
-        next = { key: `m${moves}`, seat: otherSideBot(side), text: pick(pt.botLines.theirPishpirik) };
-      } else if (last.takenCount >= 6 && isBot(last.seat)) {
-        next = { key: `m${moves}`, seat: last.seat, text: pick(pt.botLines.bigTake) };
-      }
-    }
-  }
-  // A new line: remembered while rendering, so it stays up after the next card is played.
-  if (next && next.key !== said?.key) setSaid({ ...next, id: (said?.id ?? 0) + 1 });
-  if (!said) return {};
-  return { [said.seat]: { id: said.id, text: said.text } };
-}
-
 // ---------- the last cards ----------
 
 /** "The last cards!": a few seconds when the last deal of the round comes. */

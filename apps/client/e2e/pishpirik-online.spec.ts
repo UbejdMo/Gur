@@ -1,6 +1,5 @@
 import { expect, test } from '@playwright/test';
 import type { Browser, Page } from '@playwright/test';
-import { BOT_NAMES } from '@gur/pishpirik';
 import { SERVER_PORT } from '../playwright.config';
 
 /**
@@ -87,8 +86,7 @@ test('in 2v2 two friends pick the same team, and the bots make the other one', a
   await expect(ana.getByTestId('hand-card')).toHaveCount(4);
   await expect(ana.getByText('Ben ★')).toBeVisible();
   await expect(ben.getByText('Ana ★')).toBeVisible();
-  // the bots go by our names
-  await expect(ana.getByText(new RegExp(`^(${BOT_NAMES.join('|')})$`)).first()).toBeVisible();
+  await expect(ana.getByText('Bot 1', { exact: true })).toBeVisible();
 });
 
 test('a player who reloads during the game is back in their seat, with their cards, as in Gur', async ({
