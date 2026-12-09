@@ -160,6 +160,14 @@ describe('the table at the kafana', () => {
     expect(within(screen.getByTestId('hidden-cards')).queryByText(en.onlyYourSide)).toBeNull();
   });
 
+  it('in Albanian the bots talk Gheg, the way it is talked at the table', async () => {
+    setLanguage('sq');
+    await render(<Harness game={() => fixed()} />);
+    await play('9 pik');
+    await act(() => jest.advanceTimersByTime(1000));
+    expect(screen.getByText(new RegExp(PISHPIRIK_STRINGS.sq.botLines.bigTake.join('|')))).toBeOnTheScreen();
+  });
+
   it('a bot has something to say when it takes a big pile', async () => {
     await render(<Harness game={() => fixed()} />);
     await play('9 of spades');
@@ -189,6 +197,8 @@ describe('the table at the kafana', () => {
     expect(screen.queryByTestId('pishpirik-card-0')).toBeNull();
     expect(screen.getByTestId('knocked-card-0')).toBeOnTheScreen();
     expect(screen.getByTestId('knocked-card-1')).toBeOnTheScreen();
+    // and the bot whose pishpirik fell has something to say about it
+    expect(screen.getByText(new RegExp(en.botLines.knocked.join('|')))).toBeOnTheScreen();
   });
 
   it('a table opened on the results shows them at once', async () => {
