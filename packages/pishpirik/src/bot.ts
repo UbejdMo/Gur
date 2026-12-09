@@ -21,6 +21,12 @@ import type { Round } from './round';
 import { JACK_PISHPIRIK_POINTS, PISHPIRIK_POINTS, cardPoints } from './score';
 import { sideOf } from './settings';
 
+/**
+ * The bots' names, online and in the game against the device: people from home, not "Bot 1".
+ * A table gives them out in its own shuffled order (a game against the device, one per game).
+ */
+export const BOT_NAMES = ['Bujar', 'Drita', 'Axhi Ilir', 'Teta Shpresë', 'Baca Ramë'] as const;
+
 /** What a jack is worth keeping for a better pile. */
 const JACK_KEEP = 2.5;
 /** Each captured card helps towards the majority (3 points for most of the cards). */

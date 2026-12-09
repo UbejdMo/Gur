@@ -1,3 +1,4 @@
+import { BOT_NAMES } from '@gur/pishpirik';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { io } from 'socket.io-client';
@@ -135,7 +136,13 @@ describe('Pishpirik on the game server', () => {
     await until(ana.seen, (s) => s.teams[1] === 0);
     expect(await ask((reply) => ana.socket.emit('start', reply))).toEqual({ ok: true });
     const state = await until(ben.seen, (s) => s.game !== null);
-    expect(state.members.map((m) => m.name)).toEqual(['Ana', 'Bot 1', 'Ben', 'Bot 2']);
+    expect(state.members.map((m) => [m.name, m.bot])).toEqual([
+      ['Ana', false],
+      [state.members[1]!.name, true],
+      ['Ben', false],
+      [state.members[3]!.name, true],
+    ]);
+    expect(BOT_NAMES).toContain(state.members[1]!.name);
     expect(state.game!.side).toBe(state.game!.players[0]!.side);
   });
 

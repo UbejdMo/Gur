@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useReducer, useState } from 'react';
-import { TURN_SECONDS, playerView } from '@gur/pishpirik';
+import { BOT_NAMES, TURN_SECONDS, playerView, shuffle, sideOf } from '@gur/pishpirik';
 import type { CardId, Game, Settings } from '@gur/pishpirik';
 import { YOU, initialState, newPracticeGame, practiceReducer } from './practice';
 import type { PishpirikTableModel } from './model';
@@ -14,6 +14,8 @@ export type PracticeOptions = {
   timer?: boolean;
   /** Starts a game; tests pass a fixed one. */
   newGame?: (settings: Settings) => Game;
+  /** The deck is cut before every round (the game's own screen; tests start from a fixed deal). */
+  cut?: boolean;
 };
 
 export const FAST_BOTS = 300;
@@ -24,16 +26,23 @@ export function usePishpirikPractice({
   botDelayMs = 5000,
   timer = true,
   newGame = newPracticeGame,
+  cut = false,
 }: PracticeOptions): PishpirikTableModel {
   const pt = usePT();
   const [state, dispatch] = useReducer(practiceReducer, undefined, () => initialState(newGame(settings)));
   const [tick, setTick] = useState<{ turn: string; left: number } | null>(null);
+  // The bots' names: shuffled once, the same in every game of this session, like a table online.
+  const [botNames] = useState(() => shuffle(BOT_NAMES, Math.random));
+  // Who won the last game against the bots wears the plis, remembered on this device.
+  const [plisNames, setPlisNames] = useState(loadPlis);
+  // While the deck is being cut, the bots and your clock wait.
+  const [held, setHeld] = useState(false);
   const { game, selected, message, moves } = state;
   const yourTurn = game.status === 'playing' && game.round.current === YOU;
   const turn = `${game.roundNumber}:${moves}`;
 
   // The bots play their turns one after another.
-  const botPlaying = game.status === 'playing' && game.round.current !== YOU;
+  const botPlaying = game.status === 'playing' && game.round.current !== YOU && !held;
   useEffect(() => {
     if (!botPlaying) return;
     const id = setTimeout(() => dispatch({ type: 'bot' }), botDelayMs);
@@ -41,7 +50,7 @@ export function usePishpirikPractice({
   }, [botPlaying, turn, botDelayMs]);
 
   // Your clock: when it runs out, the bot's best card is played for you (rule 15.2).
-  const timing = timer && yourTurn;
+  const timing = timer && yourTurn && !held;
   useEffect(() => {
     if (!timing) return;
     const deadline = Date.now() + TURN_SECONDS * 1000;
@@ -66,9 +75,23 @@ export function usePishpirikPractice({
   // Against bots every round is in your own design (online, the dealer's design counts).
   const theme = useEquipped('pishpirik');
   const names = useMemo(
-    () => game.players.map((_, seat) => (seat === YOU ? pt.you : pt.bot(seat))),
-    [game.players, pt],
+    () => game.players.map((_, seat) => (seat === YOU ? pt.you : botNames[(seat - 1) % botNames.length]!)),
+    [game.players, pt, botNames],
   );
+  const seatKey = (seat: number) => (seat === YOU ? PLIS_YOU : names[seat]!);
+
+  // A game won: its winners take the plis (once, when the game ends), remembered on this device.
+  const [crowned, setCrowned] = useState<Game | null>(null);
+  if (game.status === 'over' && crowned !== game) {
+    setCrowned(game);
+    setPlisNames(
+      game.players.flatMap((_, seat) =>
+        game.winners.includes(sideOf(game.settings.mode, seat)) ? [seat === YOU ? PLIS_YOU : names[seat]!] : [],
+      ),
+    );
+  }
+  useEffect(() => savePlis(plisNames), [plisNames]);
+  const plis = game.players.flatMap((_, seat) => (plisNames.includes(seatKey(seat)) ? [seat] : []));
   const actions = useMemo(
     () => ({
       tap: (card: CardId) => dispatch({ type: 'tap', card }),
@@ -93,5 +116,30 @@ export function usePishpirikPractice({
     yourTurn,
     ...actions,
     playAgain,
+    bots: game.players.map((_, seat) => seat !== YOU),
+    plis,
+    hold: setHeld,
+    cut,
   };
+}
+
+/** How the plis remembers you (the bots by their names). */
+const PLIS_YOU = '\u0000you';
+const PLIS_KEY = 'pishpirik.plis';
+
+function loadPlis(): string[] {
+  try {
+    const saved = JSON.parse(globalThis.localStorage?.getItem(PLIS_KEY) ?? '[]') as unknown;
+    return Array.isArray(saved) ? saved.filter((n): n is string => typeof n === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function savePlis(names: string[]): void {
+  try {
+    globalThis.localStorage?.setItem(PLIS_KEY, JSON.stringify(names));
+  } catch {
+    // Not remembered this time.
+  }
 }

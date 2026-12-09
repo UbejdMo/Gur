@@ -1,3 +1,4 @@
+import { BOT_NAMES } from '@gur/pishpirik';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { DEFAULT_SETTINGS, createGameWithDeck } from '@gur/pishpirik';
 import type { Game, Settings } from '@gur/pishpirik';
@@ -9,6 +10,9 @@ import { usePishpirikPractice } from '@/pishpirik/usePishpirikPractice';
 import { PISHPIRIK_ENABLED } from '@/pishpirik/config';
 import { setLanguage } from '@/i18n';
 import { c, deck } from '../test-utils/pishpirik';
+
+/** Any of the bots' names (they are shuffled for every session). */
+const BOT = new RegExp(BOT_NAMES.join('|'));
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn() }, Redirect: () => null }));
 
@@ -49,7 +53,8 @@ describe('the Pishpirik table', () => {
     expect(screen.getByText('3 hidden')).toBeOnTheScreen();
     expect(screen.getByLabelText('7 of hearts')).toBeOnTheScreen();
     expect(screen.getByLabelText('40 cards left')).toBeOnTheScreen();
-    expect(screen.getByText('Bot 1')).toBeOnTheScreen();
+    // the bot goes by one of our names
+    expect(screen.getByText(BOT)).toBeOnTheScreen();
     expect(screen.getByTestId('status')).toHaveTextContent(/Your turn: pick a card to play/);
   });
 
@@ -61,10 +66,12 @@ describe('the Pishpirik table', () => {
     await fireEvent.press(screen.getByRole('button', { name: '9 of spades' }));
     expect(within(screen.getByTestId('hand')).getAllByRole('button')).toHaveLength(3);
     expect(screen.getByTestId('status')).toHaveTextContent(/You played 9♠/);
-    expect(screen.getByTestId('status')).toHaveTextContent(/Bot 1 is thinking/);
+    expect(screen.getByTestId('status')).toHaveTextContent(new RegExp(`(${BOT.source}) is thinking`));
     await act(() => jest.advanceTimersByTime(1000));
     // the bot takes the pile with 9D: the first capture, with the hidden cards
-    expect(screen.getByTestId('status')).toHaveTextContent(/Bot 1 played 9♦ · Bot 1 took 6 cards/);
+    expect(screen.getByTestId('status')).toHaveTextContent(
+      new RegExp(`(${BOT.source}) played 9♦ · (${BOT.source}) took 6 cards`),
+    );
     expect(screen.getByTestId('captured-1')).toHaveTextContent('6');
   });
 

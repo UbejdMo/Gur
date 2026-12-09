@@ -3,6 +3,7 @@ import { seatsOf, sideCountOf } from '@gur/pishpirik';
 import { brassButton, ink, leatherButton, material, serif } from './look';
 import type { PishpirikTableModel } from './model';
 import { Appear, GoldLeaf, Pop, useCountUp } from './Motion';
+import { ScorePaper } from './ScorePaper';
 import { usePT } from './strings';
 
 /**
@@ -13,7 +14,10 @@ import { usePT } from './strings';
 export function Results({ model, onHome }: { model: PishpirikTableModel; onHome: () => void }) {
   const pt = usePT();
   // A sideways phone has little height: a smaller title, no crown, closer rows, so the buttons stay on screen.
-  const short = useWindowDimensions().height < 560;
+  const { height, width } = useWindowDimensions();
+  const short = height < 560;
+  // A sideways phone is wide: the paper goes beside the scorecard instead of under it.
+  const beside = short && width >= 640;
   const { view, names } = model;
   const result = view.results.at(-1);
   if (!result) return null;
@@ -73,53 +77,48 @@ export function Results({ model, onHome }: { model: PishpirikTableModel; onHome:
             <View style={styles.ruleLine} />
           </View>
           {result.voided && <Text style={styles.note}>{pt.voided}</Text>}
-          <View style={styles.table}>
-            <View style={styles.row}>
-              <Text style={[styles.cell, styles.labelCell]} />
-              {sides.map((s) => (
-                <Text key={s} style={[styles.cell, styles.head, s === view.side && styles.mine]} numberOfLines={2}>
-                  {winners.includes(s) ? '♛ ' : ''}
-                  {sideLabel(s)}
-                </Text>
-              ))}
-            </View>
-            {rows.map((row, i) => (
-              <Appear key={row.label} delay={150 + i * step} style={[styles.row, short && styles.rowShort]}>
-                <Text style={[styles.cell, styles.labelCell]} numberOfLines={1}>
-                  {row.label}
-                </Text>
+          <View style={[styles.scoreArea, beside && styles.scoreAreaBeside]}>
+            <View style={[styles.table, beside && styles.tableBeside]}>
+              <View style={styles.row}>
+                <Text style={[styles.cell, styles.labelCell]} />
                 {sides.map((s) => (
-                  <Text key={s} style={[styles.cell, styles.value]}>
-                    {row.value(s)}
+                  <Text key={s} style={[styles.cell, styles.head, s === view.side && styles.mine]} numberOfLines={2}>
+                    {winners.includes(s) ? '♛ ' : ''}
+                    {sideLabel(s)}
                   </Text>
                 ))}
+              </View>
+              {rows.map((row, i) => (
+                <Appear key={row.label} delay={150 + i * step} style={[styles.row, short && styles.rowShort]}>
+                  <Text style={[styles.cell, styles.labelCell]} numberOfLines={1}>
+                    {row.label}
+                  </Text>
+                  {sides.map((s) => (
+                    <Text key={s} style={[styles.cell, styles.value]}>
+                      {row.value(s)}
+                    </Text>
+                  ))}
+                </Appear>
+              ))}
+              <Appear delay={150 + rows.length * step} style={[styles.row, styles.rowStrong, short && styles.rowShort]}>
+                <Text style={[styles.cell, styles.labelCell, styles.labelStrong]} numberOfLines={1}>
+                  {pt.roundPoints}
+                </Text>
+                {sides.map((s) => (
+                  <Counted key={s} to={result.sides[s]!.total} from={0} delay={150 + rows.length * step} />
+                ))}
               </Appear>
-            ))}
-            <Appear delay={150 + rows.length * step} style={[styles.row, styles.rowStrong, short && styles.rowShort]}>
-              <Text style={[styles.cell, styles.labelCell, styles.labelStrong]} numberOfLines={1}>
-                {pt.roundPoints}
-              </Text>
-              {sides.map((s) => (
-                <Counted key={s} to={result.sides[s]!.total} from={0} delay={150 + rows.length * step} />
-              ))}
-            </Appear>
-            <Appear
+            </View>
+            <ScorePaper
+              results={view.results}
+              sides={sides}
+              names={sides.map(sideLabel)}
+              totals={sides.map((s) => view.sides[s]!.score)}
+              mine={view.side}
+              winners={over ? winners : []}
+              target={model.tableWinners ? null : view.settings.target}
               delay={150 + (rows.length + 1) * step}
-              style={[styles.row, styles.rowStrong, styles.rowTotal, short && styles.rowShort]}
-            >
-              <Text style={[styles.cell, styles.labelCell, styles.labelStrong]} numberOfLines={1}>
-                {pt.total}
-              </Text>
-              {sides.map((s) => (
-                <Counted
-                  key={s}
-                  to={view.sides[s]!.score}
-                  from={view.sides[s]!.score - result.sides[s]!.total}
-                  delay={150 + (rows.length + 1) * step}
-                  big
-                />
-              ))}
-            </Appear>
+            />
           </View>
           {/* Online, the next round also starts by itself; only the host can start it sooner. */}
           {!over && model.nextRoundIn !== undefined && model.nextRoundIn !== null && (
@@ -176,13 +175,10 @@ export function Results({ model, onHome }: { model: PishpirikTableModel; onHome:
 }
 
 /** A score in the table that counts up from where it was. */
-function Counted({ to, from, delay, big }: { to: number; from: number; delay: number; big?: boolean }) {
+function Counted({ to, from, delay }: { to: number; from: number; delay: number }) {
   const shown = useCountUp(to, from, delay + 150);
   return (
-    <Text
-      style={[styles.cell, styles.value, styles.valueStrong, big && styles.valueBig]}
-      accessibilityLabel={String(to)}
-    >
+    <Text style={[styles.cell, styles.value, styles.valueStrong]} accessibilityLabel={String(to)}>
       {shown}
     </Text>
   );
@@ -231,7 +227,10 @@ const styles = StyleSheet.create({
   ruleLine: { flex: 1, height: 1, backgroundColor: 'rgba(212, 174, 98, 0.4)' },
   ruleMark: { color: ink.brass, fontSize: 8 },
   note: { color: ink.ivoryMuted, fontSize: 13, textAlign: 'center' },
+  scoreArea: { width: '100%', gap: 12 },
+  scoreAreaBeside: { flexDirection: 'row', alignItems: 'center' },
   table: { width: '100%' },
+  tableBeside: { flex: 1.3, width: 'auto' },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -240,7 +239,6 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
   rowStrong: { backgroundColor: 'rgba(212, 174, 98, 0.08)' },
-  rowTotal: { borderBottomWidth: 0, borderRadius: 8, backgroundColor: 'rgba(212, 174, 98, 0.14)' },
   cell: { flex: 1, textAlign: 'center', color: ink.ivory, fontSize: 13 },
   labelCell: { flex: 1.4, textAlign: 'left', color: ink.ivoryMuted, paddingLeft: 6 },
   labelStrong: { color: ink.ivory, fontWeight: '700' },
@@ -248,7 +246,6 @@ const styles = StyleSheet.create({
   mine: { color: ink.brassLight },
   value: { fontWeight: '600' },
   valueStrong: { fontWeight: '800', fontSize: 15 },
-  valueBig: { fontSize: 17, color: ink.brassLight },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 6 },
   disabled: { opacity: 0.5 },
   button: { borderRadius: 12, paddingHorizontal: 22, paddingVertical: 11 },

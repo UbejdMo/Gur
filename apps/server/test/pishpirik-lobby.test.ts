@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { TURN_SECONDS, seededRng } from '@gur/pishpirik';
+import { BOT_NAMES, TURN_SECONDS, seededRng } from '@gur/pishpirik';
 import { LobbyError, realScheduler } from '../src/lobby';
 import { PishpirikLobbies } from '../src/pishpirik/lobbies';
 import { DEFAULT_LOBBY_SETTINGS, PishpirikLobby } from '../src/pishpirik/lobby';
 import type { PishpirikLobbyConfig } from '../src/pishpirik/lobby';
+
+/** Names with every bot's name (one of ours) written as 'bot', so tests do not depend on the shuffle. */
+const named = (names: string[]) => names.map((n) => ((BOT_NAMES as readonly string[]).includes(n) ? 'bot' : n));
 
 /** A Pishpirik lobby on fake time, with a counter for how often it told its players something changed. */
 function makeLobby(config: Partial<PishpirikLobbyConfig> = {}) {
@@ -158,8 +161,9 @@ describe('a Pishpirik lobby: before the game', () => {
       ['Ana', false],
       ['Ben', false],
       ['Cen', false],
-      ['Bot 1', true],
+      [state.members[3]!.name, true],
     ]);
+    expect(BOT_NAMES).toContain(state.members[3]!.name);
     expect(state.game!.players).toHaveLength(4);
     expect(refusal(() => lobby.start(ana))).toBe('This game has already started');
     expect(refusal(() => lobby.setSettings(ana, { target: 101 }))).toBe('The options cannot change during a game');
@@ -621,6 +625,71 @@ describe('playing again at the same table', () => {
   });
 });
 
+describe('the bots and the plis', () => {
+  /** A friends' table of Ana and Ben (and bots for four), its game to 101 played to the end. */
+  function playedTo(lobby: PishpirikLobby, ana: string, ben: string) {
+    for (let i = 0; i < 6000 && lobby.stateFor(ana).game?.status !== 'over'; i++) {
+      const game = lobby.stateFor(ana).game!;
+      const human = [ana, ben].find((id) => lobby.stateFor(id).you === game.current);
+      if (game.status === 'playing' && human) lobby.play(human, lobby.stateFor(human).game!.hand[0]!);
+      else vi.advanceTimersByTime(10);
+    }
+    expect(lobby.stateFor(ana).game!.status).toBe('over');
+  }
+
+  it('the bots go by our names, and keep them from one game to the next at the same table', () => {
+    const { lobby } = makeLobby({ botDelayMs: [10, 10], nextRoundDelayMs: 10 });
+    const ana = lobby.join('Ana');
+    const ben = lobby.join('Ben');
+    lobby.setSettings(ana, { mode: 'four', fillWithBots: true, target: 101 });
+    lobby.start(ana);
+    const bots = lobby
+      .stateFor(ana)
+      .members.filter((m) => m.bot)
+      .map((m) => m.name);
+    expect(bots).toHaveLength(2);
+    for (const name of bots) expect(BOT_NAMES).toContain(name);
+    expect(new Set(bots).size).toBe(2);
+    playedTo(lobby, ana, ben);
+    lobby.next(ana);
+    lobby.start(ana);
+    expect(
+      lobby
+        .stateFor(ana)
+        .members.filter((m) => m.bot)
+        .map((m) => m.name),
+    ).toEqual(bots);
+  });
+
+  it('the winners of a game wear the plis, through Back to the table, until someone beats them', () => {
+    const { lobby } = makeLobby({ botDelayMs: [10, 10], nextRoundDelayMs: 10 });
+    const ana = lobby.join('Ana');
+    const ben = lobby.join('Ben');
+    lobby.setSettings(ana, { target: 101 });
+    expect(lobby.stateFor(ana).plis).toEqual([]);
+    lobby.start(ana);
+    playedTo(lobby, ana, ben);
+    const over = lobby.stateFor(ana);
+    const winners = over.game!.winners.map((side) => over.members[side]!.name);
+    expect(over.plis).toEqual(winners);
+    lobby.next(ana);
+    expect(lobby.stateFor(ben).plis).toEqual(winners);
+    lobby.start(ana);
+    expect(lobby.stateFor(ben).plis).toEqual(winners);
+  });
+
+  it("at a short public table, the round's winner takes the plis", () => {
+    const { lobby } = makeLobby({ open: true, matchWaitMs: 30_000 });
+    const ids = ['Ana', 'Ben'].map((n) => lobby.join(n));
+    vi.advanceTimersByTime(30_000);
+    for (let i = 0; i < 80 && lobby.stateFor(ids[0]!).game!.status === 'playing'; i++) playFirst(lobby, ids);
+    const state = lobby.stateFor(ids[0]!);
+    const totals = state.game!.results.at(-1)!.sides.map((s) => s.total);
+    const best = Math.max(...totals);
+    expect(state.plis).toEqual(state.members.filter((_, seat) => totals[seat] === best).map((m) => m.name));
+  });
+});
+
 describe('teams in a friends lobby (rule 1.2)', () => {
   /** Ana (host) and Ben in a 2v2 lobby with bots for the empty seats. */
   function teamsLobby() {
@@ -643,7 +712,8 @@ describe('teams in a friends lobby (rule 1.2)', () => {
     const { lobby, ana } = teamsLobby();
     lobby.start(ana);
     const state = lobby.stateFor(ana);
-    expect(state.members.map((m) => m.name)).toEqual(['Ana', 'Ben', 'Bot 1', 'Bot 2']);
+    expect(named(state.members.map((m) => m.name))).toEqual(['Ana', 'Ben', 'bot', 'bot']);
+    expect(state.members[2]!.name).not.toBe(state.members[3]!.name);
     expect(state.game!.players.map((p) => p.side)).toEqual([0, 1, 0, 1]);
   });
 
@@ -653,7 +723,7 @@ describe('teams in a friends lobby (rule 1.2)', () => {
     expect(lobby.stateFor(ana).teams).toEqual([0, 0]);
     lobby.start(ana);
     const state = lobby.stateFor(ben);
-    expect(state.members.map((m) => m.name)).toEqual(['Ana', 'Bot 1', 'Ben', 'Bot 2']);
+    expect(named(state.members.map((m) => m.name))).toEqual(['Ana', 'bot', 'Ben', 'bot']);
     expect(state.you).toBe(2);
     expect(state.game!.players[0]!.side).toBe(state.game!.players[2]!.side);
     expect(state.members.filter((m) => m.bot).map((_, i) => state.game!.players[[1, 3][i]!]!.side)).toEqual([1, 1]);
