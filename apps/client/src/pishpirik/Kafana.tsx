@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useId, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { ClipPath, Defs, Ellipse, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import { seatsOf } from '@gur/pishpirik';
 import type { PlayerView } from '@gur/pishpirik';
 import { Card } from './Card';
 import { ink, serif } from './look';
@@ -179,6 +180,106 @@ export function LastCardsPlate({ pt }: { pt: PishpirikStrings }) {
     >
       <Text style={styles.lastCardsTitle}>{pt.lastCards}</Text>
       <Text style={styles.lastCardsHint}>{pt.lastCardsHint}</Text>
+    </Animated.View>
+  );
+}
+
+// ---------- the end of the round ----------
+
+/** How long the last card stays on the table before the results come up. */
+export const ROUND_END_PAUSE_MS = 3000;
+
+/**
+ * When the last card of a round is played, the results wait a moment so everyone sees it: the last
+ * take, a last pishpirik, who gets the cards left on the table. Only for a round watched while it was
+ * played: a table opened on the results (a reload) shows them at once.
+ */
+export function useRoundEndPause(view: PlayerView, ms = ROUND_END_PAUSE_MS): { paused: boolean; reveal: () => void } {
+  const ended = view.status !== 'playing';
+  const [watched, setWatched] = useState<number | null>(null);
+  const [revealed, setRevealed] = useState(false);
+  if (!ended && (watched !== view.roundNumber || revealed)) {
+    setWatched(view.roundNumber);
+    setRevealed(false);
+  }
+  const paused = ended && watched === view.roundNumber && !revealed;
+  useEffect(() => {
+    if (!paused) return;
+    const id = setTimeout(() => setRevealed(true), ms);
+    return () => clearTimeout(id);
+  }, [paused, ms]);
+  return { paused, reveal: () => setRevealed(true) };
+}
+
+/** During that moment: the last take, and where the cards left on the table went. A tap goes on to the score. */
+export function RoundEndPlate({
+  view,
+  names,
+  pt,
+  cardWidth,
+  onDone,
+}: {
+  view: PlayerView;
+  names: readonly string[];
+  pt: PishpirikStrings;
+  cardWidth: number;
+  onDone: () => void;
+}) {
+  const [rise] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.timing(rise, {
+      toValue: 1,
+      duration: 420,
+      delay: 350,
+      easing: Easing.out(Easing.back(1.6)),
+      useNativeDriver: native,
+    }).start();
+  }, [rise]);
+  const who = (seat: number) => (seat === view.seat ? pt.you : names[seat]!);
+  const last = view.lastPlay;
+  const left = view.leftovers ?? null;
+  const takers = left
+    ? seatsOf(view.settings.mode, left.side)
+        .map((seat) => (seat === view.seat ? pt.youObject : names[seat]!))
+        .join(' & ')
+    : '';
+  const line = last && last.takenCount > 0 ? pt.lastTake(who(last.seat)) : null;
+  return (
+    <Animated.View
+      style={[
+        styles.lastCards,
+        styles.roundEnd,
+        {
+          opacity: rise,
+          transform: [{ scale: rise.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }],
+        },
+      ]}
+      testID="round-end"
+    >
+      <Pressable
+        onPress={onDone}
+        accessibilityRole="button"
+        accessibilityLabel={pt.toScore}
+        style={styles.roundEndPress}
+      >
+        <Text style={styles.lastCardsTitle} accessibilityLiveRegion="polite">
+          {pt.roundEnds}
+        </Text>
+        {line && <Text style={styles.lastCardsHint}>{line}</Text>}
+        {left && (
+          <>
+            <Text style={styles.lastCardsHint} testID="leftovers">
+              {pt.leftoversTo(left.cards.length, takers)}
+            </Text>
+            <View style={styles.leftoverCards}>
+              {left.cards.slice(-6).map((id, i) => (
+                <Card key={id} id={id} width={cardWidth} style={{ marginLeft: i === 0 ? 0 : -cardWidth * 0.45 }} />
+              ))}
+            </View>
+          </>
+        )}
+        <Text style={styles.roundEndTap}>{pt.toScore}</Text>
+      </Pressable>
     </Animated.View>
   );
 }
@@ -402,6 +503,17 @@ export function QuickCut({
 
 const styles = StyleSheet.create({
   plis: { position: 'absolute', zIndex: 3 },
+  roundEnd: { zIndex: 16 },
+  roundEndPress: { alignItems: 'center', gap: 4 },
+  leftoverCards: { flexDirection: 'row', marginTop: 4 },
+  roundEndTap: {
+    color: ink.brassLight,
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+    marginTop: 2,
+    opacity: 0.85,
+  },
   lastCards: {
     position: 'absolute',
     alignSelf: 'center',

@@ -98,7 +98,7 @@ const en: RulebookText = {
       title: 'Modes and options',
       bullets: [
         '1 v 1, three or four players each for themselves, or 2 v 2: partners sit opposite each other, and their cards and points count together.',
-        'Rrëzimi (1 v 1 and 2 v 2): at the end of the round, pishpiriks knock each other down one for one. If you made 3 and your opponent 1, you keep 2. Jack pishpiriks only knock down jack pishpiriks.',
+        'Rrëzimi (1 v 1 and 2 v 2): when you make a pishpirik and your opponent has one standing, they knock each other down right there: neither counts, and both cards are turned face down. If you make 3 and your opponent 1, you keep 2. Jack pishpiriks only knock down jack pishpiriks.',
         'Online, a turn lasts 15 seconds. If your time runs out, the game plays the best card it can find for you.',
       ],
     },
@@ -202,7 +202,7 @@ const sq: RulebookText = {
       title: 'Mënyrat dhe opsionet',
       bullets: [
         '1 kundër 1, tre ose katër lojtarë secili për vete, ose 2 kundër 2: shokët ulen përballë, dhe letrat e pikët e tyre numërohen bashkë.',
-        'Rrëzimi (1 kundër 1 dhe 2 kundër 2): në fund të raundit, pishpirikat rrëzojnë njëri-tjetrin një për një. Nëse ti bëre 3 dhe kundërshtari 1, të mbeten 2. Pishpirikat me xhandar rrëzojnë vetëm pishpirika me xhandar.',
+        'Rrëzimi (1 kundër 1 dhe 2 kundër 2): kur bën pishpirik dhe kundërshtari ka një në këmbë, rrëzojnë njëri-tjetrin aty për aty: asnjëri nuk numërohet, dhe të dyja letrat kthehen përmbys. Nëse ti bën 3 dhe kundërshtari 1, të mbeten 2. Pishpirikat me xhandar rrëzojnë vetëm pishpirika me xhandar.',
         'Online, një radhë zgjat 15 sekonda. Nëse të mbaron koha, loja hedh për ty letrën më të mirë që gjen.',
       ],
     },

@@ -64,6 +64,17 @@ const en = {
   cuts: (name: string) => `${name} cuts the deck`,
   /** The hidden cards, just taken. */
   onlyYourSide: 'Only your side sees them',
+  /** Rrëzimi on the spot: the stamp on a pishpirik that knocks one down. */
+  knockStamp: 'Rrëzim!',
+  knockBoth: 'Both pishpiriks are knocked down',
+  /** The moment between the last card and the results. */
+  roundEnds: 'The round is over',
+  lastTake: (who: string) => `Last take: ${who}`,
+  /** "you" as the one something goes to. */
+  youObject: 'you',
+  leftoversTo: (n: number, who: string) =>
+    n === 1 ? `The card left on the table goes to ${who}` : `The ${n} cards left on the table go to ${who}`,
+  toScore: 'Tap for the score',
   /** What the bots say now and then, over their place. */
   botLines: {
     pishpirik: ['Pishpirik!', 'Ha! Did you see that?', 'That is how it is played!'],
@@ -227,6 +238,14 @@ const sq: PishpirikStrings = {
   youCut: 'E preve pakon',
   cuts: (name) => `${name} e pret pakon`,
   onlyYourSide: 'I sheh vetëm ana jote',
+  knockStamp: 'Rrëzim!',
+  knockBoth: 'Rrëzohen të dy pishpirikët',
+  roundEnds: 'Raundi mbaroi',
+  lastTake: (who) => `Marrja e fundit: ${who}`,
+  youObject: 'ti',
+  leftoversTo: (n, who) =>
+    n === 1 ? `Letra që mbeti në tavolinë shkon te ${who}` : `${n} letrat që mbetën në tavolinë shkojnë te ${who}`,
+  toScore: 'Prek për hesapin',
   botLines: {
     pishpirik: ['Pishpirik, ore!', 'Hë, more djalë…', 'Kështu luhet!'],
     theirPishpirik: ['Të lumtë dora…', 'Fat ke pasur!', 'Hmm, e dija unë.'],

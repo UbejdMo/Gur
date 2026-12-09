@@ -100,6 +100,8 @@ describe('the score on paper', () => {
     await render(<Harness game={() => lastTrick()} />);
     await play('7 of spades');
     await act(() => jest.advanceTimersByTime(1000));
+    // a tap goes on to the score without waiting
+    await fireEvent.press(screen.getByRole('button', { name: en.toScore }));
     const paper = within(screen.getByTestId('score-paper'));
     expect(paper.getByText(en.scoreSheet)).toBeOnTheScreen();
     expect(paper.getByText('to 121')).toBeOnTheScreen();
@@ -114,6 +116,7 @@ describe('the score on paper', () => {
     expect(screen.queryByTestId('plis')).toBeNull();
     await play('7 of spades');
     await act(() => jest.advanceTimersByTime(1000));
+    await act(() => jest.advanceTimersByTime(3000));
     const results = within(screen.getByTestId('results'));
     expect(results.getByRole('header', { name: 'You win!' })).toBeOnTheScreen();
     expect(results.getAllByTestId('circled')).toHaveLength(1);
@@ -162,5 +165,57 @@ describe('the table at the kafana', () => {
     await play('9 of spades');
     await act(() => jest.advanceTimersByTime(1000)); // the bot takes 6 cards with the hidden ones
     expect(screen.getByText(new RegExp(en.botLines.bigTake.join('|')))).toBeOnTheScreen();
+  });
+
+  it('rrëzimi on the spot: the banner says so, and both pishpirik cards turn face down', async () => {
+    // The bot already has a pishpirik (on 7S); the pile is a lone 5C for your 5H.
+    const game = fixed();
+    const knock: Game = {
+      ...game,
+      round: {
+        ...game.round,
+        cards: { ...game.round.cards, hidden: [], pile: [c('5C')] },
+        lastCapture: 1,
+        pishpiriks: [0, 1],
+        pishpirikCards: [[], [{ card: c('7S'), kind: 'normal' }]],
+      },
+    };
+    await render(<Harness game={() => knock} />);
+    expect(screen.getByTestId('pishpiriks-1')).toBeOnTheScreen();
+    await play('5 of hearts');
+    expect(screen.getByTestId('knocked-down')).toHaveTextContent(new RegExp(en.knockStamp));
+    expect(screen.queryByTestId('pishpiriks-0')).toBeNull();
+    expect(screen.queryByTestId('pishpiriks-1')).toBeNull();
+    expect(screen.queryByTestId('pishpirik-card-0')).toBeNull();
+    expect(screen.getByTestId('knocked-card-0')).toBeOnTheScreen();
+    expect(screen.getByTestId('knocked-card-1')).toBeOnTheScreen();
+  });
+
+  it('a table opened on the results shows them at once', async () => {
+    const game = lastTrick();
+    const played: Game = {
+      ...game,
+      round: { ...game.round, status: 'over', cards: { ...game.round.cards, hands: [[], []] } },
+      status: 'roundOver',
+      results: [
+        {
+          voided: false,
+          sides: [0, 1].map(() => ({
+            cards: 0,
+            cardPoints: 0,
+            majority: 0,
+            pishpiriks: 0,
+            jackPishpiriks: 0,
+            cancelledPishpiriks: 0,
+            cancelledJackPishpiriks: 0,
+            pishpirikPoints: 0,
+            total: 0,
+          })),
+        },
+      ],
+    };
+    await render(<Harness game={() => played} />);
+    expect(screen.queryByTestId('round-end')).toBeNull();
+    expect(screen.getByTestId('results')).toBeOnTheScreen();
   });
 });

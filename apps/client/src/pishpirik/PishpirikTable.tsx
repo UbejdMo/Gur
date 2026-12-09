@@ -23,12 +23,14 @@ import {
   FlipIn,
   DeckCut,
   LastCardsPlate,
+  RoundEndPlate,
   Plis,
   QuickCut,
   useBotLines,
   useDealRitual,
   useDealing,
   useLastCards,
+  useRoundEndPause,
 } from './Kafana';
 import { useTableFeel } from './useTableFeel';
 import { Results } from './Results';
@@ -59,12 +61,14 @@ function tilt(id: CardId): number {
   return (((id * 37) % 7) - 3) * 0.6;
 }
 
-type PishpirikEvent = { id: number; kind: PishpirikKind; seat: number };
+type PishpirikEvent = { id: number; kind: PishpirikKind; seat: number; knocked: boolean };
 
 /** The latest pishpirik, kept for a moment after it happens even as play goes on. */
 function usePishpirikMoment(model: PishpirikTableModel, ms: number): PishpirikEvent | null {
   const last = model.view.lastPlay;
-  const event = last?.pishpirik ? { id: model.moves, kind: last.pishpirik, seat: last.seat } : null;
+  const event = last?.pishpirik
+    ? { id: model.moves, kind: last.pishpirik, seat: last.seat, knocked: last.knockedDown === true }
+    : null;
   const [seen, setSeen] = useState(-1);
   const [active, setActive] = useState<PishpirikEvent | null>(null);
   // A new pishpirik: remember it while rendering, so it stays up after the next card is played.
@@ -107,6 +111,7 @@ function TableInRoundDesign({ model, onLeave }: Props) {
   // The deck is cut before every round; against the bots the table waits for it.
   const ritual = useDealRitual(model);
   const lastCards = useLastCards(view);
+  const roundEnd = useRoundEndPause(view);
   const botSpeech = useBotLines(model, pt);
   // A card from your hand in the air: the felt lights up where it can be dropped.
   const [lifted, setLifted] = useState(false);
@@ -240,6 +245,15 @@ function TableInRoundDesign({ model, onLeave }: Props) {
           <PishpirikBanner moment={moment} model={model} pt={pt} />
           <HiddenCards model={model} pt={pt} short={short} />
           {lastCards && <LastCardsPlate pt={pt} />}
+          {roundEnd.paused && (
+            <RoundEndPlate
+              view={view}
+              names={names}
+              pt={pt}
+              cardWidth={Math.round(handWidth * 0.32)}
+              onDone={roundEnd.reveal}
+            />
+          )}
           {ritual && !ritual.holding && (
             <QuickCut ritual={ritual} width={Math.round(handWidth * 0.4)} names={names} you={view.seat} pt={pt} />
           )}
@@ -286,7 +300,9 @@ function TableInRoundDesign({ model, onLeave }: Props) {
           <Hand model={model} cardWidth={handWidth} pt={pt} onDrop={dropCard} onLift={setLifted} />
         </View>
 
-        {(view.status === 'roundOver' || view.status === 'over') && <Results model={model} onHome={onLeave} />}
+        {(view.status === 'roundOver' || view.status === 'over') && !roundEnd.paused && (
+          <Results model={model} onHome={onLeave} />
+        )}
         {confirmLeave && (
           <View style={styles.overlay}>
             <Pop from={0.9} style={styles.dialog}>
@@ -1148,9 +1164,27 @@ function PishpirikBanner({
         testID="pishpirik-banner"
       >
         <Text style={styles.bannerTitle}>{jack ? pt.jackPishpirik : pt.pishpirik}</Text>
-        <Text style={styles.bannerSub}>
+        <Text style={[styles.bannerSub, moment.knocked && styles.bannerStruck]}>
           {who} · +{jack ? JACK_PISHPIRIK_POINTS : PISHPIRIK_POINTS}
         </Text>
+        {/* Rrëzimi on the spot (rule 12.5): it meets one of the other side's, and both fall. */}
+        {moment.knocked && (
+          <Animated.View
+            style={[
+              styles.stamp,
+              {
+                transform: [
+                  { rotate: '-9deg' },
+                  { scale: scale.interpolate({ inputRange: [0.6, 1], outputRange: [2.2, 1] }) },
+                ],
+              },
+            ]}
+            testID="knocked-down"
+          >
+            <Text style={styles.stampTitle}>{pt.knockStamp}</Text>
+            <Text style={styles.stampSub}>{pt.knockBoth}</Text>
+          </Animated.View>
+        )}
       </Animated.View>
     </View>
   );
@@ -1487,6 +1521,19 @@ const styles = StyleSheet.create({
     textShadowRadius: 0,
   },
   bannerSub: { color: '#5A4210', fontWeight: '800', fontSize: 15, letterSpacing: 0.5 },
+  bannerStruck: { textDecorationLine: 'line-through', opacity: 0.7 },
+  stamp: {
+    marginTop: 6,
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 4,
+    borderRadius: 6,
+    borderWidth: 2.5,
+    borderColor: '#C0352B',
+    backgroundColor: 'rgba(40, 6, 4, 0.55)',
+  },
+  stampTitle: { color: '#FF6B5E', fontSize: 22, fontWeight: '900', letterSpacing: 1.5, fontFamily: serif },
+  stampSub: { color: '#FFD9D3', fontSize: 12, fontWeight: '700' },
 });
 
 export const tableStyles = styles;
