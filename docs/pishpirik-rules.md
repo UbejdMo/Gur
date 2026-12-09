@@ -110,7 +110,7 @@ Rules marked **(option)** are chosen before the game (see section 14). Everythin
 
 10.5. **(option)** The last card played in the round can make a pishpirik when the option "Last card counts as pishpirik" is on (the default). When it is off, that capture is an ordinary capture.
 
-10.6. The card a pishpirik was made on (the lone card that was taken) is laid face up and crosswise under the captured cards of the side that made it, so every player can see which pishpiriks each side has. They stay there until the round ends.
+10.6. The card a pishpirik was made on (the lone card that was taken) is laid face up and crosswise under the captured cards of the side that made it, so every player can see which pishpiriks each side has. They stay there until the round ends; a pishpirik knocked down by rrëzimi (12.5) is turned face down.
 
 **Examples.**
 
@@ -146,20 +146,21 @@ Rules marked **(option)** are chosen before the game (see section 14). Everythin
 
 12.2. **Majority**: the side that captured the most cards gets **3 points**. If two or more sides tie for the most cards, nobody gets them. (With two sides this means 27 cards or more; at 26 to 26 nobody gets the 3.)
 
-12.3. **Pishpiriks**: 10 points each, 15 for each jack pishpirik (section 10), after rrëzimi when it is on (12.5).
+12.3. **Pishpiriks**: 10 points each, 15 for each jack pishpirik (section 10), for each one still standing (not knocked down by rrëzimi, 12.5).
 
 12.4. A side's points for the round are its card points, plus the majority, plus its pishpiriks. Without pishpiriks, a round gives out 25 points in total.
 
 12.5. **(option) Rrëzimi** (pishpiriks knock each other down), on by default, only in 1v1 and 2v2:
 
-- It is applied at the end of the round, before the points are added.
-- Normal pishpiriks cancel each other one for one: if one side made 3 and the other 1, the first keeps 2 and the other 0.
-- Jack pishpiriks only cancel jack pishpiriks, in the same way. A jack pishpirik never cancels a normal one, and the other way round.
+- It happens on the spot: when a side makes a pishpirik while the other side has one of the same kind standing, the two knock each other down right there. Neither counts any more, and both cards are turned face down (10.6).
+- So normal pishpiriks cancel each other one for one: if one side makes 3 and the other 1, the first keeps 2 and the other 0, whatever the order they were made in.
+- Jack pishpiriks only knock down jack pishpiriks, in the same way. A jack pishpirik never knocks down a normal one, and the other way round.
+- A pishpirik made when the other side has none standing stays up, until the other side makes one.
 - In the modes with 3 or 4 players each for themselves, the option is not offered, and every pishpirik counts.
 
 **Example (1v1, rrëzimi off).** You capture 29 cards with 13 card points and make 1 pishpirik: 13 + 3 + 10 = 26. Your opponent captures 23 cards with 9 card points and makes 1 jack pishpirik: 9 + 15 = 24.
 
-**Example (1v1, rrëzimi on).** You made 3 pishpiriks and 1 jack pishpirik; your opponent made 1 pishpirik. You keep 2 pishpiriks and the jack pishpirik (20 + 15 = 35); your opponent keeps none.
+**Example (1v1, rrëzimi on).** You make a pishpirik. Later your opponent makes one: both are knocked down at once. Then you make 2 more pishpiriks and 1 jack pishpirik. At the end you have 2 pishpiriks and the jack pishpirik standing (20 + 15 = 35); your opponent has none.
 
 ## 13. End of the game
 

@@ -7,6 +7,7 @@
 import type { CardId } from './cards';
 import type { Game } from './game';
 import type { PishpirikCard, PishpirikKind } from './round';
+import { standingPishpiriks } from './score';
 import type { RoundScore } from './score';
 import { sideOf } from './settings';
 import type { Settings } from './settings';
@@ -21,11 +22,11 @@ export interface SeatView {
 export interface SideView {
   /** Their total score in the game (rule 16.3). */
   score: number;
-  /** Cards captured this round, and pishpiriks made, live (rule 16.5). */
+  /** Cards captured this round, and pishpiriks standing (not knocked down by rrëzimi), live (rule 16.5). */
   captured: number;
   pishpiriks: number;
   jackPishpiriks: number;
-  /** The card of each pishpirik, face up under the side's captured cards for everyone to see (rule 10.6). */
+  /** The card of each pishpirik under the side's captured cards for everyone to see (rule 10.6), `knocked` once rrëzimi took it. */
   pishpirikCards: PishpirikCard[];
 }
 
@@ -38,6 +39,8 @@ export interface PlayView {
   takenCount: number;
   tookHidden: boolean;
   pishpirik: PishpirikKind | null;
+  /** The pishpirik knocked down one of the other side's on the spot (rule 12.5). */
+  knockedDown?: boolean;
 }
 
 export interface PlayerView {
@@ -63,6 +66,8 @@ export interface PlayerView {
   /** Whether the viewer may press "Show opponents" now. */
   canShowHidden: boolean;
   lastPlay: PlayView | null;
+  /** The cards left on the pile when the round ended, and the side that took them (rule 11.2). */
+  leftovers?: { side: number; cards: CardId[] } | null;
   status: Game['status'];
   /** Round results, with card points, only once a round is over (rule 16.6). */
   results: RoundScore[];
@@ -75,6 +80,7 @@ export function playerView(game: Game, seat: number): PlayerView {
   const taken = round.hiddenTaken;
   const seesHidden = taken !== null && (taken.side === side || taken.shown);
   const last = round.lastPlay;
+  const standing = standingPishpiriks(round);
   return {
     settings,
     seat,
@@ -87,8 +93,8 @@ export function playerView(game: Game, seat: number): PlayerView {
     sides: game.scores.map((score, s) => ({
       score,
       captured: round.captured[s]!.length,
-      pishpiriks: round.pishpiriks[s]!,
-      jackPishpiriks: round.jackPishpiriks[s]!,
+      pishpiriks: standing.pishpiriks[s]!,
+      jackPishpiriks: standing.jackPishpiriks[s]!,
       pishpirikCards: round.pishpirikCards[s]!.map((p) => ({ ...p })),
     })),
     roundNumber: game.roundNumber,
@@ -112,7 +118,9 @@ export function playerView(game: Game, seat: number): PlayerView {
       takenCount: last.taken.length,
       tookHidden: last.tookHidden,
       pishpirik: last.pishpirik,
+      knockedDown: last.knockedDown ?? false,
     },
+    leftovers: round.leftovers && { side: round.leftovers.side, cards: [...round.leftovers.cards] },
     status: game.status,
     results: game.results,
     winners: game.winners,

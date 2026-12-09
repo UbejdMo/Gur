@@ -56,3 +56,8 @@ export function checkSettings(settings: Settings): Settings {
   }
   return settings;
 }
+
+/** Whether rrëzimi applies to these settings: on, and only in 1v1 and teams (rule 12.5). */
+export function rrezimiApplies(settings: Settings): boolean {
+  return settings.rrezimi && rrezimiAllowed(settings.mode);
+}

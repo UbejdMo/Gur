@@ -56,7 +56,7 @@ export interface PishpirikLobbyConfig {
   botDelayMs?: readonly [number, number];
   /** How long before the game plays for a player who has left, or whose app dropped, while others wait. */
   awayDelayMs?: number;
-  /** How long the results stay up before the next round starts by itself. */
+  /** How long after a round ends before the next one starts by itself (the app first leaves the last card on the table for 3 s). */
   nextRoundDelayMs?: number;
   /** A public table ("Play online"), as in Gur: no leader, no bots, it starts by itself. */
   open?: boolean;
@@ -142,7 +142,8 @@ export class PishpirikLobby {
     this.length = this.isOpen && config.length !== 'full' ? 'short' : 'full';
     this.botDelayMs = config.botDelayMs ?? [1500, 4000];
     this.awayDelayMs = config.awayDelayMs ?? 1500;
-    this.nextRoundDelayMs = config.nextRoundDelayMs ?? 12_000;
+    // The app lets the last card sit on the table for 3 seconds before the results: 12 left for the score.
+    this.nextRoundDelayMs = config.nextRoundDelayMs ?? 15_000;
     this.emptySince = config.scheduler.now();
     this.botNames = shuffle(BOT_NAMES, config.rng);
   }

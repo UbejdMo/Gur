@@ -5,8 +5,7 @@ import { ACE, JACK, KING, QUEEN, getCard } from './cards';
 import type { CardId } from './cards';
 import { RuleError } from './errors';
 import type { Round } from './round';
-import { rrezimiAllowed } from './settings';
-import type { Settings } from './settings';
+import { rrezimiApplies } from './settings';
 
 export const PISHPIRIK_POINTS = 10;
 export const JACK_PISHPIRIK_POINTS = 15;
@@ -45,15 +44,25 @@ export interface RoundScore {
   voided: boolean;
 }
 
-/** Whether rrëzimi applies to these settings: on, and only in 1v1 and teams (rule 12.5). */
-export function rrezimiApplies(settings: Settings): boolean {
-  return settings.rrezimi && rrezimiAllowed(settings.mode);
-}
-
 /** Two sides' counts after cancelling one for one (rule 12.5). */
 function cancel(counts: number[]): number[] {
   const [a = 0, b = 0] = counts;
   return [Math.max(0, a - b), Math.max(0, b - a)];
+}
+
+/**
+ * The pishpiriks each side has standing, the ones rrëzimi has not knocked down (rule 12.5). They are
+ * knocked down on the spot, one for one, so this is the made ones less what the other side made.
+ */
+export function standingPishpiriks(round: Pick<Round, 'settings' | 'pishpiriks' | 'jackPishpiriks'>): {
+  pishpiriks: number[];
+  jackPishpiriks: number[];
+} {
+  const rrezimi = rrezimiApplies(round.settings);
+  return {
+    pishpiriks: rrezimi ? cancel(round.pishpiriks) : [...round.pishpiriks],
+    jackPishpiriks: rrezimi ? cancel(round.jackPishpiriks) : [...round.jackPishpiriks],
+  };
 }
 
 export function scoreRound(round: Round): RoundScore {
@@ -61,9 +70,7 @@ export function scoreRound(round: Round): RoundScore {
   const counts = round.captured.map((cs) => cs.length);
   const most = Math.max(...counts);
   const majoritySide = counts.filter((n) => n === most).length === 1 ? counts.indexOf(most) : -1; // rule 12.2
-  const rrezimi = rrezimiApplies(round.settings);
-  const pishpiriks = rrezimi ? cancel(round.pishpiriks) : round.pishpiriks;
-  const jackPishpiriks = rrezimi ? cancel(round.jackPishpiriks) : round.jackPishpiriks;
+  const { pishpiriks, jackPishpiriks } = standingPishpiriks(round);
 
   const sides = round.captured.map((cards, side): SideScore => {
     const p = pishpiriks[side]!;

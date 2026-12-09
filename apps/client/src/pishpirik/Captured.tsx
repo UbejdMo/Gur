@@ -48,22 +48,27 @@ export function CapturedPile({
       testID={`captured-pile-${side}`}
     >
       {pishpiriks.map((p, i) => (
+        // Knocked down by rrëzimi (rule 12.5): turned face down where it lies, with a little jolt.
         <Pop
-          key={`${p.card}`}
-          from={2.2}
+          key={`${p.card}${p.knocked ? '-down' : ''}`}
+          from={p.knocked ? 1.25 : 2.2}
           style={{
             position: 'absolute',
             left: crossCenterX - cardW / 2,
             top: crossTop(i) + shift,
           }}
         >
-          <Card
-            id={p.card}
-            width={cardW}
-            rotate={90 + (i % 2 ? -4 : 3)}
-            style={p.kind === 'jack' ? styles.jackGlow : styles.glow}
-            testID={`pishpirik-card-${side}`}
-          />
+          {p.knocked ? (
+            <Card width={cardW} rotate={90 + (i % 2 ? -9 : 8)} style={styles.knocked} testID={`knocked-card-${side}`} />
+          ) : (
+            <Card
+              id={p.card}
+              width={cardW}
+              rotate={90 + (i % 2 ? -4 : 3)}
+              style={p.kind === 'jack' ? styles.jackGlow : styles.glow}
+              testID={`pishpirik-card-${side}`}
+            />
+          )}
         </Pop>
       ))}
       {layers === 0 ? (
@@ -119,6 +124,7 @@ function Chip({ label, count, testID }: { label: string; count: number; testID?:
 
 const styles = StyleSheet.create({
   box: { position: 'relative' },
+  knocked: { opacity: 0.85 },
   empty: {
     position: 'absolute',
     left: 0,

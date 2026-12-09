@@ -75,6 +75,7 @@ describe('what a player can see', () => {
       takenCount: 5,
       tookHidden: true,
       pishpirik: null,
+      knockedDown: false,
     });
     expect(playerView(taken, 0).lastPlay?.taken).toEqual(cs('2C 3C 4C 7H 7S'));
     const v1 = playerView(taken, 1);

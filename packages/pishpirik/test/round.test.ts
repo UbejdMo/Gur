@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_SETTINGS,
+  MODES,
   RuleError,
   captures,
   dealerAfter,
@@ -9,8 +10,10 @@ import {
   playCard,
   playerCountOf,
   randomNewRound,
+  scoreRound,
   seededRng,
   showHidden,
+  standingPishpiriks,
 } from '../src';
 import type { CardId, Mode, Round, RoundCards, Settings } from '../src';
 import { c, cs, makeDeck } from './helpers';
@@ -265,6 +268,76 @@ describe('pishpirik', () => {
   });
 });
 
+describe('rrëzimi on the spot', () => {
+  /** The pile is empty after an earlier capture; seat 0 plays first. */
+  const cleared = (hands: string[], more: Partial<Settings> = {}) =>
+    at(round('1v1', '2C 3C 4C 7H', hands, more), { pile: [], hidden: [] }, { lastCapture: 1 });
+  /** Seat 1 makes a pishpirik on 7S, seat 0 takes QH KD with KS, seat 1 throws its third card alone, seat 0 plays its fourth. */
+  const both = (last: string, third: string, more: Partial<Settings> = {}) =>
+    play(
+      cleared([`7S QH KS ${last}`, `7D KD ${third} 6C`], more),
+      [0, '7S'],
+      [1, '7D'],
+      [0, 'QH'],
+      [1, 'KD'],
+      [0, 'KS'],
+      [1, third],
+      [0, last],
+    );
+
+  it('rule 12.5: a pishpirik knocks down one of the other side has, right when it is made, and falls with it', () => {
+    const r = both('5H', '5C');
+    expect(r.lastPlay).toMatchObject({ seat: 0, pishpirik: 'normal', knockedDown: true });
+    expect(r.pishpirikCards).toEqual([
+      [{ card: c('5C'), kind: 'normal', knocked: true }],
+      [{ card: c('7S'), kind: 'normal', knocked: true }],
+    ]);
+    // both were made, neither stands
+    expect(r.pishpiriks).toEqual([1, 1]);
+    expect(standingPishpiriks(r).pishpiriks).toEqual([0, 0]);
+  });
+
+  it('rule 12.5: the first pishpirik stands until the other side makes one', () => {
+    const r = play(cleared(['7S QH KS 5H', '7D KD 5C 6C']), [0, '7S'], [1, '7D']);
+    expect(r.lastPlay?.knockedDown).toBe(false);
+    expect(r.pishpirikCards[1]).toEqual([{ card: c('7S'), kind: 'normal' }]);
+    expect(standingPishpiriks(r).pishpiriks).toEqual([0, 1]);
+  });
+
+  it('rule 12.5: a jack pishpirik does not knock down a normal one', () => {
+    const r = both('JH', 'JC');
+    expect(r.lastPlay).toMatchObject({ pishpirik: 'jack', knockedDown: false });
+    expect(r.pishpirikCards).toEqual([[{ card: c('JC'), kind: 'jack' }], [{ card: c('7S'), kind: 'normal' }]]);
+    expect(standingPishpiriks(r)).toEqual({ pishpiriks: [0, 1], jackPishpiriks: [1, 0] });
+  });
+
+  it('rule 12.5: with rrëzimi off nothing is knocked down', () => {
+    const r = both('5H', '5C', { rrezimi: false });
+    expect(r.lastPlay?.knockedDown).toBe(false);
+    expect(r.pishpirikCards.flat().some((p) => p.knocked)).toBe(false);
+    expect(standingPishpiriks(r).pishpiriks).toEqual([1, 1]);
+  });
+
+  it('rule 12.5: what stands at the end is what the score counts, in every mode', () => {
+    for (const mode of MODES) {
+      for (let seed = 1; seed <= 25; seed++) {
+        const rng = seededRng(seed);
+        let r = randomNewRound(settings(mode), seed % playerCountOf(mode), rng);
+        while (r.status === 'playing') {
+          const hand = r.cards.hands[r.current]!;
+          r = playCard(r, r.current, hand[Math.floor(rng() * hand.length)]!);
+        }
+        const scored = scoreRound(r);
+        r.pishpirikCards.forEach((cards, side) => {
+          const up = (kind: string) => cards.filter((p) => p.kind === kind && !p.knocked).length;
+          expect(up('normal')).toBe(scored.sides[side]!.pishpiriks);
+          expect(up('jack')).toBe(scored.sides[side]!.jackPishpiriks);
+        });
+      }
+    }
+  });
+});
+
 describe('the end of a round', () => {
   it('rule 6.2: when every hand is empty the next deal comes by itself, and play goes on from the first player', () => {
     let r = base();
@@ -299,7 +372,15 @@ describe('the end of a round', () => {
     expect(end.voided).toBe(false);
     expect(end.cards.pile).toEqual([]);
     expect(end.captured[0]).toEqual(cs('9H 7H 7S 5D'));
+    expect(end.leftovers).toEqual({ side: 0, cards: cs('5D') });
     expect(() => playCard(end, 0, c('5D'))).toThrow('The round is over');
+    // when the last card captures, nothing is left over
+    expect(
+      play(
+        at(base(), { pile: cs('9H'), hidden: [], stock: [], hands: [[], [c('9D')]] }, { current: 1, lastCapture: 0 }),
+        [1, '9D'],
+      ).leftovers,
+    ).toBeNull();
     expect(dealerAfter(end)).toBe(0);
   });
 

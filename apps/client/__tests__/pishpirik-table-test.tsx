@@ -180,6 +180,14 @@ describe('the Pishpirik table', () => {
     await fireEvent.press(screen.getByRole('button', { name: '7 of spades' }));
     await fireEvent.press(screen.getByRole('button', { name: '7 of spades' }));
     await act(() => jest.advanceTimersByTime(1000));
+    // the last card stays on the table a moment: the last take, and where the card left over went
+    expect(screen.queryByTestId('results')).toBeNull();
+    const end = within(screen.getByTestId('round-end'));
+    expect(end.queryByText(/Last take/)).toBeNull(); // the last card took nothing
+    expect(end.getByTestId('leftovers')).toHaveTextContent('The card left on the table goes to you');
+    expect(end.getByLabelText('5 of diamonds')).toBeOnTheScreen();
+    await act(() => jest.advanceTimersByTime(3000));
+    expect(screen.queryByTestId('round-end')).toBeNull();
     const results = within(screen.getByTestId('results'));
     expect(results.getByRole('header', { name: 'Round 1 is over' })).toBeOnTheScreen();
     expect(results.getByText('Most cards')).toBeOnTheScreen();
