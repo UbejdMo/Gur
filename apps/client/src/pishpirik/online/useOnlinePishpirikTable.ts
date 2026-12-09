@@ -138,6 +138,8 @@ export function useOnlinePishpirikTable(
     canAdvance: isPublic ? oneRound || view.status === 'over' : host || view.status === 'over',
     nextRoundIn,
     playAgainLabel: isPublic ? pt.newTable : pt.backToLobby,
+    bots: lobby.members.map((m) => m.bot),
+    plis: lobby.members.flatMap((m, seat) => ((lobby.plis ?? []).includes(m.name) ? [seat] : [])),
     rematch:
       isPublic && (view.status === 'over' || (oneRound && view.status === 'roundOver')) ? rematchOf(lobby) : null,
     tableWinners: oneRound && view.status !== 'playing' ? roundWinners(view) : null,

@@ -22,6 +22,9 @@ import {
   playerCountOf,
   playerView,
   showHiddenCards,
+  BOT_NAMES,
+  shuffle,
+  sideOf,
   timeoutMove,
 } from '@gur/pishpirik';
 import type { CardId, Game, Mode, Rng } from '@gur/pishpirik';
@@ -104,6 +107,12 @@ export class PishpirikLobby {
   private hostId: string | null = null;
   /** A public table whose game is over: who asked for a rematch (member ids). */
   private rematchVotes = new Set<string>();
+  /** The bots' names at this table, in the order bots take them: the same in every game here. */
+  private readonly botNames: string[];
+  /** Who won the last game here (names): the plis. */
+  private plis: string[] = [];
+  /** Whether this game's winners have their plis already. */
+  private crowned = false;
   private settings: PishpirikLobbySettings = { ...DEFAULT_LOBBY_SETTINGS };
   private game: Game | null = null;
 
@@ -135,6 +144,7 @@ export class PishpirikLobby {
     this.awayDelayMs = config.awayDelayMs ?? 1500;
     this.nextRoundDelayMs = config.nextRoundDelayMs ?? 12_000;
     this.emptySince = config.scheduler.now();
+    this.botNames = shuffle(BOT_NAMES, config.rng);
   }
 
   // ---------- who is here ----------
@@ -314,6 +324,25 @@ export class PishpirikLobby {
     this.rematchIfAgreed();
   }
 
+  /**
+   * The game is over (the one round of a short public game, or a side past the target): its
+   * winners take the plis from whoever had it. A tie shares it.
+   */
+  private crown(): void {
+    const game = this.game;
+    if (!game || this.crowned) return;
+    const short = game.status === 'roundOver' && this.isOpen && this.length === 'short';
+    if (game.status !== 'over' && !short) return;
+    this.crowned = true;
+    let sides = game.winners;
+    if (short) {
+      const totals = game.results.at(-1)?.sides.map((s) => s.total) ?? [];
+      const best = Math.max(...totals);
+      sides = totals.flatMap((t, side) => (t === best ? [side] : []));
+    }
+    this.plis = this.members.filter((_, seat) => sides.includes(sideOf(game.settings.mode, seat))).map((m) => m.name);
+  }
+
   /** Everyone still at the table asked (two at least): a new game, the same players, the same table. */
   private rematchIfAgreed(): void {
     if (!this.isOpen || !this.finished) return;
@@ -375,6 +404,7 @@ export class PishpirikLobby {
   private begin(): void {
     this.clearWaitTimer();
     this.rematchVotes.clear();
+    this.crowned = false;
     if (this.isOpen) {
       this.members = this.members.filter((m) => m.connected);
       this.settings = { ...this.settings, mode: PUBLIC_MODES[this.members.length]! };
@@ -384,7 +414,7 @@ export class PishpirikLobby {
     let bots = 0;
     const bot = (team: Team, taken: readonly Member[]): Member => ({
       id: this.config.newId(),
-      name: this.freeName(`Bot ${++bots}`, taken),
+      name: this.freeName(this.botNames[bots++ % this.botNames.length]!, taken),
       bot: true,
       connected: true,
       left: false,
@@ -508,6 +538,7 @@ export class PishpirikLobby {
       theme: this.theme(),
       startsAt: this.startsAt,
       rematch: this.members.filter((m) => this.rematchVotes.has(m.id)).map((m) => m.chatId),
+      plis: this.plis,
       now: this.config.scheduler.now(),
     };
   }
@@ -575,6 +606,7 @@ export class PishpirikLobby {
 
   /** After every change: keep the timers right and tell the players. */
   private changed(): void {
+    this.crown();
     const present = this.humans().some((m) => m.connected);
     if (present) this.emptySince = null;
     else this.emptySince ??= this.config.scheduler.now();

@@ -55,6 +55,17 @@ export type PishpirikTableModel = {
    * `count` of the `of` players still at the table have asked; `asked`: you are one of them.
    */
   rematch?: { ask: () => void; asked: boolean; count: number; of: number } | null;
+  /** Which seats are bots (they say a line now and then). */
+  bots?: readonly boolean[];
+  /** The seats wearing the plis: the winners of the last game at this table. */
+  plis?: readonly number[];
+  /**
+   * The bots game only: holds the bots and your clock (while the deck is being cut at the start
+   * of a round). Online the game never waits.
+   */
+  hold?: (on: boolean) => void;
+  /** The bots game: the deck is cut before every round, and the table waits for it. */
+  cut?: boolean;
   /** Something wrong with the connection, shown over the table. */
   notice?: string | null;
   /**

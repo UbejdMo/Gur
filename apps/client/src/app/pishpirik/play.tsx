@@ -20,6 +20,7 @@ function Game({ params }: { params: Record<string, string> }) {
     settings,
     botDelayMs: params.bots === 'fast' ? FAST_BOTS : seconds * 1000,
     timer: params.timer !== '0',
+    cut: params.cut !== '0',
   });
   return <PishpirikTable model={model} onLeave={() => router.replace('/pishpirik')} />;
 }

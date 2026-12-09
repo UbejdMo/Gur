@@ -17,6 +17,19 @@ import { seatsAround } from './model';
 import type { PishpirikTableModel } from './model';
 import { DealIn, Flash, Halo, Pop, SWEEP_MS, Sparks, Sweep, Thrown, pileSeat, seatDirection, useShake } from './Motion';
 import { SoundButton } from './SoundButton';
+import {
+  CajGlass,
+  DealingContext,
+  FlipIn,
+  DeckCut,
+  LastCardsPlate,
+  Plis,
+  QuickCut,
+  useBotLines,
+  useDealRitual,
+  useDealing,
+  useLastCards,
+} from './Kafana';
 import { useTableFeel } from './useTableFeel';
 import { Results } from './Results';
 import { usePT } from './strings';
@@ -91,6 +104,10 @@ function TableInRoundDesign({ model, onLeave }: Props) {
   const [confirmLeave, setConfirmLeave] = useState(false);
   const moment = usePishpirikMoment(model, 1800);
   useTableFeel(model);
+  // The deck is cut before every round; against the bots the table waits for it.
+  const ritual = useDealRitual(model);
+  const lastCards = useLastCards(view);
+  const botSpeech = useBotLines(model, pt);
   // A card from your hand in the air: the felt lights up where it can be dropped.
   const [lifted, setLifted] = useState(false);
   const table = useRef<ComponentRef<typeof View>>(null);
@@ -141,8 +158,9 @@ function TableInRoundDesign({ model, onLeave }: Props) {
         stacked={short && where === 'side'}
         tall={tall}
         pileOutside={outside}
-        speech={speech[s] ?? null}
+        speech={speech[s] ?? botSpeech[s] ?? null}
         speechBelow={where === 'top'}
+        plis={model.plis?.includes(s) ?? false}
         pt={pt}
       />
     );
@@ -159,129 +177,139 @@ function TableInRoundDesign({ model, onLeave }: Props) {
   const radius = short ? 70 : landscape ? 160 : 64;
 
   return (
-    <View style={styles.root} testID="pishpirik-table">
-      <View style={styles.roomLight} pointerEvents="none" />
-      <Animated.View style={[styles.tableZone, short && styles.tableZoneShort, { transform: [{ translateX: shake }] }]}>
-        <View
-          ref={table}
-          style={[
-            styles.table3d,
-            { transform: [{ perspective: 1400 }, { rotateX: `${tableTilt(landscape, short)}deg` }] },
-          ]}
+    <DealingContext.Provider value={ritual?.holding ? ritual : null}>
+      <View style={styles.root} testID="pishpirik-table">
+        <View style={styles.roomLight} pointerEvents="none" />
+        <Animated.View
+          style={[styles.tableZone, short && styles.tableZoneShort, { transform: [{ translateX: shake }] }]}
         >
-          {/* The front edge of the table, seen below the top: it gives the table its thickness. */}
-          <View style={[styles.railSide, { borderRadius: radius }]} pointerEvents="none" />
-          <View style={[styles.rail, { borderRadius: radius, padding: rail }]}>
-            <View style={[styles.grain, { borderRadius: radius }]} pointerEvents="none" />
-            <View style={[styles.inlay, { borderRadius: radius - rail + 3 }]}>
-              <View style={[styles.felt, { borderRadius: radius - rail }]}>
-                <Markings landscape={landscape} />
-                <View style={[styles.feltInner, short && styles.feltInnerShort]}>
-                  {landscape ? (
-                    <>
-                      <View style={[styles.topRow, short && styles.topRowShort]}>
-                        {around.across !== null && seat(around.across, 'top')}
-                      </View>
-                      <View style={styles.middleRow}>
-                        <View style={styles.sideCol}>{around.left !== null && seat(around.left, 'side')}</View>
-                        <Center model={model} handWidth={handWidth} pt={pt} yourPileOnFelt={pilesOnFelt} />
-                        <View style={styles.sideCol}>{around.right !== null && seat(around.right, 'side')}</View>
-                      </View>
-                    </>
-                  ) : (
-                    <>
-                      <View style={styles.portraitTop}>{around.across !== null && seat(around.across, 'top')}</View>
-                      {tallSides ? (
-                        <View style={styles.middleRow}>
-                          <View style={styles.sideColTall}>{around.left !== null && seat(around.left, 'side')}</View>
-                          <Center model={model} handWidth={handWidth} pt={pt} yourPileOnFelt={pilesOnFelt} column />
-                          <View style={styles.sideColTall}>{around.right !== null && seat(around.right, 'side')}</View>
+          <View
+            ref={table}
+            style={[
+              styles.table3d,
+              { transform: [{ perspective: 1400 }, { rotateX: `${tableTilt(landscape, short)}deg` }] },
+            ]}
+          >
+            {/* The front edge of the table, seen below the top: it gives the table its thickness. */}
+            <View style={[styles.railSide, { borderRadius: radius }]} pointerEvents="none" />
+            <View style={[styles.rail, { borderRadius: radius, padding: rail }]}>
+              <View style={[styles.grain, { borderRadius: radius }]} pointerEvents="none" />
+              <View style={[styles.inlay, { borderRadius: radius - rail + 3 }]}>
+                <View style={[styles.felt, { borderRadius: radius - rail }]}>
+                  <Markings landscape={landscape} />
+                  <View style={[styles.feltInner, short && styles.feltInnerShort]}>
+                    {landscape ? (
+                      <>
+                        <View style={[styles.topRow, short && styles.topRowShort]}>
+                          {around.across !== null && seat(around.across, 'top')}
                         </View>
-                      ) : (
-                        <Center model={model} handWidth={handWidth} pt={pt} yourPileOnFelt={pilesOnFelt} />
-                      )}
-                    </>
-                  )}
-                </View>
-                {pilesOnFelt && (
-                  <View style={[styles.yourPile, landscape && styles.yourPileWide]}>
-                    <CapturedPile view={view} side={view.side} cardW={feltPileW} pt={pt} />
+                        <View style={styles.middleRow}>
+                          <View style={styles.sideCol}>{around.left !== null && seat(around.left, 'side')}</View>
+                          <Center model={model} handWidth={handWidth} pt={pt} yourPileOnFelt={pilesOnFelt} />
+                          <View style={styles.sideCol}>{around.right !== null && seat(around.right, 'side')}</View>
+                        </View>
+                      </>
+                    ) : (
+                      <>
+                        <View style={styles.portraitTop}>{around.across !== null && seat(around.across, 'top')}</View>
+                        {tallSides ? (
+                          <View style={styles.middleRow}>
+                            <View style={styles.sideColTall}>{around.left !== null && seat(around.left, 'side')}</View>
+                            <Center model={model} handWidth={handWidth} pt={pt} yourPileOnFelt={pilesOnFelt} column />
+                            <View style={styles.sideColTall}>
+                              {around.right !== null && seat(around.right, 'side')}
+                            </View>
+                          </View>
+                        ) : (
+                          <Center model={model} handWidth={handWidth} pt={pt} yourPileOnFelt={pilesOnFelt} />
+                        )}
+                      </>
+                    )}
                   </View>
-                )}
-                {moment && <Flash key={moment.id} strength={moment.kind === 'jack' ? 0.7 : 0.5} />}
-                {lifted && <View style={styles.dropGlow} pointerEvents="none" testID="drop-here" />}
+                  {pilesOnFelt && (
+                    <View style={[styles.yourPile, landscape && styles.yourPileWide]}>
+                      <CapturedPile view={view} side={view.side} cardW={feltPileW} pt={pt} />
+                    </View>
+                  )}
+                  {moment && <Flash key={moment.id} strength={moment.kind === 'jack' ? 0.7 : 0.5} />}
+                  {lifted && <View style={styles.dropGlow} pointerEvents="none" testID="drop-here" />}
+                </View>
               </View>
             </View>
           </View>
-        </View>
-        <PishpirikBanner moment={moment} model={model} pt={pt} />
-        <HiddenCards model={model} pt={pt} short={short} />
-      </Animated.View>
+          <PishpirikBanner moment={moment} model={model} pt={pt} />
+          <HiddenCards model={model} pt={pt} short={short} />
+          {lastCards && <LastCardsPlate pt={pt} />}
+          {ritual && !ritual.holding && (
+            <QuickCut ritual={ritual} width={Math.round(handWidth * 0.4)} names={names} you={view.seat} pt={pt} />
+          )}
+        </Animated.View>
 
-      <Pressable
-        style={styles.leave}
-        onPress={() => setConfirmLeave(true)}
-        accessibilityRole="button"
-        accessibilityLabel={pt.leave}
-        testID="leave"
-      >
-        <Text style={styles.leaveText}>✕</Text>
-      </Pressable>
-      <SoundButton style={styles.sound} />
-      {model.chat && (
-        <View style={styles.chatButton}>
-          <TableChat
-            lobby={model.chat.table}
-            chat={model.chat.lines}
-            onSay={model.chat.say}
-            onReport={model.chat.report}
-            small={short}
-          />
-        </View>
-      )}
-      {model.notice && (
-        <View style={styles.notice} pointerEvents="none" testID="table-notice">
-          <Text style={styles.noticeText}>{model.notice}</Text>
-        </View>
-      )}
+        <Pressable
+          style={styles.leave}
+          onPress={() => setConfirmLeave(true)}
+          accessibilityRole="button"
+          accessibilityLabel={pt.leave}
+          testID="leave"
+        >
+          <Text style={styles.leaveText}>✕</Text>
+        </Pressable>
+        <SoundButton style={styles.sound} />
+        {model.chat && (
+          <View style={styles.chatButton}>
+            <TableChat
+              lobby={model.chat.table}
+              chat={model.chat.lines}
+              onSay={model.chat.say}
+              onReport={model.chat.report}
+              small={short}
+            />
+          </View>
+        )}
+        {model.notice && (
+          <View style={styles.notice} pointerEvents="none" testID="table-notice">
+            <Text style={styles.noticeText}>{model.notice}</Text>
+          </View>
+        )}
 
-      <View style={[styles.bottom, landscape && styles.bottomWide]}>
-        <View style={[styles.youCol, landscape && { width: short ? 220 : 280 }]}>
-          <YouPanel
-            model={model}
-            pt={pt}
-            compact={short}
-            pileInside={!pilesOnFelt}
-            speech={speech[view.seat] ?? null}
-          />
-          <Status model={model} pt={pt} compact={short} />
+        <View style={[styles.bottom, landscape && styles.bottomWide]}>
+          <View style={[styles.youCol, landscape && { width: short ? 220 : 280 }]}>
+            <YouPanel
+              model={model}
+              pt={pt}
+              compact={short}
+              pileInside={!pilesOnFelt}
+              speech={speech[view.seat] ?? null}
+            />
+            <Status model={model} pt={pt} compact={short} />
+          </View>
+          <Hand model={model} cardWidth={handWidth} pt={pt} onDrop={dropCard} onLift={setLifted} />
         </View>
-        <Hand model={model} cardWidth={handWidth} pt={pt} onDrop={dropCard} onLift={setLifted} />
-      </View>
 
-      {(view.status === 'roundOver' || view.status === 'over') && <Results model={model} onHome={onLeave} />}
-      {confirmLeave && (
-        <View style={styles.overlay}>
-          <Pop from={0.9} style={styles.dialog}>
-            <View accessibilityRole="alert" style={styles.dialogBody}>
-              <Text style={styles.dialogTitle}>{pt.leaveQuestion}</Text>
-              <View style={styles.dialogButtons}>
-                <Pressable
-                  style={[styles.button, leatherButton]}
-                  onPress={() => setConfirmLeave(false)}
-                  accessibilityRole="button"
-                >
-                  <Text style={styles.buttonQuietText}>{pt.stay}</Text>
-                </Pressable>
-                <Pressable style={[styles.button, styles.buttonDanger]} onPress={onLeave} accessibilityRole="button">
-                  <Text style={styles.buttonText}>{pt.leaveYes}</Text>
-                </Pressable>
+        {(view.status === 'roundOver' || view.status === 'over') && <Results model={model} onHome={onLeave} />}
+        {confirmLeave && (
+          <View style={styles.overlay}>
+            <Pop from={0.9} style={styles.dialog}>
+              <View accessibilityRole="alert" style={styles.dialogBody}>
+                <Text style={styles.dialogTitle}>{pt.leaveQuestion}</Text>
+                <View style={styles.dialogButtons}>
+                  <Pressable
+                    style={[styles.button, leatherButton]}
+                    onPress={() => setConfirmLeave(false)}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.buttonQuietText}>{pt.stay}</Text>
+                  </Pressable>
+                  <Pressable style={[styles.button, styles.buttonDanger]} onPress={onLeave} accessibilityRole="button">
+                    <Text style={styles.buttonText}>{pt.leaveYes}</Text>
+                  </Pressable>
+                </View>
               </View>
-            </View>
-          </Pop>
-        </View>
-      )}
-    </View>
+            </Pop>
+          </View>
+        )}
+      </View>
+    </DealingContext.Provider>
   );
 }
 
@@ -307,10 +335,24 @@ function Markings({ landscape }: { landscape: boolean }) {
 }
 
 /** A player's medallion: their picture or initial in a polished brass ring. */
-function Medallion({ name, url, size, color }: { name: string; url: string | null; size: number; color: string }) {
+function Medallion({
+  name,
+  url,
+  size,
+  color,
+  plis,
+}: {
+  name: string;
+  url: string | null;
+  size: number;
+  color: string;
+  /** The winner of the last game: their plis, said in words for screen readers. */
+  plis?: string | null;
+}) {
   const inner = size - 4;
   return (
     <View style={[styles.medallionRing, { width: size, height: size, borderRadius: size / 2 }]}>
+      {plis && <Plis size={size} label={plis} />}
       {url ? (
         <Image source={{ uri: url }} style={{ width: inner, height: inner, borderRadius: inner / 2 }} />
       ) : (
@@ -334,7 +376,8 @@ function Medallion({ name, url, size, color }: { name: string; url: string | nul
 }
 
 /** Cards held face down, fanned like a hand; newly dealt ones slide in. */
-function MiniHand({ count, width }: { count: number; width: number }) {
+function MiniHand({ count: dealt, width }: { count: number; width: number }) {
+  const count = useDealing() ? 0 : dealt;
   const spread = 9;
   const step = width * 0.42;
   const total = width + Math.max(0, count - 1) * step;
@@ -371,6 +414,7 @@ function Seat({
   pileOutside,
   speech,
   speechBelow,
+  plis,
   pt,
 }: {
   view: PlayerView;
@@ -388,6 +432,8 @@ function Seat({
   /** What this player just said (online), popping up over their place. */
   speech?: Speech;
   speechBelow?: boolean;
+  /** Won the last game at this table: wears the plis. */
+  plis?: boolean;
   pt: PishpirikStrings;
 }) {
   const player = view.players[seat]!;
@@ -414,6 +460,7 @@ function Seat({
       url={avatars?.[seat] ?? null}
       size={slim ? 26 : compact ? 30 : 38}
       color={sideColor(view, seat)}
+      plis={plis ? pt.plis : null}
     />
   );
   const score = <Text style={styles.seatScore}>{pt.score(view.sides[player.side]!.score)}</Text>;
@@ -555,7 +602,15 @@ function Center({
   const deckW = Math.floor(cardW * 0.82);
   // Room for the pile beside the deck, keeping its tossed top card and the hidden cards' edge on the felt.
   const pileW = Math.max(cardW, column ? size.w - cardW * 0.4 - 8 : size.w - deckW - 56 - cardW * 0.4);
+  const dealing = useDealing();
 
+  if (dealing) {
+    return (
+      <View style={styles.center} onLayout={onLayout}>
+        <DeckCut ritual={dealing} width={deckW} names={model.names} dealer={view.dealer} you={view.seat} pt={pt} />
+      </View>
+    );
+  }
   return (
     <View style={styles.center} onLayout={onLayout}>
       <View style={column ? styles.centerColumn : styles.centerRow}>
@@ -759,6 +814,7 @@ function YouPanel({
         url={model.avatars?.[view.seat] ?? null}
         size={compact ? 32 : 42}
         color={sideColor(view, view.seat)}
+        plis={model.plis?.includes(view.seat) ? pt.plis : null}
       />
       <View style={styles.youBody}>
         <View style={styles.youLine}>
@@ -766,20 +822,19 @@ function YouPanel({
           <Text style={styles.seatScore}>{pt.score(view.sides[view.side]!.score)}</Text>
         </View>
         <PishpirikChips view={view} side={view.side} />
-        {model.secondsLeft !== null && (
-          <View style={styles.clock} accessibilityLabel={pt.secondsLeft(model.secondsLeft)} testID="clock">
-            <View
-              style={[
-                styles.clockFill,
-                { width: `${(model.secondsLeft / model.totalSeconds) * 100}%` },
-                low && styles.clockLow,
-              ]}
-            >
-              <View style={[styles.clockSpark, low && styles.clockSparkLow]} />
-            </View>
-          </View>
-        )}
       </View>
+      {/* Your clock: a glass of çaj that empties as your time runs out. */}
+      {model.secondsLeft !== null && (
+        <View style={[styles.caj, low && styles.cajLow]}>
+          <CajGlass
+            left={model.secondsLeft}
+            total={model.totalSeconds}
+            label={pt.secondsLeft(model.secondsLeft)}
+            height={compact ? 30 : 38}
+          />
+          <Text style={[styles.cajSeconds, low && styles.cajSecondsLow]}>{model.secondsLeft}</Text>
+        </View>
+      )}
       {pileInside && <CapturedPile view={view} side={view.side} cardW={compact ? 20 : 28} pt={pt} />}
     </View>
   );
@@ -798,8 +853,10 @@ function logLine(view: PlayerView, names: readonly string[], pt: PishpirikString
 function Status({ model, pt, compact }: { model: PishpirikTableModel; pt: PishpirikStrings; compact: boolean }) {
   const { view, names, selected } = model;
   const log = logLine(view, names, pt);
+  // While the deck is cut nobody plays yet: the words are on the deck.
+  const dealing = useDealing();
   const main =
-    view.status !== 'playing'
+    view.status !== 'playing' || dealing
       ? null
       : model.yourTurn
         ? selected !== null
@@ -943,10 +1000,12 @@ function Hand({
   // Room above for a picked card to slide up, and below for the outer cards' tilt and drop.
   const lift = cardWidth * 0.24;
   const below = cardWidth * 0.2;
+  // While the deck is being cut nothing is dealt yet; the cards fly in after.
+  const dealing = useDealing() !== null;
   return (
     <View style={[styles.handArea, { minHeight: cardH + lift + below }]}>
       <View {...responder.panHandlers} style={[styles.handGrip, { width, height: cardH + lift + below }]} testID="hand">
-        {view.hand.map((id, i) => {
+        {(dealing ? [] : view.hand).map((id, i) => {
           const off = i - mid;
           const inAir = dragged === id;
           return (
@@ -1020,11 +1079,12 @@ function HiddenCards({ model, pt, short }: { model: PishpirikTableModel; pt: Pis
       <Text style={styles.hiddenTitle}>{mine ? pt.hiddenCards : pt.hiddenOf(names[hidden.seat]!)}</Text>
       <View style={styles.hiddenRow}>
         {hidden.cards.map((id, i) => (
-          <DealIn key={id} index={i} from={{ x: 0, y: 30 }}>
+          <FlipIn key={id} index={i} width={short ? 26 : 40}>
             <Card id={id} width={short ? 26 : 40} />
-          </DealIn>
+          </FlipIn>
         ))}
       </View>
+      {!hidden.shown && <Text style={styles.hiddenNote}>{pt.onlyYourSide}</Text>}
       <View style={styles.hiddenButtons}>
         {model.view.canShowHidden ? (
           <Pressable
@@ -1299,30 +1359,10 @@ const styles = StyleSheet.create({
   youBody: { flex: 1, gap: 5 },
   youLine: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   youName: { color: ink.ivory, fontWeight: '700', fontSize: 16, fontFamily: serif },
-  clock: {
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    borderWidth: 1,
-    borderColor: 'rgba(212, 174, 98, 0.3)',
-    overflow: 'hidden',
-  },
-  clockFill: {
-    height: '100%',
-    backgroundImage: 'linear-gradient(90deg, #8E6B2B 0%, #F3DA9C 100%)',
-    backgroundColor: ink.brass,
-    alignItems: 'flex-end',
-    justifyContent: 'center',
-  },
-  clockLow: { backgroundImage: 'linear-gradient(90deg, #7A2418 0%, #F08A7E 100%)', backgroundColor: ink.danger },
-  clockSpark: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#FFF6D8',
-    boxShadow: '0px 0px 8px #FFE6A0',
-  },
-  clockSparkLow: { backgroundColor: '#FFE2DC', boxShadow: '0px 0px 10px #FF8A70' },
+  caj: { flexDirection: 'row', alignItems: 'flex-end', gap: 4 },
+  cajLow: { transform: [{ scale: 1.05 }] },
+  cajSeconds: { color: ink.ivoryMuted, fontSize: 13, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  cajSecondsLow: { color: '#FF9C8F' },
   status: {
     backgroundColor: '#15100C',
     backgroundImage: 'linear-gradient(180deg, rgba(30, 23, 18, 0.95) 0%, rgba(14, 10, 8, 0.95) 100%)',

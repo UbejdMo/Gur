@@ -60,6 +60,11 @@ export interface PishpirikLobbyState {
    */
   rematch?: string[];
   /**
+   * Who won the last game at this table (their names): they wear the plis until someone beats
+   * them. It stays through "Back to the table" and a rematch. Missing from an older server.
+   */
+  plis?: string[];
+  /**
    * The design the cards are drawn in this round, the same for everyone: the dealer's (Classic
    * for a guest or a bot), fixed when the round is dealt. Classic outside a game (and when missing: an older server).
    */
