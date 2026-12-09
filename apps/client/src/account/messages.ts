@@ -61,6 +61,10 @@ export interface MessagesBackend {
   thread: (other: string, beforeId: number | null) => Promise<Line[]>;
   send: (to: string, body: string) => Promise<{ status: SendStatus; line: Line | null }>;
   markRead: (other: string) => Promise<void>;
+  /** Unsends one of your messages, for both players. False when it was not yours or is gone. */
+  unsend: (id: number) => Promise<boolean>;
+  /** Deletes a message from your side only. */
+  hide: (id: number) => Promise<boolean>;
   block: (who: string) => Promise<void>;
   unblock: (who: string) => Promise<void>;
   blocks: () => Promise<Blocked[]>;
@@ -242,6 +246,49 @@ export class Messages {
     return { ok: true, message: null };
   }
 
+  /**
+   * Unsends one of your messages: gone for both players, and the friend's open apps are nudged.
+   * Resolves to what went wrong in words, or null.
+   */
+  async unsend(other: string, id: number): Promise<string | null> {
+    return this.remove(other, id, async (backend) => {
+      const ok = await backend.unsend(id);
+      if (ok) this.poke(other);
+      return ok;
+    });
+  }
+
+  /** Deletes a message from your side only. Resolves to what went wrong in words, or null. */
+  async hide(other: string, id: number): Promise<string | null> {
+    return this.remove(other, id, (backend) => backend.hide(id));
+  }
+
+  /** Takes a line off the screen at once, and puts it back if the database says no. */
+  private async remove(
+    other: string,
+    id: number,
+    ask: (backend: MessagesBackend) => Promise<boolean>,
+  ): Promise<string | null> {
+    if (!this.backend) return strings().common.signInFirst;
+    const before = this.snapshot.threads[other];
+    if (before) this.setThread(other, { ...before, lines: before.lines.filter((l) => l.id !== id) });
+    let ok: boolean;
+    try {
+      ok = await ask(this.backend);
+    } catch {
+      ok = false;
+    }
+    if (!ok) {
+      const now = this.snapshot.threads[other];
+      const line = before?.lines.find((l) => l.id === id);
+      if (now && line) this.setThread(other, { ...now, lines: merge(now.lines, [line]) });
+      void this.fetchLatest(other);
+      return strings().common.tryAgain;
+    }
+    void this.refresh();
+    return null;
+  }
+
   /** Fetches the players you blocked. */
   async loadBlocked(): Promise<void> {
     if (!this.backend) return;
@@ -296,7 +343,14 @@ export class Messages {
     try {
       const latest = await this.backend.thread(other, null);
       const now = this.snapshot.threads[other];
-      const lines = merge(now?.lines ?? [], latest);
+      // The latest page is the truth for the messages it covers: one unsent (or deleted for you
+      // elsewhere) since the last look is no longer in it, so it goes. A full page may not reach
+      // back to everything shown, so older lines than it stay; so does a message you sent while
+      // this page was on its way.
+      const oldest = latest.length >= PAGE ? latest.at(-1)!.id : -Infinity;
+      const newest = latest[0]?.id ?? -Infinity;
+      const kept = (now?.lines ?? []).filter((l) => l.id < oldest || (l.fromMe && l.id > newest));
+      const lines = merge(kept, latest);
       // Read receipts and the like change: the latest page wins for the lines it has.
       this.setThread(other, {
         lines,
