@@ -25,6 +25,8 @@ let blocks = [];
 let messages = [];
 const reports = [];
 let messageId = 1;
+/** Messages each player deleted for themselves: "player:message id". */
+const hides = new Set();
 const blockedBetween = (a, b) =>
   blocks.some((k) => (k.blocker === a && k.blocked === b) || (k.blocker === b && k.blocked === a));
 const friendsWith = (a, b) =>
@@ -85,6 +87,11 @@ const server = createServer((request, response) => {
 
     // The trip to "Google": a new player is made, and the browser is sent back with a code.
     if (url.pathname === '/auth/v1/authorize') {
+      // The app must ask Google to let the player choose the account, or after signing out
+      // they could only ever come back as the same one.
+      if (url.searchParams.get('prompt') !== 'select_account') {
+        return send(response, 400, { message: 'The app did not ask Google to let the player choose the account' });
+      }
       const back = new URL(url.searchParams.get('redirect_to') ?? '');
       const id = randomUUID();
       players += 1;
@@ -242,6 +249,8 @@ const server = createServer((request, response) => {
       'conversation',
       'mark_read',
       'my_conversations',
+      'unsend_message',
+      'hide_message',
       'block_player',
       'unblock_player',
       'my_blocks',
@@ -252,8 +261,9 @@ const server = createServer((request, response) => {
       const me = userOf(request);
       if (!me) return send(response, 401, { code: '42501', message: 'permission denied' });
       const args = await bodyOf(request);
+      const shown = (m) => !hides.has(`${me}:${m.id}`);
       const ours = (other) => (m) =>
-        (m.sender === me && m.recipient === other) || (m.sender === other && m.recipient === me);
+        ((m.sender === me && m.recipient === other) || (m.sender === other && m.recipient === me)) && shown(m);
       const asLine = (m) => ({
         id: m.id,
         from_me: m.sender === me,
@@ -298,7 +308,7 @@ const server = createServer((request, response) => {
         case 'my_conversations': {
           const last = new Map();
           for (const m of messages) {
-            if (m.sender !== me && m.recipient !== me) continue;
+            if ((m.sender !== me && m.recipient !== me) || !shown(m)) continue;
             const other = m.sender === me ? m.recipient : m.sender;
             if (!last.has(other) || last.get(other).id < m.id) last.set(other, m);
           }
@@ -312,10 +322,21 @@ const server = createServer((request, response) => {
                 last_body: m.body,
                 last_at: m.created_at,
                 last_from_me: m.sender === me,
-                unread: messages.filter((u) => u.sender === other && u.recipient === me && !u.read_at).length,
+                unread: messages.filter((u) => u.sender === other && u.recipient === me && !u.read_at && shown(u))
+                  .length,
               }))
               .sort((a, b) => b.last_at.localeCompare(a.last_at)),
           );
+        }
+        case 'unsend_message': {
+          const at = messages.findIndex((m) => m.id === args.message_id && m.sender === me);
+          if (at >= 0) messages.splice(at, 1);
+          return send(response, 200, at >= 0);
+        }
+        case 'hide_message': {
+          const mine = messages.some((m) => m.id === args.message_id && (m.sender === me || m.recipient === me));
+          if (mine) hides.add(`${me}:${args.message_id}`);
+          return send(response, 200, mine);
         }
         case 'block_player':
           if (

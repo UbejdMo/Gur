@@ -97,6 +97,35 @@ function fakeDatabase(start: { friends?: string[]; lines?: Record<string, [boole
       threads.set(to, [...(threads.get(to) ?? []), line]);
       return Promise.resolve({ status: 'sent' as SendStatus, line });
     },
+    unsend: (id) => {
+      calls.push(`unsend:${id}`);
+      if (start.down) return fail();
+      for (const [other, lines] of threads) {
+        if (lines.some((l) => l.id === id && l.fromMe)) {
+          threads.set(
+            other,
+            lines.filter((l) => l.id !== id),
+          );
+          return Promise.resolve(true);
+        }
+      }
+      return Promise.resolve(false);
+    },
+    hide: (id) => {
+      calls.push(`hide:${id}`);
+      if (start.down) return fail();
+      for (const [other, lines] of threads) {
+        const line = lines.find((l) => l.id === id);
+        if (!line) continue;
+        threads.set(
+          other,
+          lines.filter((l) => l.id !== id),
+        );
+        if (!line.fromMe && !line.readAt) unread.set(other, Math.max(0, (unread.get(other) ?? 0) - 1));
+        return Promise.resolve(true);
+      }
+      return Promise.resolve(false);
+    },
     markRead: (other) => {
       calls.push(`read:${other}`);
       unread.set(other, 0);
@@ -136,7 +165,15 @@ function fakeDatabase(start: { friends?: string[]; lines?: Record<string, [boole
     accept: () => Promise.resolve(),
     remove: () => Promise.resolve(),
   };
-  return { backend, friendsBackend, calls, reports, arrive, threads };
+  /** A friend unsends one of the messages they wrote to me. */
+  const unsentByThem = (name: string, body: string) => {
+    const id = `id-${name}`;
+    threads.set(
+      id,
+      (threads.get(id) ?? []).filter((l) => l.fromMe || l.body !== body),
+    );
+  };
+  return { backend, friendsBackend, calls, reports, arrive, unsentByThem, threads };
 }
 
 async function stores(start: Parameters<typeof fakeDatabase>[0] = {}) {
@@ -223,6 +260,72 @@ describe('the messages store', () => {
     await messages.news('id-Cem');
     expect(messages.get().chats[0]).toMatchObject({ username: 'Cem', unread: 1 });
     expect(messages.get().unread).toBe(1);
+  });
+
+  it('unsends your own message: gone at once and for both, and the friend is poked', async () => {
+    const { messages, pokes, threads } = await stores({
+      friends: ['Ben'],
+      lines: {
+        Ben: [
+          [false, 'Hi'],
+          [true, 'oops'],
+          [true, 'hello'],
+        ],
+      },
+    });
+    await messages.open('id-Ben');
+    const [hi, oops] = messages.get().threads['id-Ben']!.lines;
+    expect(await messages.unsend('id-Ben', oops!.id)).toBeNull();
+    expect(messages.get().threads['id-Ben']!.lines.map((l) => l.body)).toEqual(['Hi', 'hello']);
+    expect(threads.get('id-Ben')!.map((l) => l.body)).toEqual(['Hi', 'hello']); // gone in the database too
+    expect(pokes).toEqual(['id-Ben']);
+    // a friend's message cannot be unsent: it comes back, with a word why
+    expect(await messages.unsend('id-Ben', hi!.id)).toBe('That did not work. Please try again');
+    expect(messages.get().threads['id-Ben']!.lines.map((l) => l.body)).toEqual(['Hi', 'hello']);
+    expect(pokes).toHaveLength(1);
+  });
+
+  it('deletes a message for you only; offline, it comes back and says so', async () => {
+    const { messages, threads, calls } = await stores({
+      friends: ['Ben'],
+      lines: {
+        Ben: [
+          [false, 'Hi'],
+          [true, 'Yo'],
+        ],
+      },
+    });
+    await messages.open('id-Ben');
+    const hi = messages.get().threads['id-Ben']!.lines[0]!;
+    expect(await messages.hide('id-Ben', hi.id)).toBeNull();
+    expect(calls).toContain(`hide:${hi.id}`);
+    expect(messages.get().threads['id-Ben']!.lines.map((l) => l.body)).toEqual(['Yo']);
+    expect(messages.get().chats[0]).toMatchObject({ lastBody: 'Yo' });
+
+    const down = await stores({ friends: ['Cem'], lines: { Cem: [[false, 'Hey']] } });
+    await down.messages.open('id-Cem');
+    const hey = down.messages.get().threads['id-Cem']!.lines[0]!;
+    down.backend.hide = () => Promise.reject(new Error('offline'));
+    expect(await down.messages.hide('id-Cem', hey.id)).toBe('That did not work. Please try again');
+    expect(down.messages.get().threads['id-Cem']!.lines.map((l) => l.body)).toEqual(['Hey']);
+    expect(threads.size).toBe(1);
+  });
+
+  it('a message the friend unsent leaves your screen with the next news', async () => {
+    const { messages, unsentByThem } = await stores({
+      friends: ['Ben'],
+      lines: {
+        Ben: [
+          [false, 'first'],
+          [false, 'sorry, wrong chat'],
+          [true, 'what?'],
+        ],
+      },
+    });
+    await messages.open('id-Ben');
+    unsentByThem('Ben', 'sorry, wrong chat');
+    await messages.news('id-Ben');
+    expect(messages.get().threads['id-Ben']!.lines.map((l) => l.body)).toEqual(['first', 'what?']);
   });
 
   it('comes in pages: earlier messages are fetched on request, without doubles', async () => {
@@ -342,6 +445,49 @@ describe('the messages panel', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: 'All messages' }));
     expect(await screen.findByTestId('chat-Ben')).toHaveTextContent(/You: And again/);
+  });
+
+  it('holding a message shows Unsend (yours only) and Delete for me', async () => {
+    const { threads, pokes } = await stores({
+      friends: ['Ben'],
+      lines: {
+        Ben: [
+          [false, 'Hi Ana'],
+          [true, 'Typo'],
+        ],
+      },
+    });
+    await render(<MessagesPanel />);
+    await fireEvent.press(await screen.findByTestId('chat-Ben'));
+    expect(await screen.findByText('Typo')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Unsend' })).toBeNull(); // nothing behind a closed row
+
+    // a friend's message: only Delete for me
+    await fireEvent(screen.getByText('Hi Ana'), 'longPress');
+    expect(screen.getByRole('button', { name: 'Delete for me' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Unsend' })).toBeNull();
+
+    // your own: both, and only one row open at a time
+    await fireEvent(screen.getByText('Typo'), 'longPress');
+    await fireEvent.press(screen.getByRole('button', { name: 'Unsend' }));
+    await waitFor(() => expect(screen.queryByText('Typo')).toBeNull());
+    expect(threads.get('id-Ben')!.map((l) => l.body)).toEqual(['Hi Ana']);
+    expect(pokes).toEqual(['id-Ben']);
+
+    await fireEvent(screen.getByText('Hi Ana'), 'longPress');
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete for me' }));
+    await waitFor(() => expect(screen.queryByText('Hi Ana')).toBeNull());
+    expect(screen.getByText('Say hello!', { exact: false })).toBeOnTheScreen();
+  });
+
+  it('screen readers reach Unsend and Delete for me as actions on the message', async () => {
+    const { threads } = await stores({ friends: ['Ben'], lines: { Ben: [[true, 'Mine']] } });
+    await render(<MessagesPanel />);
+    await fireEvent.press(await screen.findByTestId('chat-Ben'));
+    const line = await screen.findByHintText('Swipe left or hold for Unsend and Delete');
+    expect(line.props.accessibilityActions.map((a: { name: string }) => a.name)).toEqual(['Unsend', 'Delete for me']);
+    await fireEvent(line, 'accessibilityAction', { nativeEvent: { actionName: 'Unsend' } });
+    await waitFor(() => expect(threads.get('id-Ben')).toEqual([]));
   });
 
   it('opens straight on a friend from the friends panel; a first message starts the conversation', async () => {

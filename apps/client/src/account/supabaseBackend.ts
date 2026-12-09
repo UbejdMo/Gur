@@ -58,7 +58,11 @@ export function supabaseBackend(
       return () => data.subscription.unsubscribe();
     },
     signInWithGoogle: async (returnTo) => {
-      const { error } = await client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: returnTo } });
+      const { error } = await client.auth.signInWithOAuth({
+        provider: 'google',
+        // Google always asks which account: after signing out, you can sign in as someone else.
+        options: { redirectTo: returnTo, queryParams: { prompt: 'select_account' } },
+      });
       return error ? strings().profile.signInFailed : null;
     },
     signOut: async () => {
@@ -145,6 +149,16 @@ export function supabaseBackend(
               })
             : null;
         return { status: answer.status, line };
+      },
+      unsend: async (id) => {
+        const { data, error } = await client.rpc('unsend_message', { message_id: id });
+        if (error) throw new Error(error.message);
+        return data === true;
+      },
+      hide: async (id) => {
+        const { data, error } = await client.rpc('hide_message', { message_id: id });
+        if (error) throw new Error(error.message);
+        return data === true;
       },
       markRead: async (other) => {
         const { error } = await client.rpc('mark_read', { other });

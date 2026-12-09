@@ -38,6 +38,51 @@ test('two friends write to each other; a message arrives at once, with an unread
   await ben.page.context().close();
 });
 
+test('a message swiped left can be unsent for both, or deleted just for you', async ({ browser }, testInfo) => {
+  const ana = await signedIn(browser, testInfo.project.use);
+  const ben = await signedIn(browser, testInfo.project.use);
+  await becomeFriends(ana, ben);
+
+  await ana.page.getByRole('button', { name: 'Friends', exact: true }).click();
+  await ana.page.getByRole('button', { name: `Message ${ben.name}` }).click();
+  for (const text of ['See you at eight', 'Sorry, wrong chat']) {
+    await ana.page.getByLabel(`Message to ${ben.name}`).fill(text);
+    await ana.page.getByLabel(`Message to ${ben.name}`).press('Enter');
+    await expect(ana.page.getByTestId('mine').filter({ hasText: text })).toBeVisible();
+  }
+  await ben.page.getByRole('button', { name: /^Messages/ }).click();
+  await ben.page.getByTestId(`chat-${ana.name}`).click();
+  await expect(ben.page.getByText('Sorry, wrong chat')).toBeVisible();
+
+  // Ana drags her message left, as on any phone, and unsends it
+  const oops = ana.page.getByTestId('mine').filter({ hasText: 'Sorry, wrong chat' });
+  const box = (await oops.boundingBox())!;
+  await ana.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await ana.page.mouse.down();
+  for (let step = 1; step <= 10; step++) {
+    await ana.page.mouse.move(box.x + box.width / 2 - step * 16, box.y + box.height / 2);
+  }
+  await ana.page.mouse.up();
+  await testInfo.attach('swiped', { body: await ana.page.screenshot(), contentType: 'image/png' });
+  await ana.page.getByRole('button', { name: 'Unsend' }).click();
+  await expect(ana.page.getByText('Sorry, wrong chat')).toHaveCount(0);
+  // ...and it leaves Ben's open conversation too
+  await expect(ben.page.getByText('Sorry, wrong chat')).toHaveCount(0);
+  await expect(ben.page.getByText('See you at eight')).toBeVisible();
+
+  // Ben deletes her other message for himself only (holding it works as well as swiping)
+  await ben.page.getByText('See you at eight').click({ delay: 600 });
+  await expect(ben.page.getByRole('button', { name: 'Unsend' })).toHaveCount(0); // not his to unsend
+  await ben.page.getByRole('button', { name: 'Delete for me' }).click();
+  await expect(ben.page.getByText('See you at eight')).toHaveCount(0);
+  await ana.page.reload();
+  await ana.page.getByRole('button', { name: /^Messages/ }).click();
+  await expect(ana.page.getByTestId(`chat-${ben.name}`)).toContainText('See you at eight'); // she still has it
+
+  await ana.page.context().close();
+  await ben.page.context().close();
+});
+
 test('blocking ends the friendship and the conversation; the blocked player can be unblocked', async ({
   browser,
 }, testInfo) => {

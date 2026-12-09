@@ -620,3 +620,94 @@ describe('designs', () => {
     expect((await db.query('select 1 from public.player_designs where id = $1', [MIA])).rows).toEqual([]);
   });
 });
+
+describe('deleting messages', () => {
+  const KAI = '00000000-0000-0000-0000-0000000000a5';
+  const LEA = '00000000-0000-0000-0000-0000000000b5';
+  const MOS = '00000000-0000-0000-0000-0000000000c5';
+  type Sent = { status: string; id: string };
+
+  const send = async (me: string, to: string, message: string) =>
+    ((await as(me, 'select * from public.send_message($1, $2)', [to, message])).rows[0] as Sent).id;
+  const thread = async (me: string, other: string) =>
+    ((await as(me, 'select * from public.conversation($1)', [other])).rows as { body: string }[]).map((l) => l.body);
+  const chats = async (me: string) =>
+    (
+      (await as(me, 'select * from public.my_conversations()')).rows as {
+        username: string;
+        last_body: string;
+        unread: number;
+      }[]
+    ).map((c) => `${c.username.replace(/\d+$/, '')}:${c.last_body}:${c.unread}`);
+  const unsend = async (me: string, id: string) =>
+    ((await as(me, 'select public.unsend_message($1) as ok', [id])).rows[0] as { ok: boolean }).ok;
+  const hide = async (me: string, id: string) =>
+    ((await as(me, 'select public.hide_message($1) as ok', [id])).rows[0] as { ok: boolean }).ok;
+
+  beforeAll(async () => {
+    await signUp(KAI, { name: 'Kai' });
+    await signUp(LEA, { name: 'Lea' });
+    await signUp(MOS, { name: 'Mos' });
+    await as(KAI, 'select * from public.add_friend($1)', [(await profile(LEA)).public_id]);
+    await as(LEA, 'select public.accept_friend($1)', [KAI]);
+  });
+
+  it('only whoever sent a message can unsend it, and then it is gone for both', async () => {
+    const one = await send(KAI, LEA, 'one');
+    const oops = await send(KAI, LEA, 'oops');
+    expect(await unsend(LEA, oops)).toBe(false); // not hers
+    expect(await unsend(MOS, oops)).toBe(false); // not his
+    expect(await thread(LEA, KAI)).toEqual(['oops', 'one']);
+    expect(await chats(LEA)).toEqual(['Kai:oops:2']);
+
+    expect(await unsend(KAI, oops)).toBe(true);
+    expect(await unsend(KAI, oops)).toBe(false); // already gone
+    expect(await thread(KAI, LEA)).toEqual(['one']);
+    expect(await thread(LEA, KAI)).toEqual(['one']);
+    expect(await chats(LEA)).toEqual(['Kai:one:1']); // and it is no longer unread
+    expect(one).toBeTruthy();
+  });
+
+  it('delete for me: gone from your side only, unread included; nobody else can', async () => {
+    const hello = await send(LEA, KAI, 'hello');
+    await send(LEA, KAI, 'how are you');
+    expect(await hide(MOS, hello)).toBe(false); // not in his conversations
+    expect(await hide(KAI, hello)).toBe(true);
+    expect(await hide(KAI, hello)).toBe(true); // twice is fine
+    expect(await thread(KAI, LEA)).toEqual(['how are you', 'one']);
+    expect(await thread(LEA, KAI)).toEqual(['how are you', 'hello', 'one']); // she still has it
+    expect(await chats(KAI)).toEqual(['Lea:how are you:1']);
+
+    // deleting the last one shows the one before it in the list
+    const last = ((await as(KAI, 'select * from public.conversation($1)', [LEA])).rows as { id: string }[])[0]!.id;
+    expect(await hide(KAI, last)).toBe(true);
+    expect(await chats(KAI)).toEqual(['Lea:one:0']);
+
+    // the table is closed, and nothing works signed out
+    await expect(as(KAI, 'select * from public.message_hides')).rejects.toThrow(/permission denied/);
+    await expect(as(null, `select public.hide_message(${hello})`)).rejects.toThrow(/permission denied/);
+    await expect(as(null, `select public.unsend_message(${hello})`)).rejects.toThrow(/permission denied/);
+  });
+
+  it('a conversation you emptied for yourself leaves your list, until a new message comes', async () => {
+    for (const body of await thread(KAI, LEA)) expect(body).toBeTruthy();
+    const ids = ((await as(KAI, 'select * from public.conversation($1)', [LEA])).rows as { id: string }[]).map(
+      (l) => l.id,
+    );
+    for (const id of ids) await hide(KAI, id);
+    expect(await chats(KAI)).toEqual([]);
+    expect(await chats(LEA)).toEqual(['Kai:how are you:1']); // hers is untouched (Kai's "one" still unread)
+    await send(LEA, KAI, 'still there?');
+    expect(await chats(KAI)).toEqual(['Lea:still there?:1']);
+    expect(await thread(KAI, LEA)).toEqual(['still there?']);
+  });
+
+  it('an unsent message takes its hides with it, and an account takes its hides', async () => {
+    const id = await send(KAI, LEA, 'gone soon');
+    await hide(LEA, id);
+    await unsend(KAI, id);
+    expect((await db.query('select 1 from public.message_hides where message = $1', [id])).rows).toEqual([]);
+    await as(KAI, 'select public.delete_account()');
+    expect((await db.query('select 1 from public.message_hides where owner = $1', [KAI])).rows).toEqual([]);
+  });
+});

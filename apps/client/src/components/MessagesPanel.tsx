@@ -5,6 +5,7 @@ import { friends, messages, useFriends, useMessages } from '@/account';
 import { MAX_MESSAGE, MAX_NOTE, REPORT_REASONS, sendProblem, when } from '@/account/messages';
 import type { Chat, Line, ReportReason } from '@/account/messages';
 import { Avatar } from './Avatar';
+import { SwipeActions } from './SwipeActions';
 import { PersonRow, Small } from './FriendsPanel';
 import { ChatIcon } from './icons';
 import { brassButton, colors } from '@/theme';
@@ -141,6 +142,8 @@ function Conversation({ other, onBack }: { other: Other; onBack: (notice?: strin
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reported, setReported] = useState<{ blocked: boolean } | null>(null);
+  /** The message whose Unsend and Delete buttons are showing (one at a time). */
+  const [opened, setOpened] = useState<number | null>(null);
   const list = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const lastId = useRef<number | null>(null);
 
@@ -293,7 +296,35 @@ function Conversation({ other, onBack }: { other: Other; onBack: (notice?: strin
               <Text style={styles.emptyText}>{t.messages.sayHello}</Text>
             )}
             {lines.map((line) => (
-              <Bubble key={line.id} line={line} seen={line === lastMine && line.readAt !== null} />
+              <SwipeActions
+                key={line.id}
+                open={opened === line.id}
+                onOpenChange={(open) => setOpened(open ? line.id : null)}
+                hint={line.fromMe ? t.messages.swipeHint : t.messages.swipeHintTheirs}
+                align={line.fromMe ? 'right' : 'left'}
+                contentMaxWidth="82%"
+                testID={`line-${line.id}`}
+                actions={[
+                  ...(line.fromMe
+                    ? [
+                        {
+                          label: t.messages.unsend,
+                          tone: 'danger' as const,
+                          testID: 'unsend',
+                          onPress: () => void messages.unsend(other.id, line.id).then(setError),
+                        },
+                      ]
+                    : []),
+                  {
+                    label: t.messages.deleteForMe,
+                    tone: 'quiet' as const,
+                    testID: 'delete-for-me',
+                    onPress: () => void messages.hide(other.id, line.id).then(setError),
+                  },
+                ]}
+              >
+                <Bubble line={line} seen={line === lastMine && line.readAt !== null} />
+              </SwipeActions>
             ))}
           </ScrollView>
 
@@ -350,7 +381,7 @@ function Bubble({ line, seen }: { line: Line; seen: boolean }) {
       testID={line.fromMe ? 'mine' : 'theirs'}
     >
       <View style={[styles.bubble, line.fromMe ? styles.bubbleMine : styles.bubbleTheirs]}>
-        <Text style={[styles.bubbleText, line.fromMe && styles.bubbleTextMine]} selectable>
+        <Text style={[styles.bubbleText, line.fromMe && styles.bubbleTextMine]} selectable={false}>
           {line.body}
         </Text>
       </View>
@@ -494,7 +525,7 @@ const styles = StyleSheet.create({
   linesInner: { padding: 10, gap: 8, flexGrow: 1, justifyContent: 'flex-end' },
   earlier: { alignSelf: 'center', paddingVertical: 6, paddingHorizontal: 12 },
   earlierText: { color: colors.accent, fontSize: 13, fontWeight: '700', textDecorationLine: 'underline' },
-  bubbleWrap: { maxWidth: '82%', gap: 2 },
+  bubbleWrap: { maxWidth: '100%', gap: 2 },
   mine: { alignSelf: 'flex-end', alignItems: 'flex-end' },
   theirs: { alignSelf: 'flex-start', alignItems: 'flex-start' },
   bubble: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: 16 },
