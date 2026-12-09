@@ -97,8 +97,8 @@ export function CajGlass({
 export type Speech = { id: number; text: string } | null;
 
 /**
- * Now and then a bot says something over its place: on its own pishpirik, on yours, on a big
- * take, and when the game ends. The line follows from what happened, so every player at an
+ * Now and then a bot says something over its place: on its own pishpirik, on yours, on a rrëzim,
+ * on a big take, and when the game ends. The line follows from what happened, so every player at an
  * online table sees the same one.
  */
 export function useBotLines(model: PishpirikTableModel, pt: PishpirikStrings): Record<number, Speech> {
@@ -120,7 +120,11 @@ export function useBotLines(model: PishpirikTableModel, pt: PishpirikStrings): R
       else if (loser >= 0) next = { key: `over:${view.roundNumber}`, seat: loser, text: pick(pt.botLines.lost) };
     } else if (last) {
       const side = view.players[last.seat]!.side;
-      if (last.pishpirik && isBot(last.seat)) {
+      if (last.knockedDown && isBot(last.seat)) {
+        next = { key: `m${moves}`, seat: last.seat, text: pick(pt.botLines.knock) };
+      } else if (last.knockedDown && otherSideBot(side) >= 0) {
+        next = { key: `m${moves}`, seat: otherSideBot(side), text: pick(pt.botLines.knocked) };
+      } else if (last.pishpirik && isBot(last.seat)) {
         next = { key: `m${moves}`, seat: last.seat, text: pick(pt.botLines.pishpirik) };
       } else if (last.pishpirik && otherSideBot(side) >= 0) {
         next = { key: `m${moves}`, seat: otherSideBot(side), text: pick(pt.botLines.theirPishpirik) };
