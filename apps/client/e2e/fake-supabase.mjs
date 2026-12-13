@@ -251,6 +251,7 @@ const server = createServer((request, response) => {
       'my_conversations',
       'unsend_message',
       'hide_message',
+      'hide_conversation',
       'block_player',
       'unblock_player',
       'my_blocks',
@@ -337,6 +338,18 @@ const server = createServer((request, response) => {
           const mine = messages.some((m) => m.id === args.message_id && (m.sender === me || m.recipient === me));
           if (mine) hides.add(`${me}:${args.message_id}`);
           return send(response, 200, mine);
+        }
+        case 'hide_conversation': {
+          let hidden = 0;
+          for (const m of messages) {
+            const between =
+              (m.sender === me && m.recipient === args.other) || (m.sender === args.other && m.recipient === me);
+            if (between && !hides.has(`${me}:${m.id}`)) {
+              hides.add(`${me}:${m.id}`);
+              hidden++;
+            }
+          }
+          return send(response, 200, hidden);
         }
         case 'block_player':
           if (

@@ -65,6 +65,8 @@ export interface MessagesBackend {
   unsend: (id: number) => Promise<boolean>;
   /** Deletes a message from your side only. */
   hide: (id: number) => Promise<boolean>;
+  /** Deletes a whole chat from your side only: it leaves your list until a new message comes. */
+  hideChat: (other: string) => Promise<boolean>;
   block: (who: string) => Promise<void>;
   unblock: (who: string) => Promise<void>;
   blocks: () => Promise<Blocked[]>;
@@ -261,6 +263,26 @@ export class Messages {
   /** Deletes a message from your side only. Resolves to what went wrong in words, or null. */
   async hide(other: string, id: number): Promise<string | null> {
     return this.remove(other, id, (backend) => backend.hide(id));
+  }
+
+  /**
+   * Deletes a whole chat from your list, for you only (the friend keeps theirs); a new message
+   * brings it back. Resolves to what went wrong in words, or null.
+   */
+  async hideChat(other: string): Promise<string | null> {
+    if (!this.backend) return strings().common.signInFirst;
+    const before = this.snapshot;
+    const threads = { ...before.threads };
+    delete threads[other];
+    this.update({ chats: before.chats.filter((c) => c.id !== other), threads });
+    let ok: boolean;
+    try {
+      ok = await this.backend.hideChat(other);
+    } catch {
+      ok = false;
+    }
+    void this.refresh();
+    return ok ? null : strings().common.tryAgain;
   }
 
   /** Takes a line off the screen at once, and puts it back if the database says no. */
