@@ -10,6 +10,7 @@ import type { Joker, TileId } from './tiles';
 import { HandAnalysis, bestPenalty, closingDiscard } from './arrange';
 import { arrangedClosingHand, checkClosingHand, identicalPairCount } from './hand';
 import type { ClosingHand } from './hand';
+import { orderMeld, orderMosaic, orderPairs } from './order';
 
 export class RuleError extends Error {
   constructor(message: string) {
@@ -343,8 +344,8 @@ export function close(game: Game, seat: number, tile: TileId): Game {
   const arranged = game.players[seat]!.groups.flatMap((gr) =>
     gr.includes(tile) ? [gr.slice(0, gr.indexOf(tile)), gr.slice(gr.indexOf(tile) + 1)] : [gr],
   ).filter((gr) => gr.length > 0);
-  const closingHand = arrangedClosingHand(arranged, r0.joker, game.settings.aceHigh);
-  if (!closingHand) {
+  const found = arrangedClosingHand(arranged, r0.joker, game.settings.aceHigh);
+  if (!found) {
     throw new RuleError(
       checkClosingHand(rest, r0.joker, game.settings.aceHigh)
         ? 'Connect your tiles into melds on the rack before closing'
@@ -362,8 +363,20 @@ export function close(game: Game, seat: number, tile: TileId): Game {
         : CLOSE_SCORE
       : bestPenalty(handOf(p), r.joker, g.settings.aceHigh) * (double ? 2 : 1),
   );
+  // Everyone sees the closing hand tidy, however it lay on the rack: 7-9-8-10 shows as 7-8-9-10,
+  // a set by colour, seven pairs as seven pairs, a mosaic from 1 to 1. Which tiles make each
+  // group does not change.
+  const closingHand: ClosingHand =
+    found.kind === 'melds'
+      ? { kind: 'melds', groups: found.groups.map((x) => orderMeld(x, r.joker, g.settings.aceHigh)) }
+      : found;
   const winner = g.players[seat]!;
-  winner.groups = closingHand.kind === 'melds' ? closingHand.groups.map((x) => [...x]) : [rest];
+  winner.groups =
+    closingHand.kind === 'melds'
+      ? closingHand.groups.map((x) => [...x])
+      : closingHand.kind === 'sevenPairs'
+        ? orderPairs(rest, r.joker)
+        : [orderMosaic(rest, r.joker)];
   r.discards.push({ tile, by: seat });
   r.lastDiscard = null;
   finishRound(g, {
