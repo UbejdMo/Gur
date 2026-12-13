@@ -133,7 +133,7 @@ describe('the bot', () => {
 });
 
 describe('when time runs out', () => {
-  it('rule 15.1: a turn lasts 15 seconds, as in Gur', () => {
+  it('rule 15.1: a turn lasts 15 seconds (Gur gives 20)', () => {
     expect(TURN_SECONDS).toBe(15);
   });
 
