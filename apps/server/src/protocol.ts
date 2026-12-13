@@ -47,7 +47,27 @@ export interface MemberView {
   publicId: string | null;
   /** Names the player in the chat (not secret; it is not their key to the lobby). */
   chatId: string;
+  /**
+   * A player whose app went away during the game: until when (on the server's clock) their seat
+   * waits for them to come back. Null otherwise (and missing from an older server).
+   */
+  awayUntil?: number | null;
 }
+
+/**
+ * The other player of a two-player game has gone (their app away longer than AWAY_GRACE_MS, or
+ * they left): the one still here is asked to end the game and take the win, or play on against a
+ * bot in the empty seat (`leftChoice`). The game waits meanwhile; if the player who went comes
+ * back first, it carries on as before. `ended`: the one still here chose to end it, and won.
+ */
+export interface OpponentLeft {
+  name: string;
+  chatId: string;
+  ended: boolean;
+}
+
+/** What the player still here chose when the other player of a two-player game has gone. */
+export type LeftChoice = 'end' | 'bot';
 
 /** Everything one player sees: the lobby, and their view of the game once it has started. */
 export interface LobbyState {
@@ -80,6 +100,8 @@ export interface LobbyState {
    * (Classic for a guest or a bot), fixed when the round is dealt. Classic outside a game (and when missing: an older server).
    */
   theme?: ThemeId;
+  /** A two-player game whose other player has gone (see OpponentLeft); null otherwise, missing from an older server. */
+  opponentLeft?: OpponentLeft | null;
   /** The server's clock when this was sent, so the app can correct for a clock that is off. */
   now: number;
 }
@@ -133,6 +155,8 @@ export interface ClientToServerEvents {
   /** Host only: start the next round now, or go back to the lobby once the match is over. */
   next: (reply: Reply) => void;
   leave: (reply: Reply) => void;
+  /** The other player of a two-player game has gone: end the game and win, or play on with a bot. */
+  leftChoice: (request: { choice: LeftChoice }, reply: Reply) => void;
   /**
    * A signed-in player says they have the game open, so friends can invite them; `token: null`
    * (signing out) takes that back. Sent again after every reconnect.

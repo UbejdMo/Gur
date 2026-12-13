@@ -15,6 +15,7 @@ import type {
   ClientToServerEvents,
   GameAction,
   Invite,
+  LeftChoice,
   LobbySettings,
   LobbyState,
   News,
@@ -197,6 +198,11 @@ export class Connection {
 
   next(): Promise<Ack> {
     return this.request('next');
+  }
+
+  /** The other player of a two-player game has gone: end the game and win, or play on with a bot. */
+  leftChoice(choice: LeftChoice): Promise<Ack> {
+    return this.request('leftChoice', { choice });
   }
 
   act(action: GameAction): Promise<Ack> {
@@ -505,6 +511,11 @@ export class PishpirikConnection {
   /** A public table whose game is over: play again with the same players, at the same table. */
   rematch(): Promise<Ack> {
     return this.request('rematch');
+  }
+
+  /** The other player of a two-player game has gone: end the game and win, or play on with a bot (rule 15.4). */
+  leftChoice(choice: LeftChoice): Promise<Ack> {
+    return this.request('leftChoice', { choice });
   }
 
   say(text: string): Promise<Ack> {

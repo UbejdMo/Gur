@@ -253,6 +253,13 @@ export function attachPishpirik(server: Server, config: PishpirikServerConfig = 
 
     socket.on('leave', (reply) => answer(reply, () => release(socket, true)));
 
+    socket.on('leftChoice', (request, reply) =>
+      answer(reply, () => {
+        const { lobby, memberId } = seatOf(socket);
+        lobby.leftChoice(memberId, request?.choice);
+      }),
+    );
+
     socket.on('equip', (request, reply) =>
       answer(reply, () => {
         const { lobby, memberId } = seatOf(socket);

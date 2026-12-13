@@ -190,7 +190,9 @@ Chosen before the game, in the setup for a game against bots (remembered on the 
 
 15.2. When a player's time runs out, the bot plays their turn for them, choosing the best move it can find (the same choice a bot would make in their seat). It is never a random card.
 
-15.3. A player who leaves or whose app drops keeps their seat; while they are gone, their turns are played by the bot after a short wait, as in Gur.
+15.3. A player whose app goes away during the game (closed, or the connection lost) keeps their seat for **20 seconds**, as in Gur: their turns keep their normal clock meanwhile, and if they come back the game carries on as if they never went. After that, or at once for a player who leaves with the Leave button, they are gone: at a table of three or four the game plays on, and the bot plays their turns after a short wait.
+
+15.4. In a two-player game, when one player is gone (as in 15.3), the game waits and the other player chooses: **end the game**, which they win (they wear the plis), or **play on against a bot** in the empty seat (chosen by itself after a minute without an answer). If the player who went comes back before the choice is made, the game carries on as before; once the game has ended, they cannot come back to it.
 
 ## 16. What a player can see
 
