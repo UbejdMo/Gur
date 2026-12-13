@@ -186,7 +186,7 @@ Chosen before the game, in the setup for a game against bots (remembered on the 
 
 ## 15. The turn clock
 
-15.1. Online and in friends' lobbies, each turn lasts **15 seconds**, as in Gur.
+15.1. Online and in friends' lobbies, each turn lasts **15 seconds**. Gur's turns last 20 seconds; Pishpirik needs less time, with only 4 cards in hand.
 
 15.2. When a player's time runs out, the bot plays their turn for them, choosing the best move it can find (the same choice a bot would make in their seat). It is never a random card.
 

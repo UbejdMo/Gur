@@ -105,5 +105,5 @@ export function timeoutMove(game: Game): Game {
   return botTurn(game);
 }
 
-/** The seconds a player has for a turn online and in friends' lobbies (rule 15.1), as in Gur. */
+/** The seconds a player has for a turn online and in friends' lobbies (rule 15.1): 15, where Gur gives 20, as 4 cards in hand need less time. */
 export const TURN_SECONDS = 15;
