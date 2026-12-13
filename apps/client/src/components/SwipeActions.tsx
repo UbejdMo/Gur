@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Animated, PanResponder, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import type { DimensionValue, LayoutChangeEvent } from 'react-native';
+import type { DimensionValue, GestureResponderEvent, LayoutChangeEvent } from 'react-native';
 import { colors } from '@/theme';
 
 export type SwipeAction = {
@@ -19,8 +19,11 @@ type Props = {
   actions: readonly SwipeAction[];
   /** Said to screen readers: how to reach the buttons. */
   hint: string;
-  /** Which side the row's content sits on: it only moves as far as the buttons need room. */
-  align: 'left' | 'right';
+  /**
+   * Which side the row's content sits on (it only moves as far as the buttons need room), or
+   * 'stretch' for content as wide as the row.
+   */
+  align: 'left' | 'right' | 'stretch';
   /** The widest the content may be, as part of the row (a message bubble: '82%'). */
   contentMaxWidth?: DimensionValue;
   testID?: string;
@@ -28,6 +31,40 @@ type Props = {
 };
 
 const ACTION_WIDTH = 88;
+
+/**
+ * On the web, whether a finger was lifted on the same button it went down on. A press there
+ * usually comes from the browser's click, but a browser sends no click for a tap that comes
+ * quickly after a swipe (it is still waiting to see a double tap), and a thumb that has just
+ * swiped a message open is quick. Apps on phones get the press from the touch itself.
+ */
+/**
+ * On the web, a mouse let go after a drag still sends a click, which would also press whatever
+ * the row holds (a chat would open). The click that comes straight after a drag is dropped.
+ */
+function swallowClick(): void {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+  const drop = (e: Event) => {
+    e.stopPropagation();
+    e.preventDefault();
+  };
+  window.addEventListener('click', drop, { capture: true, once: true });
+  setTimeout(() => window.removeEventListener('click', drop, { capture: true }), 400);
+}
+
+function liftedOn(e: GestureResponderEvent): boolean {
+  if (Platform.OS !== 'web') return false;
+  const event = e.nativeEvent as unknown as TouchEvent;
+  if (event.type !== 'touchend') return false;
+  // React Native for web passes the touches on with page coordinates
+  const touch = (event.changedTouches as unknown as { pageX: number; pageY: number }[] | undefined)?.[0];
+  const start = (event.target as Element | null)?.closest?.('[role="button"]');
+  if (!touch || !start) return false;
+  const end = document
+    .elementFromPoint(touch.pageX - window.scrollX, touch.pageY - window.scrollY)
+    ?.closest('[role="button"]');
+  return end === start;
+}
 
 /**
  * A row that slides left to show buttons behind it, as messages do in most apps: drag it left
@@ -57,6 +94,8 @@ export function SwipeActions({
   const isOpen = useRef(open);
   /** When the last drag ended: the click that a mouse sends on letting go is not a tap. */
   const draggedAt = useRef(0);
+  /** When a finger last pressed one of the buttons (on the web). */
+  const fingerAt = useRef(-Infinity);
   const report = useRef(onOpenChange);
   const change = useRef((next: boolean) => {
     setMoving(true);
@@ -93,6 +132,7 @@ export function SwipeActions({
       onPanResponderTerminationRequest: () => false,
       onPanResponderRelease: (e, g) => {
         draggedAt.current = e.timeStamp;
+        swallowClick();
         // past half the buttons (or a flick) opens; back past half closes
         const opening = isOpen.current ? !(g.dx > width / 2 || g.vx > 0.4) : g.dx < -width / 2 || g.vx < -0.4;
         if (opening === isOpen.current) {
@@ -131,7 +171,16 @@ export function SwipeActions({
               key={action.label}
               accessibilityRole="button"
               accessibilityLabel={action.label}
-              onPress={() => {
+              // A finger lifted on the button is the press (see liftedOn); the click a browser may
+              // send after it is then the same press again, so it is let go.
+              onPressOut={(e) => {
+                if (!liftedOn(e)) return;
+                fingerAt.current = e.timeStamp;
+                change.current(false);
+                action.onPress();
+              }}
+              onPress={(e) => {
+                if (e.timeStamp - fingerAt.current < 1000) return;
                 change.current(false);
                 action.onPress();
               }}
@@ -163,7 +212,10 @@ export function SwipeActions({
           }}
           delayLongPress={350}
           onLayout={measureContent}
-          style={{ alignSelf: align === 'right' ? 'flex-end' : 'flex-start', maxWidth: contentMaxWidth }}
+          style={{
+            alignSelf: align === 'right' ? 'flex-end' : align === 'left' ? 'flex-start' : 'stretch',
+            maxWidth: contentMaxWidth,
+          }}
         >
           {children}
         </Pressable>

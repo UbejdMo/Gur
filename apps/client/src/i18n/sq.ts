@@ -375,6 +375,8 @@ export const sq: Strings = {
     deleteForMe: 'Fshije për mua',
     swipeHint: 'Rrëshqit majtas ose mbaj shtypur për ta anuluar ose fshirë',
     swipeHintTheirs: 'Rrëshqit majtas ose mbaj shtypur për ta fshirë për ty',
+    deleteChat: 'Fshije bisedën',
+    chatHint: 'Rrëshqit majtas ose mbaj shtypur për ta fshirë bisedën për ty',
     reason: 'Arsyeja',
     whatHappened: 'Çfarë ndodhi (opsionale)',
     whatHappenedPlaceholder: 'Çfarë ndodhi? (opsionale)',

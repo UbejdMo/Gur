@@ -711,3 +711,56 @@ describe('deleting messages', () => {
     expect((await db.query('select 1 from public.message_hides where owner = $1', [KAI])).rows).toEqual([]);
   });
 });
+
+describe('deleting a chat', () => {
+  const NIA = '00000000-0000-0000-0000-0000000000a6';
+  const OTO = '00000000-0000-0000-0000-0000000000b6';
+  const PIA = '00000000-0000-0000-0000-0000000000c6';
+  type Sent = { status: string; id: string };
+  const send = async (me: string, to: string, message: string) =>
+    ((await as(me, 'select * from public.send_message($1, $2)', [to, message])).rows[0] as Sent).id;
+  const thread = async (me: string, other: string) =>
+    ((await as(me, 'select * from public.conversation($1)', [other])).rows as { body: string }[]).map((l) => l.body);
+  const chats = async (me: string) =>
+    ((await as(me, 'select * from public.my_conversations()')).rows as { username: string; last_body: string }[]).map(
+      (c) => `${c.username.replace(/\d+$/, '')}:${c.last_body}`,
+    );
+  const deleteChat = async (me: string, other: string) =>
+    ((await as(me, 'select public.hide_conversation($1) as n', [other])).rows[0] as { n: number }).n;
+
+  beforeAll(async () => {
+    for (const [id, name] of [
+      [NIA, 'Nia'],
+      [OTO, 'Oto'],
+      [PIA, 'Pia'],
+    ] as const)
+      await signUp(id, { name });
+    for (const other of [OTO, PIA]) {
+      await as(NIA, 'select * from public.add_friend($1)', [(await profile(other)).public_id]);
+      await as(other, 'select public.accept_friend($1)', [NIA]);
+    }
+  });
+
+  it('takes the chat off your list only; the other player keeps it, and a new message brings it back', async () => {
+    await send(NIA, OTO, 'hi Oto');
+    await send(OTO, NIA, 'hi Nia');
+    await send(NIA, PIA, 'hi Pia');
+    expect(await chats(NIA)).toEqual(['Pia:hi Pia', 'Oto:hi Nia']);
+
+    expect(await deleteChat(NIA, OTO)).toBe(2);
+    expect(await chats(NIA)).toEqual(['Pia:hi Pia']);
+    expect(await thread(NIA, OTO)).toEqual([]);
+    expect(await thread(OTO, NIA)).toEqual(['hi Nia', 'hi Oto']); // Oto keeps everything
+    expect(await deleteChat(NIA, OTO)).toBe(0); // already gone
+
+    await send(OTO, NIA, 'still there?');
+    expect(await chats(NIA)).toEqual(['Oto:still there?', 'Pia:hi Pia']);
+    expect(await thread(NIA, OTO)).toEqual(['still there?']);
+  });
+
+  it('only for whoever asks, and not signed out', async () => {
+    expect(await deleteChat(PIA, OTO)).toBe(0); // nothing between them
+    expect(await chats(NIA)).toContain('Pia:hi Pia');
+    await expect(as(null, `select public.hide_conversation('${OTO}')`)).rejects.toThrow(/permission denied/);
+  });
+});

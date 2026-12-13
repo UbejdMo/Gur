@@ -379,6 +379,8 @@ export const en = {
     deleteForMe: 'Delete for me',
     swipeHint: 'Swipe left or hold for Unsend and Delete',
     swipeHintTheirs: 'Swipe left or hold to delete for you',
+    deleteChat: 'Delete chat',
+    chatHint: 'Swipe left or hold to delete this chat for you',
     reason: 'Reason',
     whatHappened: 'What happened (optional)',
     whatHappenedPlaceholder: 'What happened? (optional)',

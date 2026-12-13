@@ -160,6 +160,11 @@ export function supabaseBackend(
         if (error) throw new Error(error.message);
         return data === true;
       },
+      hideChat: async (other) => {
+        const { error } = await client.rpc('hide_conversation', { other });
+        if (error) throw new Error(error.message);
+        return true;
+      },
       markRead: async (other) => {
         const { error } = await client.rpc('mark_read', { other });
         if (error) throw new Error(error.message);

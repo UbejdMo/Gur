@@ -126,6 +126,13 @@ function fakeDatabase(start: { friends?: string[]; lines?: Record<string, [boole
       }
       return Promise.resolve(false);
     },
+    hideChat: (other) => {
+      calls.push(`hideChat:${other}`);
+      if (start.down) return fail();
+      threads.set(other, []);
+      unread.delete(other);
+      return Promise.resolve(true);
+    },
     markRead: (other) => {
       calls.push(`read:${other}`);
       unread.set(other, 0);
@@ -311,6 +318,31 @@ describe('the messages store', () => {
     expect(threads.size).toBe(1);
   });
 
+  it('deletes a whole chat from your list; offline, it says so and the list comes back', async () => {
+    const { messages, calls } = await stores({
+      friends: ['Ben', 'Cem'],
+      lines: {
+        Ben: [
+          [false, 'Hi'],
+          [true, 'Yo'],
+        ],
+        Cem: [[false, 'Hey']],
+      },
+    });
+    await messages.refresh();
+    await messages.open('id-Ben');
+    expect(await messages.hideChat('id-Ben')).toBeNull();
+    expect(calls).toContain('hideChat:id-Ben');
+    expect(messages.get().chats.map((c) => c.username)).toEqual(['Cem']);
+    expect(messages.get().threads['id-Ben']).toBeUndefined();
+
+    const down = await stores({ friends: ['Dea'], lines: { Dea: [[false, 'Hello']] } });
+    await down.messages.refresh();
+    down.backend.hideChat = () => Promise.reject(new Error('offline'));
+    expect(await down.messages.hideChat('id-Dea')).toBe('That did not work. Please try again');
+    await waitFor(() => expect(down.messages.get().chats.map((c) => c.username)).toEqual(['Dea']));
+  });
+
   it('a message the friend unsent leaves your screen with the next news', async () => {
     const { messages, unsentByThem } = await stores({
       friends: ['Ben'],
@@ -478,6 +510,28 @@ describe('the messages panel', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Delete for me' }));
     await waitFor(() => expect(screen.queryByText('Hi Ana')).toBeNull());
     expect(screen.getByText('Say hello!', { exact: false })).toBeOnTheScreen();
+  });
+
+  it('holding a chat in the list shows Delete chat; a tap still opens it', async () => {
+    const { calls } = await stores({
+      friends: ['Ben', 'Cem'],
+      lines: { Ben: [[false, 'Hi Ana']], Cem: [[false, 'Hey']] },
+    });
+    await render(<MessagesPanel />);
+    await fireEvent(await screen.findByTestId('chat-Ben'), 'longPress');
+    // while its button shows, a tap on the chat closes it instead of opening the chat
+    await fireEvent.press(screen.getByTestId('chat-Ben'));
+    expect(screen.queryByRole('button', { name: 'Delete chat' })).toBeNull();
+    expect(screen.getByTestId('conversations')).toBeOnTheScreen();
+
+    await fireEvent(screen.getByTestId('chat-Ben'), 'longPress');
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete chat' }));
+    await waitFor(() => expect(screen.queryByTestId('chat-Ben')).toBeNull());
+    expect(calls).toContain('hideChat:id-Ben');
+    // Ben is still a friend: he waits under "Write to"
+    expect(screen.getByTestId('write-to')).toHaveTextContent(/Ben/);
+    await fireEvent.press(screen.getByTestId('chat-Cem'));
+    expect(await screen.findByText('Hey')).toBeOnTheScreen();
   });
 
   it('screen readers reach Unsend and Delete for me as actions on the message', async () => {

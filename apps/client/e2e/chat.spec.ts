@@ -160,3 +160,66 @@ test('a player reports another with a reason and a note, and blocks them at the 
   await ana.page.context().close();
   await ben.page.context().close();
 });
+
+test('with a finger: swipe a message left and tap Unsend straight away', async ({ browser }, testInfo) => {
+  test.skip(testInfo.project.name === 'desktop', 'fingers are for phones');
+  const ana = await signedIn(browser, { ...testInfo.project.use, hasTouch: true });
+  const ben = await signedIn(browser, testInfo.project.use);
+  await becomeFriends(ana, ben);
+  await ana.page.getByRole('button', { name: 'Friends', exact: true }).click();
+  await ana.page.getByRole('button', { name: `Message ${ben.name}` }).click();
+  await ana.page.getByLabel(`Message to ${ben.name}`).fill('Typed with my thumb');
+  await ana.page.getByRole('button', { name: 'Send', exact: true }).tap();
+  const line = ana.page.getByTestId('mine').filter({ hasText: 'Typed with my thumb' });
+  await expect(line).toBeVisible();
+
+  // Real touch events, as a phone sends them
+  const cdp = await ana.page.context().newCDPSession(ana.page);
+  const finger = (type: 'touchStart' | 'touchMove' | 'touchEnd', x: number, y: number) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  const box = (await line.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await finger('touchStart', x, y);
+  for (let step = 1; step <= 12; step++) await finger('touchMove', x - step * 14, y + (step % 2));
+  await finger('touchEnd', x - 168, y);
+  // a quick thumb: the browser sends no click this soon after a swipe, and it must still work
+  await ana.page.getByRole('button', { name: 'Unsend' }).tap();
+  await expect(ana.page.getByText('Typed with my thumb')).toHaveCount(0);
+
+  await ana.page.context().close();
+  await ben.page.context().close();
+});
+
+test('a chat dragged left in the list can be deleted, for you only', async ({ browser }, testInfo) => {
+  const ana = await signedIn(browser, testInfo.project.use);
+  const ben = await signedIn(browser, testInfo.project.use);
+  await becomeFriends(ana, ben);
+  await ana.page.getByRole('button', { name: 'Friends', exact: true }).click();
+  await ana.page.getByRole('button', { name: `Message ${ben.name}` }).click();
+  await ana.page.getByLabel(`Message to ${ben.name}`).fill('Old news');
+  await ana.page.getByLabel(`Message to ${ben.name}`).press('Enter');
+  await expect(ana.page.getByTestId('mine').filter({ hasText: 'Old news' })).toBeVisible();
+  await ana.page.getByRole('button', { name: 'All messages' }).click();
+
+  // drag the chat left with the mouse: its button shows, and the chat does not open
+  const chat = ana.page.getByTestId(`chat-${ben.name}`);
+  const box = (await chat.boundingBox())!;
+  await ana.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await ana.page.mouse.down();
+  for (let step = 1; step <= 10; step++) {
+    await ana.page.mouse.move(box.x + box.width / 2 - step * 12, box.y + box.height / 2);
+  }
+  await ana.page.mouse.up();
+  await expect(ana.page.getByLabel(`Message to ${ben.name}`)).toHaveCount(0);
+  await ana.page.getByRole('button', { name: 'Delete chat' }).click();
+  await expect(chat).toHaveCount(0);
+  await expect(ana.page.getByTestId('write-to')).toContainText(ben.name); // still a friend
+
+  // Ben still has it
+  await ben.page.getByRole('button', { name: /^Messages/ }).click();
+  await expect(ben.page.getByTestId(`chat-${ana.name}`)).toContainText('Old news');
+
+  await ana.page.context().close();
+  await ben.page.context().close();
+});

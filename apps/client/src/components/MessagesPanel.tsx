@@ -56,6 +56,9 @@ function Conversations({ notice, onOpen }: { notice: string | null; onOpen: (oth
   const t = useT();
   const { status, chats } = useMessages();
   const { people } = useFriends();
+  /** The chat whose Delete button is showing, and what went wrong deleting one. */
+  const [opened, setOpened] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
   useEffect(() => {
     void messages.refresh();
   }, []);
@@ -78,8 +81,34 @@ function Conversations({ notice, onOpen }: { notice: string | null; onOpen: (oth
         </View>
       )}
       {chats.map((chat) => (
-        <ChatRow key={chat.id} chat={chat} onPress={() => onOpen(chat)} />
+        <SwipeActions
+          key={chat.id}
+          open={opened === chat.id}
+          onOpenChange={(open) => setOpened(open ? chat.id : null)}
+          hint={t.messages.chatHint}
+          align="stretch"
+          testID={`chat-row-${chat.username}`}
+          actions={[
+            {
+              label: t.messages.deleteChat,
+              tone: 'quiet',
+              testID: 'delete-chat',
+              onPress: () => void messages.hideChat(chat.id).then(setFailed),
+            },
+          ]}
+        >
+          <ChatRow
+            chat={chat}
+            onPress={() => (opened === chat.id ? setOpened(null) : onOpen(chat))}
+            onLongPress={() => setOpened(chat.id)}
+          />
+        </SwipeActions>
       ))}
+      {failed && (
+        <Text style={styles.error} accessibilityRole="alert">
+          {failed}
+        </Text>
+      )}
       {quiet.length > 0 && (
         <View style={styles.card} testID="write-to">
           <Text style={styles.label}>{t.messages.writeTo}</Text>
@@ -96,13 +125,15 @@ function Conversations({ notice, onOpen }: { notice: string | null; onOpen: (oth
   );
 }
 
-function ChatRow({ chat, onPress }: { chat: Chat; onPress: () => void }) {
+function ChatRow({ chat, onPress, onLongPress }: { chat: Chat; onPress: () => void; onLongPress: () => void }) {
   const t = useT();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={t.messages.conversation(chat.username, chat.unread)}
       onPress={onPress}
+      onLongPress={onLongPress}
+      delayLongPress={350}
       style={({ pressed }) => [styles.chat, pressed && styles.pressed]}
       testID={`chat-${chat.username}`}
     >
