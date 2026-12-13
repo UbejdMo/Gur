@@ -23,8 +23,9 @@ import {
   turnSeconds,
 } from '@gur/engine';
 import type { Game, Rng } from '@gur/engine';
-import type { ChatLine, GameAction, LobbySettings, LobbyState } from './protocol';
+import type { ChatLine, GameAction, LobbySettings, LobbyState, OpponentLeft } from './protocol';
 import { seatTheme, themeOf } from './cosmetics';
+import { AWAY_GRACE_MS, LEFT_ANSWER_MS, leftChoiceOf, payWalkover } from './away';
 import type { ThemeId } from './cosmetics';
 
 /** Something a player asked for that the lobby refuses. The message is shown to that player. */
@@ -60,6 +61,8 @@ export interface LobbyConfig {
   botDelayMs?: readonly [number, number];
   /** How long before the game plays for a player who has left, or whose app dropped, while others wait. */
   awayDelayMs?: number;
+  /** How long a player whose app went away during the game has to come back (away.ts). */
+  awayGraceMs?: number;
   /** How long the results stay up before the next round starts by itself. */
   nextRoundDelayMs?: number;
   /** A public table ("Play online") for players who chose this about 12-13-1. Without it, a friends' lobby. */
@@ -100,6 +103,8 @@ interface Member {
   chatId: string;
   /** The design they chose for the pieces; used for a round only if they are signed in. */
   theme?: ThemeId;
+  /** Their app went away during the game: until when their seat waits for them (away.ts). */
+  awayUntil?: number | null;
 }
 
 export class Lobby {
@@ -131,14 +136,23 @@ export class Lobby {
   private startsAt: number | null = null;
   private waitTimer: unknown = null;
 
+  /** The clocks of players whose app went away during the game, by their id. */
+  private graceTimers = new Map<string, unknown>();
+  /** A two-player game whose other player has gone: who, and whether the one still here ended it. */
+  private leftBy: { memberId: string; ended: boolean } | null = null;
+  /** Plays on with a bot if the player still here does not answer in time. */
+  private answerTimer: unknown = null;
+
   private readonly botDelayMs: readonly [number, number];
   private readonly awayDelayMs: number;
+  private readonly awayGraceMs: number;
   private readonly nextRoundDelayMs: number;
 
   constructor(private readonly config: LobbyConfig) {
     this.code = config.code;
     this.botDelayMs = config.botDelayMs ?? [1500, 4000];
     this.awayDelayMs = config.awayDelayMs ?? 1500;
+    this.awayGraceMs = config.awayGraceMs ?? AWAY_GRACE_MS;
     this.nextRoundDelayMs = config.nextRoundDelayMs ?? 12_000;
     this.emptySince = config.scheduler.now();
     this.isOpen = config.open !== undefined;
@@ -255,6 +269,16 @@ export class Lobby {
     const member = this.member(memberId);
     if (member.connected === connected) return;
     member.connected = connected;
+    if (!connected && this.inGame()) this.startGrace(member);
+    if (connected) {
+      this.endGrace(member);
+      // Back before the player still here answered: the game carries on as if they never went.
+      if (this.leftBy?.memberId === member.id && !this.leftBy.ended) {
+        this.leftBy = null;
+        this.clearAnswerTimer();
+        this.turnKey = null;
+      }
+    }
     // Back during a turn the game was about to play for them: their own clock starts again.
     const game = this.game;
     if (
@@ -276,6 +300,9 @@ export class Lobby {
       if (this.game.round.current === this.members.indexOf(member)) this.turnKey = null;
       member.left = true;
       member.connected = false;
+      this.endGrace(member);
+      // Going for good: in a two-player game, the other player is asked at once.
+      this.gone(member);
     } else {
       this.members = this.members.filter((m) => m !== member);
     }
@@ -360,6 +387,7 @@ export class Lobby {
   /** A player's move. The engine decides whether it is allowed. */
   act(memberId: string, action: GameAction): void {
     const seat = this.seatOf(memberId);
+    this.assertNotWaiting();
     const game = this.playing();
     try {
       this.game = applyAction(game, seat, action, this.config.rng);
@@ -373,6 +401,15 @@ export class Lobby {
   /** Host only: the next round now, or back to the lobby once the match is over. */
   next(memberId: string): void {
     this.assertHost(memberId);
+    if (this.leftBy?.ended) {
+      // The game ended because the other player went: back to the lobby.
+      this.game = null;
+      this.leftBy = null;
+      this.members = this.humans().map((m) => ({ ...m, left: false, awayUntil: null }));
+      this.changed();
+      return;
+    }
+    this.assertNotWaiting();
     if (!this.game || this.game.status === 'playing') throw new LobbyError('The round is still being played');
     if (this.game.status === 'roundOver') {
       this.game = nextRound(this.game, this.config.rng);
@@ -381,6 +418,101 @@ export class Lobby {
       this.members = this.humans().map((m) => ({ ...m, left: false }));
     }
     this.changed();
+  }
+
+  // ---------- a player whose app went away (away.ts) ----------
+
+  /** A game is on (being played, or between rounds) and has not been ended for a player who went. */
+  private inGame(): boolean {
+    return this.game !== null && this.game.status !== 'matchOver' && !this.leftBy?.ended;
+  }
+
+  private startGrace(member: Member): void {
+    this.endGrace(member);
+    member.awayUntil = this.config.scheduler.now() + this.awayGraceMs;
+    this.graceTimers.set(
+      member.id,
+      this.config.scheduler.set(() => {
+        this.graceTimers.delete(member.id);
+        const away = this.members.find((m) => m.id === member.id);
+        if (!away) return;
+        away.awayUntil = null;
+        if (away.connected || away.bot || away.left || !this.inGame()) return;
+        this.gone(away);
+        this.changed();
+      }, this.awayGraceMs),
+    );
+  }
+
+  private endGrace(member: Member): void {
+    const timer = this.graceTimers.get(member.id);
+    if (timer !== undefined) this.config.scheduler.clear(timer);
+    this.graceTimers.delete(member.id);
+    member.awayUntil = null;
+  }
+
+  /**
+   * A player is gone (away too long, or left). In a two-player game whose other player is here,
+   * the game waits for that player's choice; otherwise it plays on for them, at once.
+   */
+  private gone(member: Member): void {
+    const game = this.game;
+    if (!game) return;
+    const other = this.members.length === 2 ? this.members.find((m) => m !== member) : undefined;
+    if (other && !other.bot && !other.left && other.connected) {
+      this.leftBy = { memberId: member.id, ended: false };
+      this.clearAnswerTimer();
+      this.answerTimer = this.config.scheduler.set(() => {
+        this.answerTimer = null;
+        if (this.leftBy?.memberId === member.id && !this.leftBy.ended) this.resolve(other, 'bot');
+      }, LEFT_ANSWER_MS);
+    }
+    if (game.status === 'playing' && game.round.current === this.members.indexOf(member)) this.turnKey = null;
+  }
+
+  /**
+   * The player still here answers: 'end' ends the game and they win (coins: payWalkover);
+   * 'bot' puts a bot in the empty seat and the game goes on.
+   */
+  leftChoice(memberId: string, raw: unknown): void {
+    const asker = this.member(memberId);
+    const choice = leftChoiceOf(raw);
+    if (!choice) throw new LobbyError('Choose to end the game or to play on with a bot');
+    const asked = this.leftBy;
+    if (!asked || asked.ended || asked.memberId === memberId) throw new LobbyError('Nobody has left your game');
+    this.resolve(asker, choice);
+  }
+
+  private resolve(asker: Member, choice: 'end' | 'bot'): void {
+    const asked = this.leftBy;
+    if (!asked) return;
+    this.clearAnswerTimer();
+    const leaver = this.members.find((m) => m.id === asked.memberId)!;
+    this.endGrace(leaver);
+    if (choice === 'bot') {
+      leaver.bot = true;
+      leaver.left = false;
+      leaver.connected = true;
+      leaver.account = undefined;
+      this.leftBy = null;
+      this.turnKey = null;
+    } else {
+      // The player who went cannot come back to a game that has ended.
+      leaver.left = true;
+      leaver.connected = false;
+      this.leftBy = { ...asked, ended: true };
+      payWalkover(asker.account ?? null);
+    }
+    this.changed();
+  }
+
+  private clearAnswerTimer(): void {
+    if (this.answerTimer !== null) this.config.scheduler.clear(this.answerTimer);
+    this.answerTimer = null;
+  }
+
+  private assertNotWaiting(): void {
+    if (this.leftBy) throw new LobbyError('Choose first: end the game, or play on with a bot');
   }
 
   // ---------- the design of the pieces ----------
@@ -427,14 +559,22 @@ export class Lobby {
         avatarUrl: m.account?.avatarUrl ?? null,
         publicId: m.account?.publicId ?? null,
         chatId: m.chatId,
+        awayUntil: m.awayUntil ?? null,
       })),
       settings: { ...this.settings },
       game: this.game ? playerView(this.game, you) : null,
       turnEndsAt: this.turnEndsAt,
       nextRoundAt: this.nextRoundAt,
       theme: this.theme(),
+      opponentLeft: this.opponentLeft(),
       now: this.config.scheduler.now(),
     };
+  }
+
+  private opponentLeft(): OpponentLeft | null {
+    const asked = this.leftBy;
+    const leaver = asked && this.members.find((m) => m.id === asked.memberId);
+    return asked && leaver ? { name: leaver.name, chatId: leaver.chatId, ended: asked.ended } : null;
   }
 
   // ---------- the chat ----------
@@ -494,6 +634,9 @@ export class Lobby {
 
   /** Stops the clocks. Call before throwing the lobby away. */
   dispose(): void {
+    for (const timer of this.graceTimers.values()) this.config.scheduler.clear(timer);
+    this.graceTimers.clear();
+    this.clearAnswerTimer();
     this.clearTurnTimer();
     this.clearNextRoundTimer();
     this.clearWaitTimer();
@@ -512,6 +655,13 @@ export class Lobby {
 
   private schedule(): void {
     const game = this.game;
+    if (this.leftBy) {
+      // Waiting for the player still here to choose (or the game ended): no clocks run.
+      this.clearTurnTimer();
+      this.clearNextRoundTimer();
+      this.turnKey = null;
+      return;
+    }
     if (!game || game.status !== 'playing') {
       this.clearTurnTimer();
       this.turnKey = null;
@@ -528,10 +678,13 @@ export class Lobby {
             () => this.autoPlay(botTurn),
             min + this.config.rng() * (max - min),
           );
-        } else if (member.left || (!member.connected && this.humans().some((m) => m.connected))) {
-          // Gone (left, or the app dropped before this turn began) while others are playing: the game
-          // plays for them at once rather than making everybody wait out their clock. A player who
-          // drops during their own turn keeps what is left of it, in case it was only a blip.
+        } else if (
+          member.left ||
+          (!member.connected && (member.awayUntil ?? null) === null && this.humans().some((m) => m.connected))
+        ) {
+          // Gone (left, or the app away longer than its 20 seconds) while others are playing: the
+          // game plays for them at once rather than making everybody wait out their clock. While
+          // their seat still waits for them, their turn runs on the normal clock.
           this.turnTimer = this.config.scheduler.set(() => this.autoPlay(timeoutMove), this.awayDelayMs);
         } else {
           const ms = turnSeconds(game) * 1000;

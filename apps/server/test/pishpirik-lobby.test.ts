@@ -243,27 +243,101 @@ describe('a Pishpirik lobby: the game', () => {
     expect(lobby.stateFor(ana).game!.lastPlay!.seat).toBe(1);
   });
 
-  it('a player who left, or dropped while others play, is played for at once; back in time, their own clock runs', () => {
-    const { lobby, ids, seen } = started({ awayDelayMs: 500 });
+  it('rule 15.3: an app that goes away keeps its seat 20 seconds, on its own clock; back in time, as if it never went', () => {
+    const { lobby, ids } = started({ awayDelayMs: 500 });
     const current = lobby.stateFor(ids[0]!).game!.current;
     const away = ids[current]!;
     const other = ids[1 - current]!;
+    const ends = lobby.stateFor(other).turnEndsAt!;
     lobby.setConnected(away, false);
+    expect(lobby.stateFor(other).members[current]).toMatchObject({ connected: false, awayUntil: Date.now() + 20_000 });
+    expect(lobby.stateFor(other).turnEndsAt).toBe(ends);
+    vi.advanceTimersByTime(10_000);
+    expect(lobby.stateFor(other).game!.current).toBe(current); // nothing played for them yet
     lobby.setConnected(away, true);
-    expect(lobby.stateFor(other).turnEndsAt).not.toBeNull();
-    // dropped before their next turn: played for quickly
+    expect(lobby.stateFor(other).members[current]).toMatchObject({ connected: true, awayUntil: null });
     lobby.play(away, lobby.stateFor(away).game!.hand[0]);
-    lobby.setConnected(away, false);
-    lobby.play(other, lobby.stateFor(other).game!.hand[0]);
-    expect(lobby.stateFor(other).turnEndsAt).toBeNull();
-    const changes = seen.changes;
-    vi.advanceTimersByTime(500);
-    expect(seen.changes).toBeGreaterThan(changes);
     expect(lobby.stateFor(other).game!.current).toBe(1 - current);
-    // leaving for good: the seat stays and is played for
-    lobby.leave(other);
-    expect(lobby.stateFor(away).members[1 - current]!.connected).toBe(false);
-    expect(lobby.has(other)).toBe(false);
+    vi.advanceTimersByTime(30_000);
+    expect(lobby.stateFor(other).opponentLeft).toBeNull();
+  });
+
+  it('rule 15.4: in a 1v1, gone for 20 seconds (or by Leave), the other chooses; the game waits; back first, it goes on', () => {
+    const { lobby, ana, ben } = started();
+    lobby.setConnected(ben, false);
+    vi.advanceTimersByTime(20_000);
+    expect(lobby.stateFor(ana).opponentLeft).toEqual({ name: 'Ben', chatId: expect.any(String), ended: false });
+    expect(lobby.stateFor(ana).turnEndsAt).toBeNull();
+    const before = lobby.stateFor(ana).game;
+    vi.advanceTimersByTime(30_000);
+    expect(lobby.stateFor(ana).game).toEqual(before);
+    expect(refusal(() => lobby.play(ana, lobby.stateFor(ana).game!.hand[0]))).toMatch(/Choose first/);
+    lobby.setConnected(ben, true);
+    expect(lobby.stateFor(ana).opponentLeft).toBeNull();
+    expect(lobby.stateFor(ana).turnEndsAt).not.toBeNull();
+
+    // Leave is for good: asked at once
+    lobby.leave(ben);
+    expect(lobby.stateFor(ana).opponentLeft).toMatchObject({ name: 'Ben', ended: false });
+  });
+
+  it('rule 15.4: ending the game wins it and puts on the plis; the one who went cannot come back', () => {
+    const { lobby, ana, ben } = started();
+    lobby.leave(ben);
+    expect(refusal(() => lobby.leftChoice(ana, 'maybe'))).toBe('Choose to end the game or to play on with a bot');
+    lobby.leftChoice(ana, 'end');
+    expect(lobby.stateFor(ana)).toMatchObject({ opponentLeft: { name: 'Ben', ended: true }, plis: ['Ana'] });
+    expect(lobby.has(ben)).toBe(false);
+    lobby.next(ana);
+    expect(lobby.stateFor(ana)).toMatchObject({ game: null, opponentLeft: null, plis: ['Ana'] });
+  });
+
+  it('rule 15.4: or a bot takes the empty seat and the game goes on', () => {
+    const { lobby, ana, ben } = started();
+    lobby.setConnected(ben, false);
+    vi.advanceTimersByTime(20_000);
+    lobby.leftChoice(ana, 'bot');
+    expect(lobby.stateFor(ana).members[1]).toMatchObject({ name: 'Ben', bot: true });
+    expect(lobby.stateFor(ana).opponentLeft).toBeNull();
+    expect(lobby.has(ben)).toBe(false);
+    for (let i = 0; i < 4; i++) {
+      if (lobby.stateFor(ana).game!.current === 0) playFirst(lobby, [ana, ana]);
+      else vi.advanceTimersByTime(1_000);
+    }
+    expect(lobby.stateFor(ana).game!.status).toBe('playing');
+  });
+
+  it('rule 15.4: with no answer for a minute, the game plays on with a bot by itself', () => {
+    const { lobby, ana, ben } = started();
+    lobby.setConnected(ben, false);
+    vi.advanceTimersByTime(20_000 + 59_000);
+    expect(lobby.stateFor(ana).opponentLeft).toMatchObject({ ended: false });
+    vi.advanceTimersByTime(1_000);
+    expect(lobby.stateFor(ana).opponentLeft).toBeNull();
+    expect(lobby.stateFor(ana).members[1]).toMatchObject({ name: 'Ben', bot: true });
+  });
+
+  it('rule 15.3: at a table of three, gone for 20 seconds, the game plays on for them; nobody is asked', () => {
+    const { lobby } = makeLobby({ awayDelayMs: 500 });
+    const ids = ['Ana', 'Ben', 'Cem'].map((n) => lobby.join(n));
+    lobby.setSettings(ids[0]!, { mode: 'three' });
+    lobby.start(ids[0]!);
+    const seatAway = lobby.stateFor(ids[0]!).game!.current;
+    const away = ids[seatAway]!;
+    const here = ids[(seatAway + 1) % 3]!;
+    lobby.setConnected(away, false);
+    // within the 20 seconds, their turn keeps its own clock (15 seconds, rule 15.1)
+    vi.advanceTimersByTime(10_000);
+    expect(lobby.stateFor(here).game!.current).toBe(seatAway);
+    vi.advanceTimersByTime(5_000);
+    expect(lobby.stateFor(here).game!.current).toBe((seatAway + 1) % 3);
+    vi.advanceTimersByTime(5_000);
+    expect(lobby.stateFor(here).opponentLeft).toBeNull();
+    // past the 20 seconds, the others play on and their turn is played for them at once
+    while (lobby.stateFor(here).game!.current !== seatAway) playFirst(lobby, ids);
+    expect(lobby.stateFor(here).turnEndsAt).toBeNull();
+    vi.advanceTimersByTime(600);
+    expect(lobby.stateFor(here).game!.current).toBe((seatAway + 1) % 3);
   });
 
   it('after a round the results stay up, then the next round deals itself; the host may start it sooner', () => {

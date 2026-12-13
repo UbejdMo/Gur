@@ -37,9 +37,10 @@ import {
   cleanName,
 } from '../lobby';
 import type { Scheduler, SignedInPlayer } from '../lobby';
-import type { ChatLine } from '../protocol';
+import type { ChatLine, OpponentLeft } from '../protocol';
 import type { PishpirikLobbySettings, PishpirikLobbyState, PublicLength } from './protocol';
 import { seatTheme, themeOf } from '../cosmetics';
+import { AWAY_GRACE_MS, LEFT_ANSWER_MS, leftChoiceOf, payWalkover } from '../away';
 import type { ThemeId } from '../cosmetics';
 
 export interface PishpirikLobbyConfig {
@@ -54,6 +55,8 @@ export interface PishpirikLobbyConfig {
   botDelayMs?: readonly [number, number];
   /** How long before the game plays for a player who has left, or whose app dropped, while others wait. */
   awayDelayMs?: number;
+  /** How long a player whose app went away during the game has to come back (away.ts, rule 15.3). */
+  awayGraceMs?: number;
   /** How long after a round ends before the next one starts by itself (the app first leaves the last card on the table for 3 s). */
   nextRoundDelayMs?: number;
   /** A public table ("Play online"), as in Gur: no leader, no bots, it starts by itself. */
@@ -85,6 +88,8 @@ interface Member {
   theme?: ThemeId;
   /** Their team, for a 2v2 game (rule 1.2): 0 or 1. Teammates sit opposite each other. */
   team: Team;
+  /** Their app went away during the game: until when their seat waits for them (rule 15.3). */
+  awayUntil?: number | null;
 }
 
 type Team = 0 | 1;
@@ -128,8 +133,16 @@ export class PishpirikLobby {
   /** When each player last spoke, for the limit on how fast they may. */
   private spoke = new Map<string, number[]>();
 
+  /** The clocks of players whose app went away during the game, by their id. */
+  private graceTimers = new Map<string, unknown>();
+  /** A two-player game whose other player has gone: who, and whether the one still here ended it (rule 15.4). */
+  private leftBy: { memberId: string; ended: boolean } | null = null;
+  /** Plays on with a bot if the player still here does not answer in time. */
+  private answerTimer: unknown = null;
+
   private readonly botDelayMs: readonly [number, number];
   private readonly awayDelayMs: number;
+  private readonly awayGraceMs: number;
   private readonly nextRoundDelayMs: number;
 
   constructor(private readonly config: PishpirikLobbyConfig) {
@@ -138,6 +151,7 @@ export class PishpirikLobby {
     this.length = this.isOpen && config.length !== 'full' ? 'short' : 'full';
     this.botDelayMs = config.botDelayMs ?? [1500, 4000];
     this.awayDelayMs = config.awayDelayMs ?? 1500;
+    this.awayGraceMs = config.awayGraceMs ?? AWAY_GRACE_MS;
     // The app lets the last card sit on the table for 3 seconds before the results: 12 left for the score.
     this.nextRoundDelayMs = config.nextRoundDelayMs ?? 15_000;
     this.emptySince = config.scheduler.now();
@@ -257,6 +271,16 @@ export class PishpirikLobby {
     const member = this.member(memberId);
     if (member.connected === connected) return;
     member.connected = connected;
+    if (!connected && this.inGame()) this.startGrace(member);
+    if (connected) {
+      this.endGrace(member);
+      // Back before the player still here answered: the game carries on as if they never went.
+      if (this.leftBy?.memberId === member.id && !this.leftBy.ended) {
+        this.leftBy = null;
+        this.clearAnswerTimer();
+        this.turnKey = null;
+      }
+    }
     this.passHostIfAway();
     // Back during a turn the game was about to play for them: their own clock starts again.
     const game = this.game;
@@ -279,6 +303,9 @@ export class PishpirikLobby {
       if (this.game.round.current === this.members.indexOf(member)) this.turnKey = null;
       member.left = true;
       member.connected = false;
+      this.endGrace(member);
+      // Going for good: in a two-player game, the other player is asked at once (rule 15.4).
+      this.gone(member);
     } else {
       this.members = this.members.filter((m) => m !== member);
     }
@@ -450,6 +477,7 @@ export class PishpirikLobby {
   /** A player plays a card. The engine decides whether it is allowed. */
   play(memberId: string, card: unknown): void {
     const seat = this.seatOf(memberId);
+    this.assertNotWaiting();
     const game = this.playing();
     if (!Number.isInteger(card) || (card as number) < 0 || (card as number) > 51) {
       throw new LobbyError('That move is not valid');
@@ -460,6 +488,7 @@ export class PishpirikLobby {
   /** The player who took the hidden cards shows them to everyone (rule 9.3). */
   showHidden(memberId: string): void {
     const seat = this.seatOf(memberId);
+    this.assertNotWaiting();
     const game = this.playing();
     this.rule(() => showHiddenCards(game, seat));
   }
@@ -467,6 +496,16 @@ export class PishpirikLobby {
   /** Host only: the next round now, or back to the lobby once the game is over. */
   next(memberId: string): void {
     this.assertNotOpen(memberId);
+    if (this.leftBy?.ended) {
+      // The game ended because the other player went: back to the table.
+      this.game = null;
+      this.leftBy = null;
+      this.members = this.humans().map((m) => ({ ...m, left: false, awayUntil: null }));
+      this.passHostIfAway();
+      this.changed();
+      return;
+    }
+    this.assertNotWaiting();
     if (!this.game || this.game.status === 'playing') throw new LobbyError('The round is still being played');
     if (this.game.status === 'roundOver') {
       this.assertHost(memberId);
@@ -478,6 +517,109 @@ export class PishpirikLobby {
       this.passHostIfAway();
     }
     this.changed();
+  }
+
+  // ---------- a player whose app went away (away.ts; rules 15.3 and 15.4) ----------
+
+  /** A game is on (being played, or between rounds) and has not been ended for a player who went. */
+  private inGame(): boolean {
+    return this.game !== null && this.game.status !== 'over' && !this.leftBy?.ended;
+  }
+
+  private startGrace(member: Member): void {
+    this.endGrace(member);
+    member.awayUntil = this.config.scheduler.now() + this.awayGraceMs;
+    this.graceTimers.set(
+      member.id,
+      this.config.scheduler.set(() => {
+        this.graceTimers.delete(member.id);
+        const away = this.members.find((m) => m.id === member.id);
+        if (!away) return;
+        away.awayUntil = null;
+        if (away.connected || away.bot || away.left || !this.inGame()) return;
+        this.gone(away);
+        this.changed();
+      }, this.awayGraceMs),
+    );
+  }
+
+  private endGrace(member: Member): void {
+    const timer = this.graceTimers.get(member.id);
+    if (timer !== undefined) this.config.scheduler.clear(timer);
+    this.graceTimers.delete(member.id);
+    member.awayUntil = null;
+  }
+
+  /**
+   * A player is gone (away too long, or left). In a two-player game whose other player is here,
+   * the game waits for that player's choice (rule 15.4); otherwise it plays on for them, at once.
+   */
+  private gone(member: Member): void {
+    const game = this.game;
+    if (!game) return;
+    const other = this.members.length === 2 ? this.members.find((m) => m !== member) : undefined;
+    if (other && !other.bot && !other.left && other.connected) {
+      this.leftBy = { memberId: member.id, ended: false };
+      this.clearAnswerTimer();
+      this.answerTimer = this.config.scheduler.set(() => {
+        this.answerTimer = null;
+        if (this.leftBy?.memberId === member.id && !this.leftBy.ended) this.resolve(other, 'bot');
+      }, LEFT_ANSWER_MS);
+    }
+    if (game.status === 'playing' && game.round.current === this.members.indexOf(member)) this.turnKey = null;
+  }
+
+  /**
+   * The player still here answers (rule 15.4): 'end' ends the game and they win, and wear the plis
+   * (coins: payWalkover); 'bot' puts a bot in the empty seat and the game goes on.
+   */
+  leftChoice(memberId: string, raw: unknown): void {
+    const asker = this.member(memberId);
+    const choice = leftChoiceOf(raw);
+    if (!choice) throw new LobbyError('Choose to end the game or to play on with a bot');
+    const asked = this.leftBy;
+    if (!asked || asked.ended || asked.memberId === memberId) throw new LobbyError('Nobody has left your game');
+    this.resolve(asker, choice);
+  }
+
+  private resolve(asker: Member, choice: 'end' | 'bot'): void {
+    const asked = this.leftBy;
+    if (!asked) return;
+    this.clearAnswerTimer();
+    const leaver = this.members.find((m) => m.id === asked.memberId)!;
+    this.endGrace(leaver);
+    if (choice === 'bot') {
+      leaver.bot = true;
+      leaver.left = false;
+      leaver.connected = true;
+      leaver.account = undefined;
+      this.leftBy = null;
+      this.turnKey = null;
+    } else {
+      // The player who went cannot come back to a game that has ended.
+      leaver.left = true;
+      leaver.connected = false;
+      this.leftBy = { ...asked, ended: true };
+      this.plis = [asker.name];
+      this.crowned = true;
+      payWalkover(asker.account ?? null);
+    }
+    this.changed();
+  }
+
+  private clearAnswerTimer(): void {
+    if (this.answerTimer !== null) this.config.scheduler.clear(this.answerTimer);
+    this.answerTimer = null;
+  }
+
+  private assertNotWaiting(): void {
+    if (this.leftBy) throw new LobbyError('Choose first: end the game, or play on with a bot');
+  }
+
+  private opponentLeft(): OpponentLeft | null {
+    const asked = this.leftBy;
+    const leaver = asked && this.members.find((m) => m.id === asked.memberId);
+    return asked && leaver ? { name: leaver.name, chatId: leaver.chatId, ended: asked.ended } : null;
   }
 
   // ---------- the design of the pieces ----------
@@ -524,6 +666,7 @@ export class PishpirikLobby {
         avatarUrl: m.account?.avatarUrl ?? null,
         publicId: m.account?.publicId ?? null,
         chatId: m.chatId,
+        awayUntil: m.awayUntil ?? null,
       })),
       settings: { ...this.settings },
       teams: this.members.map((m) => m.team),
@@ -535,6 +678,7 @@ export class PishpirikLobby {
       startsAt: this.startsAt,
       rematch: this.members.filter((m) => this.rematchVotes.has(m.id)).map((m) => m.chatId),
       plis: this.plis,
+      opponentLeft: this.opponentLeft(),
       now: this.config.scheduler.now(),
     };
   }
@@ -593,6 +737,9 @@ export class PishpirikLobby {
 
   /** Stops the clocks. Call before throwing the lobby away. */
   dispose(): void {
+    for (const timer of this.graceTimers.values()) this.config.scheduler.clear(timer);
+    this.graceTimers.clear();
+    this.clearAnswerTimer();
     this.clearTurnTimer();
     this.clearNextRoundTimer();
     this.clearWaitTimer();
@@ -612,6 +759,13 @@ export class PishpirikLobby {
 
   private schedule(): void {
     const game = this.game;
+    if (this.leftBy) {
+      // Waiting for the player still here to choose (or the game ended): no clocks run (rule 15.4).
+      this.clearTurnTimer();
+      this.clearNextRoundTimer();
+      this.turnKey = null;
+      return;
+    }
     if (!game || game.status !== 'playing') {
       this.clearTurnTimer();
       this.turnKey = null;
@@ -631,9 +785,13 @@ export class PishpirikLobby {
             () => this.autoPlay(botTurn),
             min + this.config.rng() * (max - min),
           );
-        } else if (member.left || (!member.connected && this.humans().some((m) => m.connected))) {
-          // Gone while others are playing: the game plays for them at once (rule 15.2), rather than
-          // making everybody wait out their clock.
+        } else if (
+          member.left ||
+          (!member.connected && (member.awayUntil ?? null) === null && this.humans().some((m) => m.connected))
+        ) {
+          // Gone (left, or away longer than their 20 seconds) while others are playing: the game
+          // plays for them at once (rule 15.3), rather than making everybody wait out their clock.
+          // While their seat still waits for them, their turn runs on the normal clock.
           this.turnTimer = this.config.scheduler.set(() => this.autoPlay(timeoutMove), this.awayDelayMs);
         } else {
           const ms = TURN_SECONDS * 1000;

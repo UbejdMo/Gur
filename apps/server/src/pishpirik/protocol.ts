@@ -10,9 +10,9 @@
  */
 import type { ThemeId } from '../cosmetics';
 import type { CardId, PlayerView, Settings } from '@gur/pishpirik';
-import type { Ack, ChatLine, MemberView } from '../protocol';
+import type { Ack, ChatLine, LeftChoice, MemberView, OpponentLeft } from '../protocol';
 
-export type { Ack, ChatLine, MemberView };
+export type { Ack, ChatLine, LeftChoice, MemberView, OpponentLeft };
 
 /** The options of a Pishpirik lobby: the game's own settings, and bots for empty seats. */
 export interface PishpirikLobbySettings extends Settings {
@@ -69,6 +69,8 @@ export interface PishpirikLobbyState {
    * for a guest or a bot), fixed when the round is dealt. Classic outside a game (and when missing: an older server).
    */
   theme?: ThemeId;
+  /** A two-player game whose other player has gone (see OpponentLeft, as in Gur); null otherwise, missing from an older server. */
+  opponentLeft?: OpponentLeft | null;
   /** The server's clock when this was sent, so the app can correct for a clock that is off. */
   now: number;
 }
@@ -119,6 +121,8 @@ export interface PishpirikClientToServerEvents {
   /** A public table whose game is over: you would play again with the same players, at the same table. */
   rematch: (reply: Reply) => void;
   leave: (reply: Reply) => void;
+  /** The other player of a two-player game has gone: end the game and win, or play on with a bot. */
+  leftChoice: (request: { choice: LeftChoice }, reply: Reply) => void;
   /** Says something to the table: up to 200 characters, or one emoji. */
   say: (request: { text: string }, reply: Reply) => void;
   /** Reports a player at your table (their `chatId`), as in Gur. Both of you must have an account. */

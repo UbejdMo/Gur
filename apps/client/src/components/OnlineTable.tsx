@@ -2,6 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { PlayerView } from '@gur/engine';
 import type { LobbyState } from '@gur/server/protocol';
 import { GameTable } from './GameTable';
+import { AwayNotice, OpponentLeftOverlay } from './OpponentLeft';
 import { ResultsOverlay } from './ResultsOverlay';
 import { TableChat } from './TableChat';
 import type { Connection, OnlineStatus, TableLine } from '@/online/connection';
@@ -83,10 +84,29 @@ export function OnlineTable({ lobby, connection, clockOffset, status, onLeave, c
           )
         }
       />
-      {status !== 'online' && (
+      {status !== 'online' ? (
         <View style={styles.banner} testID="connection-lost" accessibilityLiveRegion="polite">
           <Text style={styles.bannerText}>{t.table.connectionLost}</Text>
         </View>
+      ) : (
+        !lobby.opponentLeft && <AwayNotice members={lobby.members} you={lobby.you} clockOffset={clockOffset} />
+      )}
+      {lobby.opponentLeft && (
+        <OpponentLeftOverlay
+          left={lobby.opponentLeft}
+          onChoose={(choice) => void connection.leftChoice(choice)}
+          primary={
+            open
+              ? onPlayAgain
+                ? { label: t.results.playAgain, onPress: onPlayAgain }
+                : null
+              : host
+                ? { label: t.results.backToLobby, onPress: () => void connection.next() }
+                : null
+          }
+          onLeave={onLeave}
+          leaveLabel={t.common.leave}
+        />
       )}
     </View>
   );

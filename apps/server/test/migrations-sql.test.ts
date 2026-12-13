@@ -745,7 +745,8 @@ describe('deleting a chat', () => {
     await send(NIA, OTO, 'hi Oto');
     await send(OTO, NIA, 'hi Nia');
     await send(NIA, PIA, 'hi Pia');
-    expect(await chats(NIA)).toEqual(['Pia:hi Pia', 'Oto:hi Nia']);
+    // (messages sent in the same millisecond have no order between them, so these are compared as sets)
+    expect((await chats(NIA)).sort()).toEqual(['Oto:hi Nia', 'Pia:hi Pia']);
 
     expect(await deleteChat(NIA, OTO)).toBe(2);
     expect(await chats(NIA)).toEqual(['Pia:hi Pia']);
@@ -754,7 +755,7 @@ describe('deleting a chat', () => {
     expect(await deleteChat(NIA, OTO)).toBe(0); // already gone
 
     await send(OTO, NIA, 'still there?');
-    expect(await chats(NIA)).toEqual(['Oto:still there?', 'Pia:hi Pia']);
+    expect((await chats(NIA)).sort()).toEqual(['Oto:still there?', 'Pia:hi Pia']);
     expect(await thread(NIA, OTO)).toEqual(['still there?']);
   });
 

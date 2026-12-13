@@ -59,6 +59,15 @@ export const en = {
     terms: 'Terms of service',
   },
 
+  away: {
+    notice: (name: string, seconds: number) => `${name} left the app. Their seat waits ${seconds} s for them.`,
+    asked: (name: string) => `${name} has left the game`,
+    askedHint:
+      'End the game and take the win, or play on against a bot in their seat. If they come back first, the game goes on. Without a choice in a minute, a bot plays on.',
+    end: 'End the game and win',
+    bot: 'Play on with a bot',
+    won: (name: string) => `You win! ${name} left the game.`,
+  },
   designs: {
     title: 'Designs',
     tiles: 'Tile designs',

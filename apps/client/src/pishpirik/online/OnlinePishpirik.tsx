@@ -24,7 +24,9 @@ import { MODES, TARGETS, playerCountOf, rrezimiAllowed } from '@gur/pishpirik';
 import type { PlayerView } from '@gur/pishpirik';
 import type { PishpirikLobbySettings, PishpirikLobbyState, PublicLength } from '@gur/server/pishpirik';
 import { avatarColor, initialOf } from '@/components/PlayerPanel';
+import { AwayNotice, OpponentLeftOverlay } from '@/components/OpponentLeft';
 import { TableChat } from '@/components/TableChat';
+import { useT } from '@/i18n';
 import { pishpirikOnline } from '@/online/connection';
 import type { PishpirikSnapshot } from '@/online/connection';
 import { Card } from '../Card';
@@ -104,8 +106,27 @@ function OnlineGame({
   lobby: PishpirikLobbyState & { game: PlayerView };
   onLeave: () => void;
 }) {
+  const t = useT();
+  const pt = usePT();
   const model = useOnlinePishpirikTable(snapshot, lobby);
-  return <PishpirikTable model={model} onLeave={onLeave} />;
+  // A player whose app went away (rule 15.3), and in a 1v1 the choice once they are gone (rule 15.4).
+  return (
+    <View style={styles.fill}>
+      <PishpirikTable model={model} onLeave={onLeave} />
+      {!lobby.opponentLeft && <AwayNotice members={lobby.members} you={lobby.you} clockOffset={snapshot.clockOffset} />}
+      {lobby.opponentLeft && (
+        <OpponentLeftOverlay
+          left={lobby.opponentLeft}
+          onChoose={(choice) => void pishpirikOnline.leftChoice(choice)}
+          primary={
+            lobby.kind === 'friends' ? { label: pt.backToLobby, onPress: () => void pishpirikOnline.next() } : null
+          }
+          onLeave={onLeave}
+          leaveLabel={t.common.leave}
+        />
+      )}
+    </View>
+  );
 }
 
 /** Your name, then a table with players from everywhere, or a new table, or a friend's table by its code. */
@@ -675,6 +696,7 @@ function Footer({ children }: { children: React.ReactNode }) {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: material.room },
+  fill: { flex: 1 },
   roomLight: { ...StyleSheet.absoluteFill, backgroundImage: material.roomLight },
   homeContent: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 16, gap: 18 },
   lobbyContent: { alignItems: 'center', padding: 16, gap: 16, paddingTop: 22 },

@@ -58,6 +58,15 @@ export const sq: Strings = {
     terms: 'Kushtet e përdorimit',
   },
 
+  away: {
+    notice: (name, seconds) => `${name} doli nga aplikacioni. Vendi e pret edhe ${seconds} s.`,
+    asked: (name) => `${name} e la lojën`,
+    askedHint:
+      'Përfundo lojën dhe merre fitoren, ose vazhdo kundër kompjuterit në atë vend. Nëse kthehet më herët, loja vazhdon. Pa zgjedhje brenda një minute, vazhdon kompjuteri.',
+    end: 'Përfundo lojën dhe fito',
+    bot: 'Vazhdo me kompjuterin',
+    won: (name) => `Fitove! ${name} e la lojën.`,
+  },
   designs: {
     title: 'Dizajnet',
     tiles: 'Dizajnet e gurëve',
@@ -545,7 +554,10 @@ export const sq: Strings = {
     // game server
     'A match has 1, 3 or 5 rounds': 'Një ndeshje ka 1, 3 ose 5 raunde',
     'Choose a reason, and keep the note under 500 characters': 'Zgjidh një arsye dhe mbaje shënimin nën 500 shkronja',
+    'Choose first: end the game, or play on with a bot': 'Zgjidh së pari: përfundo lojën, ose vazhdo me kompjuterin',
+    'Choose to end the game or to play on with a bot': 'Zgjidh: përfundo lojën, ose vazhdo me kompjuterin',
     'Choose whether 12-13-1 is allowed': 'Zgjidh nëse lejohet 12-13-1',
+    'Nobody has left your game': 'Askush nuk e ka lënë lojën tënde',
     'No lobby has that code. Check it and try again': 'Asnjë dhomë nuk e ka këtë kod. Kontrolloje dhe provo përsëri',
     'Only players who signed in can be reported. You can mute them instead':
       'Mund të raportohen vetëm lojtarët që kanë hyrë në llogari. Mund ta heshtësh në vend të kësaj',
