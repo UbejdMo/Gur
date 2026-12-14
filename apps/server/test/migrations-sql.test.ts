@@ -765,3 +765,221 @@ describe('deleting a chat', () => {
     await expect(as(null, `select public.hide_conversation('${OTO}')`)).rejects.toThrow(/permission denied/);
   });
 });
+
+describe('the shop, coins, stats and titles', () => {
+  const RIA = '00000000-0000-0000-0000-0000000000a7';
+  const SAM = '00000000-0000-0000-0000-0000000000b7';
+  const OWN = '00000000-0000-0000-0000-0000000000c7';
+
+  /** Runs statements as the game server (the project's secret key). */
+  async function asServer(sql: string, params: unknown[] = []) {
+    await db.exec('set role service_role;');
+    try {
+      return await db.query(sql, params);
+    } finally {
+      await db.exec('reset role;');
+    }
+  }
+  const record = async (report: object) =>
+    ((await asServer('select public.record_game($1) as r', [JSON.stringify(report)])).rows[0] as { r: unknown }).r as {
+      coins: number;
+      title: string | null;
+      achievements: string[];
+    };
+  const shop = async (who: string) =>
+    ((await as(who, 'select public.my_shop() as s')).rows[0] as { s: Record<string, unknown> }).s as {
+      coins: number;
+      owner: boolean;
+      owned: string[];
+      loadout: Record<string, string>;
+      dailyStreak: number;
+      dailyWaiting: boolean;
+    };
+  const buy = async (who: string, item: string) =>
+    ((await as(who, 'select public.buy_with_coins($1) as r', [item])).rows[0] as { r: string }).r;
+  const use = async (who: string, kind: string, design: string) =>
+    ((await as(who, 'select public.use_item($1, $2) as r', [kind, design])).rows[0] as { r: boolean }).r;
+  const give = (who: string, coins: number) =>
+    db.query(
+      'insert into public.wallets (player, coins) values ($1, $2) on conflict (player) do update set coins = $2',
+      [who, coins],
+    );
+  const card = async (publicId: string, who: string | null = null) =>
+    ((await as(who, 'select public.player_card($1) as c', [publicId])).rows[0] as { c: Record<string, unknown> }).c as {
+      username: string;
+      owner: boolean;
+      loadout: Record<string, string>;
+      games: Record<
+        'gur' | 'pishpirik',
+        { played: number; won: number; title: string; bestStreak: number; counts: Record<string, number> }
+      >;
+      achievements: string[];
+    };
+
+  beforeAll(async () => {
+    await signUp(RIA, { name: 'Ria' });
+    await signUp(SAM, { name: 'Sam' });
+    await signUp(OWN, { name: 'Owner' });
+  });
+
+  it('lists 4 designs for coins and 6 for money, six kinds each, sets, and 10 avatars for coins; anyone can look', async () => {
+    const items = (await as(null, 'select * from public.shop_catalogue()')).rows as {
+      id: string;
+      kind: string;
+      coins: number | null;
+      euro_cents: number | null;
+      contents: string[] | null;
+    }[];
+    const forCoins = items.filter((i) => i.coins !== null && i.kind !== 'avatar' && i.kind !== 'set');
+    const forMoney = items.filter((i) => i.euro_cents !== null && i.kind !== 'set');
+    expect(new Set(forCoins.map((i) => i.id.split(':')[1])).size).toBe(4);
+    expect(new Set(forMoney.map((i) => i.id.split(':')[1])).size).toBe(6);
+    expect(forCoins).toHaveLength(24);
+    expect(forMoney).toHaveLength(36);
+    expect(items.filter((i) => i.kind === 'avatar' && i.coins === 1500)).toHaveLength(10);
+    expect(items.find((i) => i.id === 'cards:emeraldFelt')).toMatchObject({ coins: 4000, euro_cents: null });
+    expect(items.find((i) => i.id === 'table:emeraldFelt')).toMatchObject({ coins: 5000 });
+    expect(items.find((i) => i.id === 'cards:kosovoDiamond')).toMatchObject({ coins: null, euro_cents: 299 });
+    expect(items.find((i) => i.id === 'set:kosovoDiamond')).toMatchObject({
+      euro_cents: 999,
+      contents: ['cards', 'tiles', 'table', 'rack', 'frame', 'chat'].map((k) => `${k}:kosovoDiamond`),
+    });
+    expect(items.find((i) => i.id === 'set:emeraldFelt')).toMatchObject({ coins: 16000 });
+    expect(items.find((i) => i.id === 'set:allPremium')!.contents).toHaveLength(36);
+    // the tables themselves stay closed
+    for (const table of ['shop_items', 'wallets', 'coin_ledger', 'owned_items', 'loadouts', 'game_stats', 'staff']) {
+      await expect(as(RIA, `select * from public.${table}`)).rejects.toThrow(/permission denied/);
+    }
+  });
+
+  it('only the game server pays coins for a game, up to 400 a day, with +50 for the first win of the day', async () => {
+    const report = { player: RIA, game: 'gur', coins: 30, played: 0, won: null, counts: { closes: 1 } };
+    await expect(as(RIA, 'select public.record_game($1)', [JSON.stringify(report)])).rejects.toThrow(
+      /permission denied/,
+    );
+    await expect(as(null, 'select public.record_game($1)', [JSON.stringify(report)])).rejects.toThrow(
+      /permission denied/,
+    );
+
+    // a closed round: 30, and the first close (+100)
+    expect(await record(report)).toEqual({ coins: 130, title: null, achievements: ['gur:firstClose'] });
+    // a won game: the first win of the day, once
+    expect((await record({ player: RIA, game: 'gur', coins: 0, played: 1, won: true })).coins).toBe(50);
+    expect((await record({ player: RIA, game: 'gur', coins: 0, played: 1, won: true })).coins).toBe(0);
+    // the day's cap on game coins
+    expect((await record({ player: RIA, game: 'gur', coins: 300, played: 0 })).coins).toBe(300);
+    expect((await record({ player: RIA, game: 'gur', coins: 300, played: 0 })).coins).toBe(70);
+    expect((await record({ player: RIA, game: 'gur', coins: 10, played: 0 })).coins).toBe(0);
+    expect((await shop(RIA)).coins).toBe(130 + 50 + 300 + 70);
+  });
+
+  it('counts stats and win streaks, pays a title when reached, and shows it all on the public card', async () => {
+    for (let i = 0; i < 7; i++)
+      await record({
+        player: SAM,
+        game: 'pishpirik',
+        coins: 0,
+        played: 1,
+        won: true,
+        counts: { pishpiriks: 2, bestInGame: 2 + i },
+      });
+    const last = await record({
+      player: SAM,
+      game: 'pishpirik',
+      coins: 0,
+      played: 1,
+      won: false,
+      counts: { pishpiriks: 1, bestInGame: 1 },
+    });
+    expect(last.achievements).toEqual([]);
+    const sam = (await profile(SAM)).public_id;
+    const seen = await card(sam); // a guest may look
+    expect(seen.games.pishpirik).toMatchObject({
+      played: 8,
+      won: 7,
+      title: 'amateur', // 7 Pishpirik wins
+      bestStreak: 7,
+      counts: { pishpiriks: 15, bestInGame: 8 },
+    });
+    expect(seen.games.gur).toMatchObject({ played: 0, won: 0, title: 'beginner' });
+    expect(seen.achievements).toEqual(
+      expect.arrayContaining(['pishpirik:first', 'pishpirik:five', 'pishpirik:streak5']),
+    );
+    // amateur pays 200, the achievements 100 + 500 + 500, plus the first win of the day
+    expect((await shop(SAM)).coins).toBe(200 + 100 + 500 + 500 + 50);
+  });
+
+  it('buys with coins: not with too few, not twice, not what costs money; a set gives all six pieces', async () => {
+    await give(RIA, 3000);
+    expect(await buy(RIA, 'cards:emeraldFelt')).toBe('notEnough');
+    expect(await buy(RIA, 'frame:emeraldFelt')).toBe('ok');
+    expect(await buy(RIA, 'frame:emeraldFelt')).toBe('owned');
+    expect(await buy(RIA, 'cards:kosovoDiamond')).toBe('notForCoins');
+    expect(await buy(RIA, 'cards:nothing')).toBe('unknown');
+    expect((await shop(RIA)).coins).toBe(0);
+    await give(RIA, 16000);
+    expect(await buy(RIA, 'set:emeraldFelt')).toBe('ok');
+    expect((await shop(RIA)).owned).toEqual(
+      expect.arrayContaining(['cards:emeraldFelt', 'table:emeraldFelt', 'chat:emeraldFelt']),
+    );
+    expect(await buy(RIA, 'set:emeraldFelt')).toBe('owned');
+    const spent = (
+      await db.query("select sum(amount)::int as s from public.coin_ledger where player = $1 and reason like 'buy:%'", [
+        RIA,
+      ])
+    ).rows[0] as { s: number };
+    expect(spent.s).toBe(-19000);
+  });
+
+  it('uses only what you own (Classic always), and others see it on your card', async () => {
+    expect(await use(RIA, 'cards', 'emeraldFelt')).toBe(true);
+    expect(await use(RIA, 'tiles', 'arcticBlue')).toBe(false);
+    expect(await use(RIA, 'tiles', 'classic')).toBe(true);
+    expect(await use(RIA, 'shoes', 'classic')).toBe(false);
+    expect((await shop(RIA)).loadout).toEqual({ cards: 'emeraldFelt', tiles: 'classic' });
+    expect((await card((await profile(RIA)).public_id, SAM)).loadout).toEqual({
+      cards: 'emeraldFelt',
+      tiles: 'classic',
+    });
+  });
+
+  it('a daily bonus once a day, growing with the streak; 5 coins for a bots game, five a day', async () => {
+    const daily = async () => ((await as(SAM, 'select public.claim_daily() as d')).rows[0] as { d: number }).d;
+    const before = (await shop(SAM)).coins;
+    expect((await shop(SAM)).dailyWaiting).toBe(true);
+    expect(await daily()).toBe(10);
+    expect(await daily()).toBe(0);
+    expect((await shop(SAM)).dailyWaiting).toBe(false);
+    // came back the next day: day 2 of the streak
+    await db.query('update public.wallets set daily_last = current_date - 1 where player = $1', [SAM]);
+    expect(await daily()).toBe(15);
+    // missed a day: the streak starts again
+    await db.query('update public.wallets set daily_last = current_date - 2 where player = $1', [SAM]);
+    expect(await daily()).toBe(10);
+    const practice = async () => ((await as(SAM, 'select public.claim_practice() as p')).rows[0] as { p: number }).p;
+    for (let i = 0; i < 5; i++) expect(await practice()).toBe(5);
+    expect(await practice()).toBe(0);
+    expect((await shop(SAM)).coins).toBe(before + 10 + 15 + 10 + 25);
+    await expect(as(null, 'select public.claim_daily()')).rejects.toThrow(/permission denied/);
+  });
+
+  it('the owners (by player id) own everything and wear #owner', async () => {
+    await db.query("update public.profiles set public_id = '63589976' where id = $1", [OWN]);
+    await db.exec(migration); // as when it runs on the real database, where the owners already have profiles
+    const mine = await shop(OWN);
+    expect(mine.owner).toBe(true);
+    expect(mine.owned).toContain('table:kosovoDiamond');
+    expect(mine.owned).toContain('avatar:jokerSmile');
+    expect(await use(OWN, 'table', 'infernoOnyx')).toBe(true);
+    expect(await buy(OWN, 'set:emeraldFelt')).toBe('owned');
+    expect((await card('63589976')).owner).toBe(true);
+    expect((await card((await profile(RIA)).public_id)).owner).toBe(false);
+  });
+
+  it('goes with the account', async () => {
+    await as(RIA, 'select public.delete_account()');
+    for (const table of ['wallets', 'coin_ledger', 'owned_items', 'loadouts', 'game_stats', 'achievements']) {
+      expect((await db.query(`select 1 from public.${table} where player = $1`, [RIA])).rows).toEqual([]);
+    }
+  });
+});

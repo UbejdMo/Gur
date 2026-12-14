@@ -11,3 +11,6 @@ grant usage on schema public to anon, authenticated;
 create function auth.uid() returns uuid language sql stable
   as $$ select nullif(current_setting('request.uid', true), '')::uuid $$;
 grant usage on schema auth to anon, authenticated;
+-- The role the project's secret key runs as (the game server).
+create role service_role;
+grant usage on schema public to service_role;
