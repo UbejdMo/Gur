@@ -11,7 +11,6 @@
  * The Leave button is going for good: in a two-player game the question comes at once.
  * Both games' lobbies (Gur's `Lobby`, `PishpirikLobby`) follow this.
  */
-import type { SignedInPlayer } from './lobby';
 import type { LeftChoice } from './protocol';
 
 export const AWAY_GRACE_MS = 20_000;
@@ -24,12 +23,4 @@ export const LEFT_ANSWER_MS = 60_000;
 /** The answer from the app, checked: null for anything else. */
 export function leftChoiceOf(value: unknown): LeftChoice | null {
   return value === 'end' || value === 'bot' ? value : null;
-}
-
-/**
- * Where coins will be paid when a two-player game is ended because the other player went: the
- * winner (null for a guest). Coins do not exist yet; this is the one place to connect them.
- */
-export function payWalkover(winner: SignedInPlayer | null): void {
-  void winner;
 }

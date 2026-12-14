@@ -1,4 +1,6 @@
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import type { SeatLook } from '@gur/server/protocol';
+import { Framed, TitleLine, pictureOf } from './Look';
 import { SpeechBubble } from './SpeechBubble';
 import { colors, material, medallion, serif, shadow } from '@/theme';
 import { useT } from '@/i18n';
@@ -25,6 +27,10 @@ type Props = {
   speech?: { id: number; text: string } | null;
   /** The bubble goes below the panel (players along the top of the screen). */
   speechBelow?: boolean;
+  /** What they bring from the shop: avatar, frame, chat bubble, title, #owner. */
+  look?: SeatLook | null;
+  /** Opens their player card (their stats in this game). */
+  onPress?: () => void;
 };
 
 const AVATAR_COLORS = ['#2F80ED', '#9B51E0', '#EB5757', '#27AE60'];
@@ -56,11 +62,18 @@ export function PlayerPanel({
   tiny,
   speech,
   speechBelow,
+  look,
+  onPress,
 }: Props) {
   const t = useT();
   const color = avatarColor(seat);
+  const avatar = look?.avatar && !(you && tiny) ? pictureOf(look.avatar, null) : null;
+  const badgeSize = tiny ? 24 : compact || small ? 34 : 46;
   return (
-    <View
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
       style={[
         styles.panel,
         compact && styles.compact,
@@ -71,28 +84,32 @@ export function PlayerPanel({
       testID={you ? 'seat-you' : 'seat'}
       accessibilityLabel={t.table.seat(name, tileCount, points, isTurn)}
     >
-      <View
-        style={[
-          styles.avatar,
-          (compact || small) && styles.avatarCompact,
-          tiny && styles.avatarTiny,
-          { backgroundColor: color, backgroundImage: medallion(color) },
-        ]}
-      >
-        {/* Your own badge keeps saying "You": on the one-line panel it is the only thing that does. */}
-        {avatarUrl && !you ? (
-          <Image
-            source={{ uri: avatarUrl }}
-            style={styles.picture}
-            testID={`picture-${seat}`}
-            accessibilityIgnoresInvertColors
-          />
-        ) : (
-          <Text style={[styles.initial, (compact || small) && styles.initialCompact, tiny && styles.initialTiny]}>
-            {you ? t.common.you : initialOf(name)}
-          </Text>
-        )}
-      </View>
+      <Framed frame={look?.frame} size={badgeSize} radius={badgeSize / 2}>
+        <View
+          style={[
+            styles.avatar,
+            (compact || small) && styles.avatarCompact,
+            tiny && styles.avatarTiny,
+            { backgroundColor: color, backgroundImage: medallion(color) },
+          ]}
+        >
+          {/* Your own badge keeps saying "You": on the one-line panel it is the only thing that does. */}
+          {avatar ? (
+            <Image source={avatar} style={styles.picture} testID={`avatar-${seat}`} accessibilityIgnoresInvertColors />
+          ) : avatarUrl && !you ? (
+            <Image
+              source={{ uri: avatarUrl }}
+              style={styles.picture}
+              testID={`picture-${seat}`}
+              accessibilityIgnoresInvertColors
+            />
+          ) : (
+            <Text style={[styles.initial, (compact || small) && styles.initialCompact, tiny && styles.initialTiny]}>
+              {you ? t.common.you : initialOf(name)}
+            </Text>
+          )}
+        </View>
+      </Framed>
       <View style={[styles.info, tiny && styles.infoTiny]}>
         {/* Your own one-line panel skips the name: the badge already says "You". */}
         {!(tiny && you) && (
@@ -103,6 +120,7 @@ export function PlayerPanel({
         <Text style={[styles.detail, tiny && styles.detailTiny]} numberOfLines={1}>
           {tiny && !you ? t.table.seatShort(tileCount, points) : t.table.seatLong(tileCount, points)}
         </Text>
+        {!tiny && <TitleLine look={look} small={compact || small} />}
         {secondsLeft !== undefined && secondsLeft !== null && (
           // On the one-line panel the timer runs along the bottom edge, so the text keeps the width.
           <View style={[styles.timerTrack, tiny && styles.timerTiny]}>
@@ -116,8 +134,8 @@ export function PlayerPanel({
           </View>
         )}
       </View>
-      {speech && <SpeechBubble key={speech.id} text={speech.text} below={speechBelow} />}
-    </View>
+      {speech && <SpeechBubble key={speech.id} text={speech.text} below={speechBelow} chat={look?.chat} />}
+    </Pressable>
   );
 }
 

@@ -7,12 +7,20 @@ import type { Ack } from '@gur/server/protocol';
 import type { TableLine } from '@/online/connection';
 import type { ChatTable } from '@/online/tableChat';
 import type { ThemeId } from '@/cosmetics/themes';
+import type { SeatLook } from '@gur/server/protocol';
 
 export type PishpirikTableModel = {
   /** Your view of the game: your own hand, and what everyone can see. */
   view: PlayerView;
-  /** The design the round's cards are drawn in (the dealer's); Classic if left out. */
+  /** The design your cards are drawn in: your own (every player sees their own); Classic if left out. */
   theme?: ThemeId;
+  /**
+   * What each seat brings, seen by everyone: picture, frame, chat bubble, title, #owner, and the
+   * cards shown when they win. Null for guests and bots; left out, nobody has one.
+   */
+  looks?: readonly (SeatLook | null)[];
+  /** Each seat's eight-digit id (signed-in players online), to open their player card. */
+  publicIds?: readonly (string | null)[];
   /** The name shown for each seat. */
   names: readonly string[];
   /** A picture for each seat, where the player has one. */

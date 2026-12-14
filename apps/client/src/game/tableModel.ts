@@ -6,6 +6,7 @@ import { arrangedClosingHand, faceOf, isMeld, isRealJoker } from '@gur/engine';
 import type { PlayerView, TileId } from '@gur/engine';
 import type { Layout, Side } from './rackLayout';
 import type { ThemeId } from '@/cosmetics/themes';
+import type { SeatLook } from '@gur/server/protocol';
 
 /** A place on the rack: a slot, and which half of it was aimed at when a tile is already there. */
 export type Place = { slot: number; side: Side };
@@ -13,8 +14,15 @@ export type Place = { slot: number; side: Side };
 export type TableModel = {
   /** Your view of the game: your own rack, and what everyone can see. */
   view: PlayerView;
-  /** The design the round's tiles are drawn in (the starting player's); Classic if left out. */
+  /** The design your tiles are drawn in: your own (every player sees their own); Classic if left out. */
   theme?: ThemeId;
+  /**
+   * What each seat brings, seen by everyone: picture, frame, chat bubble, title, #owner, and the
+   * tiles shown when they close. Null for guests and bots; left out, nobody has one.
+   */
+  looks?: readonly (SeatLook | null)[];
+  /** Each seat's eight-digit id (signed-in players online), to open their player card. */
+  publicIds?: readonly (string | null)[];
   /** The name shown for each seat. */
   names: readonly string[];
   /** A picture for each seat, where the player has one (signed-in players, online). */

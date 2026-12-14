@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { account, friends, useAccount, useFriends, useMessages } from '@/account';
+import { account, friends, shop, useAccount, useFriends, useMessages, useShop } from '@/account';
 import { Avatar } from './Avatar';
 import { FriendsPanel } from './FriendsPanel';
 import { FullscreenButton } from './FullscreenButton';
@@ -12,6 +12,8 @@ import type { Other } from './MessagesPanel';
 import { Popover } from './Popover';
 import { ProfilePanel } from './ProfilePanel';
 import { brassButton, colors, leatherButton } from '@/theme';
+import { CoinsButton } from './Coins';
+import { tellReward } from '@/online/rewardNews';
 import { useT } from '@/i18n';
 
 /** Where the player comes back to after signing in with Google: this page, without its query. */
@@ -43,6 +45,7 @@ export function TopBar({
   const { available, status, profile } = useAccount();
   const asking = useFriends().people.filter((p) => p.state === 'incoming').length;
   const { unread } = useMessages();
+  const mine = useShop();
   /** The conversation the messages panel opens on, when it was opened from a friend. */
   const [chatWith, setChatWith] = useState<Other | null>(null);
   const [chosen, setOpen] = useState<Open>(null);
@@ -89,6 +92,7 @@ export function TopBar({
         <View style={styles.right}>
           {settled && profile && (
             <>
+              <CoinsButton crowded={Boolean(onBack)} />
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={unread ? t.topBar.messagesUnread(unread) : t.topBar.messages}
@@ -128,7 +132,14 @@ export function TopBar({
                 onPress={() => setOpen('profile')}
                 style={({ pressed }) => [styles.me, pressed && styles.pressed]}
               >
-                <Avatar name={profile.username} url={profile.avatarUrl} size={40} testID="profile-picture" />
+                <Avatar
+                  name={profile.username}
+                  url={profile.avatarUrl}
+                  size={40}
+                  testID="profile-picture"
+                  avatar={mine.loadout.avatar}
+                  frame={mine.loadout.frame}
+                />
               </Pressable>
             </>
           )}
@@ -147,6 +158,20 @@ export function TopBar({
         <Text style={[styles.notice, notice.error && styles.noticeError]} testID={notice.id}>
           {notice.text}
         </Text>
+      )}
+      {profile && mine.status === 'ready' && mine.dailyWaiting && mine.dailyNext > 0 && (
+        <View style={styles.daily} testID="daily-bonus">
+          <Text style={styles.dailyText}>{t.shop.daily(mine.dailyNext, mine.dailyDay)}</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() =>
+              void shop.claimDaily().then((coins) => tellReward({ game: 'gur', coins, title: null, achievements: [] }))
+            }
+            style={({ pressed }) => [styles.dailyTake, pressed && styles.pressed]}
+          >
+            <Text style={styles.dailyTakeText}>{t.shop.dailyTake}</Text>
+          </Pressable>
+        </View>
       )}
 
       {profile && (
@@ -226,6 +251,20 @@ const styles = StyleSheet.create({
   signInText: { fontSize: 14, fontWeight: '900', color: colors.cardText },
   notice: { color: colors.textMuted, fontSize: 13, textAlign: 'right' },
   noticeError: { color: colors.danger },
+  daily: {
+    alignSelf: 'flex-end',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 6,
+    paddingLeft: 12,
+    paddingRight: 6,
+    borderRadius: 18,
+    ...leatherButton,
+  },
+  dailyText: { color: colors.accentLight, fontSize: 13, fontWeight: '700', flexShrink: 1 },
+  dailyTake: { ...brassButton, paddingVertical: 6, paddingHorizontal: 14, borderRadius: 14 },
+  dailyTakeText: { color: colors.cardText, fontWeight: '800', fontSize: 13 },
   dim: { opacity: 0.5 },
   pressed: { opacity: 0.7 },
   back: { paddingVertical: 5, paddingRight: 6 },

@@ -4,7 +4,10 @@ import type { CardId, Game, Settings } from '@gur/pishpirik';
 import { YOU, initialState, newPracticeGame, practiceReducer } from './practice';
 import type { PishpirikTableModel } from './model';
 import { usePT } from './strings';
-import { useEquipped } from '@/cosmetics/equipped';
+import { useShop } from '@/account';
+import { ownLook } from '@/account/shop';
+import { usePracticeReward } from '@/account/practiceReward';
+import type { ThemeId } from '@/cosmetics/themes';
 
 export type PracticeOptions = {
   settings: Settings;
@@ -70,8 +73,12 @@ export function usePishpirikPractice({
   const secondsLeft = timing ? (tick?.turn === turn ? tick.left : TURN_SECONDS) : null;
 
   const view = useMemo(() => playerView(game, YOU), [game]);
-  // Against bots every round is in your own design (online, the dealer's design counts).
-  const theme = useEquipped('pishpirik');
+  // Every player sees their own cards; the bots have no look of their own.
+  const mine = useShop();
+  const theme = mine.loadout.cards as ThemeId;
+  const me = ownLook(mine, 'pishpirik');
+  const looks = useMemo(() => game.players.map((_, seat) => (seat === YOU ? me : null)), [game.players, me]);
+  usePracticeReward('pishpirik', game.status === 'over' ? game : null);
   const names = useMemo(
     () => game.players.map((_, seat) => (seat === YOU ? pt.you : pt.bot(seat))),
     [game.players, pt],
@@ -103,8 +110,8 @@ export function usePishpirikPractice({
 
   return {
     view,
-    // As online: the round is drawn in the dealer's design, yours when you deal; a bot's is Classic.
     theme,
+    looks,
     names,
     selected,
     message,

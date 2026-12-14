@@ -51,7 +51,8 @@ test('the two pages answer by their own address and say what they must', async (
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
   await page.goto('/terms.html');
-  await expect(page.getByText(/no real money/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Coins and the shop/ })).toBeVisible();
+  await expect(page.getByText(/have no money value/)).toBeVisible();
   await expect(page.locator('a[href^="mailto:"]')).toBeVisible();
 });
 

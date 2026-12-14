@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { Rng } from '@gur/engine';
 import { Lobby, LobbyError, MAX_PLAYERS, realScheduler } from './lobby';
 import type { LobbyConfig, Scheduler } from './lobby';
+import type { GameReport } from './rewards';
 
 /** Letters and digits that are hard to mix up when read aloud or typed: no O/0, no I/1/L. */
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -19,6 +20,8 @@ export interface LobbiesConfig {
   lobby?: Pick<LobbyConfig, 'botDelayMs' | 'awayDelayMs' | 'nextRoundDelayMs' | 'matchWaitMs'>;
   /** Called when a lobby changed, so its players can be sent the new state. */
   onChange: (lobby: Lobby) => void;
+  /** What a game meant for a signed-in player at a lobby (coins, stats), to be recorded. */
+  onReport?: (lobby: Lobby, memberId: string, report: GameReport) => void;
 }
 
 /** What players type is forgiving: spaces and lower case are fine. */
@@ -58,6 +61,7 @@ export class Lobbies {
       scheduler: this.scheduler,
       newId: randomUUID,
       onChange: () => this.changed(lobby),
+      onReport: (memberId, report) => this.config.onReport?.(lobby, memberId, report),
     });
     this.byCode.set(code, lobby);
     return lobby;

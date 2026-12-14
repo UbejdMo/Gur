@@ -25,7 +25,9 @@ import {
 import type { Game, Rng } from '@gur/engine';
 import type { ChatLine, GameAction, LobbySettings, LobbyState, OpponentLeft } from './protocol';
 import { seatTheme, themeOf } from './cosmetics';
-import { AWAY_GRACE_MS, LEFT_ANSWER_MS, leftChoiceOf, payWalkover } from './away';
+import { AWAY_GRACE_MS, LEFT_ANSWER_MS, leftChoiceOf } from './away';
+import { COINS, gurRound, seatLook } from './rewards';
+import type { GameReport, PlayerLook } from './rewards';
 import type { ThemeId } from './cosmetics';
 
 /** Something a player asked for that the lobby refuses. The message is shown to that player. */
@@ -57,6 +59,8 @@ export interface LobbyConfig {
   newId: () => string;
   /** Called after every change, so the new state can be sent to the players. */
   onChange: () => void;
+  /** What a game meant for a signed-in player (coins, stats), to be recorded with their account. */
+  onReport?: (memberId: string, report: GameReport) => void;
   /** How long a bot takes over its turn: [shortest, longest] in milliseconds. */
   botDelayMs?: readonly [number, number];
   /** How long before the game plays for a player who has left, or whose app dropped, while others wait. */
@@ -105,6 +109,8 @@ interface Member {
   theme?: ThemeId;
   /** Their app went away during the game: until when their seat waits for them (away.ts). */
   awayUntil?: number | null;
+  /** What they use and have earned, from their account (rewards.ts); signed-in players only. */
+  look?: PlayerLook | null;
 }
 
 export class Lobby {
@@ -142,6 +148,9 @@ export class Lobby {
   private leftBy: { memberId: string; ended: boolean } | null = null;
   /** Plays on with a bot if the player still here does not answer in time. */
   private answerTimer: unknown = null;
+  /** The rounds of this game already paid, and how many real players it started with. */
+  private paidRounds = 0;
+  private realPlayers = 0;
 
   private readonly botDelayMs: readonly [number, number];
   private readonly awayDelayMs: number;
@@ -374,6 +383,8 @@ export class Lobby {
     if (seats.length < 2) throw new LobbyError('You need at least 2 players. Invite a friend, or turn on bots');
     this.members = seats;
     this.games += 1;
+    this.paidRounds = 0;
+    this.realPlayers = seats.filter((m) => !m.bot).length;
     this.game = createGame(
       { aceHigh: this.settings.aceHigh, rounds: this.settings.rounds },
       seats.map((m) => m.name),
@@ -471,7 +482,7 @@ export class Lobby {
   }
 
   /**
-   * The player still here answers: 'end' ends the game and they win (coins: payWalkover);
+   * The player still here answers: 'end' ends the game and they win (a walkover: coins only for playing);
    * 'bot' puts a bot in the empty seat and the game goes on.
    */
   leftChoice(memberId: string, raw: unknown): void {
@@ -490,10 +501,12 @@ export class Lobby {
     const leaver = this.members.find((m) => m.id === asked.memberId)!;
     this.endGrace(leaver);
     if (choice === 'bot') {
+      this.report(leaver, { coins: 0, played: 1, won: false, counts: {} });
       leaver.bot = true;
       leaver.left = false;
       leaver.connected = true;
       leaver.account = undefined;
+      leaver.look = null;
       this.leftBy = null;
       this.turnKey = null;
     } else {
@@ -501,9 +514,55 @@ export class Lobby {
       leaver.left = true;
       leaver.connected = false;
       this.leftBy = { ...asked, ended: true };
-      payWalkover(asker.account ?? null);
+      // A walkover pays only for playing: the round under way, no win to count.
+      const playing = this.game?.status === 'playing';
+      this.report(leaver, { coins: 0, played: 1, won: false, counts: {} });
+      this.report(asker, { coins: playing ? COINS.gur.round : 0, played: 1, won: null, counts: {} });
     }
     this.changed();
+  }
+
+  /**
+   * Pays the rounds that ended since the last change: every round for playing (and closing), and
+   * the last one also counts the game as played, won or lost. Only games that started with two
+   * real players or more; a player who left gets no coins.
+   */
+  private pay(): void {
+    const game = this.game;
+    if (!game) return;
+    while (this.paidRounds < game.results.length) {
+      const result = game.results[this.paidRounds]!;
+      this.paidRounds += 1;
+      if (this.realPlayers < 2) continue;
+      const ends = game.status === 'matchOver' && this.paidRounds === game.results.length;
+      this.members.forEach((m, seat) => {
+        const { coins, counts } = gurRound(game, result, seat);
+        this.report(m, {
+          coins: m.left ? 0 : coins,
+          counts,
+          played: ends ? 1 : 0,
+          won: ends ? game.matchWinners.includes(seat) : null,
+        });
+      });
+    }
+  }
+
+  private report(member: Member, report: Omit<GameReport, 'player' | 'game'>): void {
+    if (member.bot || !member.account || this.realPlayers < 2) return;
+    this.config.onReport?.(member.id, { player: member.account.userId, game: 'gur', ...report });
+  }
+
+  /** A signed-in player's look, read from their account (by the server, after they sit down). */
+  setLook(memberId: string, look: PlayerLook | null): void {
+    const member = this.members.find((m) => m.id === memberId);
+    if (!member?.account) return;
+    member.look = look;
+    this.changed();
+  }
+
+  /** The account of a player at this table, if they are signed in. */
+  accountOf(memberId: string): SignedInPlayer | undefined {
+    return this.members.find((m) => m.id === memberId)?.account;
   }
 
   private clearAnswerTimer(): void {
@@ -560,6 +619,7 @@ export class Lobby {
         publicId: m.account?.publicId ?? null,
         chatId: m.chatId,
         awayUntil: m.awayUntil ?? null,
+        look: m.account ? seatLook(m.look, 'gur') : null,
       })),
       settings: { ...this.settings },
       game: this.game ? playerView(this.game, you) : null,
@@ -646,6 +706,7 @@ export class Lobby {
 
   /** After every change: keep the timers right and tell the players. */
   private changed(): void {
+    this.pay();
     const present = this.humans().some((m) => m.connected);
     if (present) this.emptySince = null;
     else this.emptySince ??= this.config.scheduler.now();

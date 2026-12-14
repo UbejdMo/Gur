@@ -10,9 +10,9 @@
  */
 import type { ThemeId } from '../cosmetics';
 import type { CardId, PlayerView, Settings } from '@gur/pishpirik';
-import type { Ack, ChatLine, LeftChoice, MemberView, OpponentLeft } from '../protocol';
+import type { Ack, ChatLine, LeftChoice, MemberView, OpponentLeft, RewardNews, SeatLook } from '../protocol';
 
-export type { Ack, ChatLine, LeftChoice, MemberView, OpponentLeft };
+export type { Ack, ChatLine, LeftChoice, MemberView, OpponentLeft, RewardNews, SeatLook };
 
 /** The options of a Pishpirik lobby: the game's own settings, and bots for empty seats. */
 export interface PishpirikLobbySettings extends Settings {
@@ -136,4 +136,6 @@ export interface PishpirikServerToClientEvents {
   state: (state: PishpirikLobbyState) => void;
   /** New chat lines at your table; `reset` means these are all of them (on joining). */
   chat: (update: { lines: ChatLine[]; reset?: boolean }) => void;
+  /** What the game you just played paid you. */
+  reward: (news: RewardNews) => void;
 }

@@ -15,6 +15,7 @@ import { PishpirikLobbies } from './lobbies';
 import type { PishpirikLobbiesConfig } from './lobbies';
 import type { PishpirikLobby } from './lobby';
 import type { PishpirikClientToServerEvents, PishpirikServerToClientEvents, PublicLength } from './protocol';
+import type { GameReport, LookUp, Recorder } from '../rewards';
 
 export const PISHPIRIK_NAMESPACE = '/pishpirik';
 
@@ -36,7 +37,11 @@ type PishpirikNamespace = Namespace<
   Seat
 >;
 
-export interface PishpirikServerConfig extends Omit<PishpirikLobbiesConfig, 'onChange'> {
+export interface PishpirikServerConfig extends Omit<PishpirikLobbiesConfig, 'onChange' | 'onReport'> {
+  /** As in Gur's server: records a game with a player's account (coins, stats). */
+  record?: Recorder;
+  /** Reads what a signed-in player uses and has earned, to show at the table. */
+  lookUp?: LookUp;
   /** As in Gur's server: checks a sign-in token and returns who it is, or null. */
   verify?: (token: string) => Promise<SignedInPlayer | null>;
   /** Stars out the words on the owner's list; without it, chat is passed on as typed. */
@@ -65,7 +70,28 @@ export function attachPishpirik(server: Server, config: PishpirikServerConfig = 
   const send = (lobby: PishpirikLobby) => {
     for (const id of lobby.memberIds()) io.to(room(id)).emit('state', lobby.stateFor(id));
   };
-  const lobbies = new PishpirikLobbies({ ...config, onChange: send });
+  /** Reads a signed-in player's look from their account and shows it at the table. */
+  const dress = (lobby: PishpirikLobby, memberId: string) => {
+    const account = lobby.accountOf(memberId);
+    if (!account || !config.lookUp) return;
+    config.lookUp(account.publicId).then(
+      (look) => lobby.setLook(memberId, look),
+      () => {},
+    );
+  };
+  /** Records a game with the player's account and tells their open apps what it paid. */
+  const onReport = (lobby: PishpirikLobby, memberId: string, report: GameReport) => {
+    if (!config.record) return;
+    config.record(report).then(
+      (reward) => {
+        if (!reward) return;
+        io.to(room(memberId)).emit('reward', { game: report.game, ...reward });
+        if (reward.title) dress(lobby, memberId);
+      },
+      (e: unknown) => console.error('Could not record a game:', e instanceof Error ? e.message : e),
+    );
+  };
+  const lobbies = new PishpirikLobbies({ ...config, onChange: send, onReport });
 
   /** Runs a request and answers it; a refusal goes back as words, anything else is a server fault. */
   const answer = <T>(reply: unknown, run: () => T | Promise<T>) => {
@@ -128,6 +154,7 @@ export function attachPishpirik(server: Server, config: PishpirikServerConfig = 
     lobby.setConnected(memberId, true);
     socket.emit('state', lobby.stateFor(memberId));
     socket.emit('chat', { lines: lobby.chatHistory(), reset: true });
+    dress(lobby, memberId);
   };
 
   /** Stars out bad words, if the owner's list can be reached in time; otherwise the text as it is. */
@@ -264,6 +291,7 @@ export function attachPishpirik(server: Server, config: PishpirikServerConfig = 
       answer(reply, () => {
         const { lobby, memberId } = seatOf(socket);
         lobby.equip(memberId, request?.theme);
+        dress(lobby, memberId); // what they use may have changed in the shop
       }),
     );
 

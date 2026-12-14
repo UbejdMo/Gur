@@ -52,6 +52,35 @@ export interface MemberView {
    * waits for them to come back. Null otherwise (and missing from an older server).
    */
   awayUntil?: number | null;
+  /**
+   * What a signed-in player brings to the table, from their account (never from their app):
+   * the avatar, frame and chat bubble everyone sees, their tiles and cards (shown to everyone only
+   * at a showcase moment: a Gur close, the end of a Pishpirik game), their title in this game, and
+   * #owner. Null for guests and bots (and missing from an older server). Designs are ids of the
+   * app's designs; 'classic' is left out.
+   */
+  look?: SeatLook | null;
+}
+
+export interface SeatLook {
+  avatar: string | null;
+  frame: string | null;
+  chat: string | null;
+  tiles: string | null;
+  cards: string | null;
+  /** 'beginner', 'amateur', 'skilled', 'pro', 'expert', 'master' or 'legend'. */
+  title: string;
+  owner: boolean;
+}
+
+/** Coins and honours a finished game brought you (only games with at least two real players). */
+export interface RewardNews {
+  game: 'gur' | 'pishpirik';
+  coins: number;
+  /** A title just reached in that game, or null. */
+  title: string | null;
+  /** Achievements just reached ('gur:mosaic', 'pishpirik:jack', ...). */
+  achievements: string[];
 }
 
 /**
@@ -205,4 +234,6 @@ export interface ServerToClientEvents {
   news: (news: News) => void;
   /** New chat lines at your table; `reset` means these are all of them (on joining). */
   chat: (update: { lines: ChatLine[]; reset?: boolean }) => void;
+  /** What the game you just played paid you. */
+  reward: (news: RewardNews) => void;
 }

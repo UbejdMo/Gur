@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import logo from '../../assets/logo.png';
 import { GameDoor } from '@/components/GameDoor';
+import { ShopDoor } from '@/components/ShopDoor';
 import { PageLink } from '@/components/PageLink';
 import { TopBar } from '@/components/TopBar';
 import { inPhoneBrowser, useFullscreen } from '@/hooks/useFullscreen';
@@ -13,7 +14,7 @@ import { useT } from '@/i18n';
 
 /**
  * Gurik's first page: the two games side by side, Pishpirik on the left and Gur on the right,
- * each drawn in its own look. Your account, friends and messages are at the top right, the same
+ * each drawn in its own look, and the shop under them, as wide as both. Your account, friends and messages are at the top right, the same
  * for both games.
  */
 export default function Gurik() {
@@ -86,6 +87,7 @@ export default function Gurik() {
           onPress={() => router.push('/gur')}
         />
       </View>
+      <ShopDoor width={2 * width + gap} short={short} onPress={() => router.push('/shop')} />
 
       {cramped && !fullscreen.active && (
         <Text style={styles.note} testID="install-tip">

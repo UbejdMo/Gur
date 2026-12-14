@@ -1,8 +1,9 @@
 import { createClient } from '@supabase/supabase-js';
 import type { AuthBackend, Profile } from './account';
-import type { DesignsBackend } from './designs';
 import type { AddStatus, FriendsBackend, Person } from './friends';
 import type { Blocked, Chat, Line, MessagesBackend, ReportStatus, SendStatus } from './messages';
+import { cleanLoadout } from './shop';
+import type { BuyStatus, GameStats, Kind, PlayerCard, ShopBackend, ShopItem } from './shop';
 import { strings } from '@/i18n';
 
 type Row = { id: string; public_id: string; username: string; avatar_url: string | null };
@@ -28,25 +29,106 @@ const toLine = (row: LineRow): Line => ({
   readAt: row.read_at,
 });
 
+type ItemRow = {
+  id: string;
+  kind: string;
+  design: string;
+  coins: number | null;
+  euro_cents: number | null;
+  contents: string[] | null;
+};
+
+const toStats = (raw: unknown): GameStats => {
+  const g = (raw ?? {}) as Record<string, unknown>;
+  const counts: Record<string, number> = {};
+  if (g.counts && typeof g.counts === 'object') {
+    for (const [key, value] of Object.entries(g.counts)) if (typeof value === 'number') counts[key] = value;
+  }
+  return {
+    played: Number(g.played ?? 0),
+    won: Number(g.won ?? 0),
+    bestStreak: Number(g.bestStreak ?? 0),
+    counts,
+    title: typeof g.title === 'string' ? g.title : 'beginner',
+  };
+};
+
+/** A player's public card, as `player_card` answers it; null when there is no such player. */
+export function toCard(raw: unknown): PlayerCard | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const c = raw as Record<string, unknown>;
+  const games = (c.games ?? {}) as Record<string, unknown>;
+  return {
+    username: String(c.username ?? ''),
+    publicId: String(c.publicId ?? ''),
+    avatarUrl: typeof c.avatarUrl === 'string' ? c.avatarUrl : null,
+    owner: c.owner === true,
+    loadout: cleanLoadout(c.loadout),
+    games: { gur: toStats(games.gur), pishpirik: toStats(games.pishpirik) },
+    achievements: Array.isArray(c.achievements) ? c.achievements.filter((a): a is string => typeof a === 'string') : [],
+  };
+}
+
 export function supabaseBackend(
   url: string,
   key: string,
-): AuthBackend & { friends: FriendsBackend; messages: MessagesBackend; designs: DesignsBackend } {
+): AuthBackend & { friends: FriendsBackend; messages: MessagesBackend; shop: ShopBackend } {
   const client = createClient(url, key, {
     auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true, autoRefreshToken: true },
   });
   return {
-    designs: {
-      // `my_designs` and `set_design` (supabase/migrations/0006_designs.sql) only ever act for the caller.
-      load: async () => {
-        const { data, error } = await client.rpc('my_designs');
+    // The shop (supabase/migrations/0009_shop.sql): the functions only ever act for the caller.
+    shop: {
+      catalogue: async () => {
+        const { data, error } = await client.rpc('shop_catalogue');
         if (error) throw new Error(error.message);
-        const rows = (data ?? []) as { gur: string; pishpirik: string }[];
-        return rows[0] ?? null;
+        return ((data ?? []) as ItemRow[]).map((row): ShopItem => ({
+          id: row.id,
+          kind: row.kind as ShopItem['kind'],
+          design: row.design,
+          coins: row.coins,
+          euroCents: row.euro_cents,
+          contents: row.contents,
+        }));
       },
-      save: async (game, design) => {
-        const { data, error } = await client.rpc('set_design', { game, design });
+      mine: async () => {
+        const { data, error } = await client.rpc('my_shop');
+        if (error) throw new Error(error.message);
+        const got = (data ?? {}) as Record<string, unknown>;
+        return {
+          coins: Number(got.coins ?? 0),
+          owner: got.owner === true,
+          owned: Array.isArray(got.owned) ? got.owned.filter((x): x is string => typeof x === 'string') : [],
+          loadout: cleanLoadout(got.loadout),
+          dailyStreak: Number(got.dailyStreak ?? 0),
+          dailyWaiting: got.dailyWaiting === true,
+          dailyDay: Number(got.dailyDay ?? 1),
+          dailyNext: Number(got.dailyNext ?? 0),
+        };
+      },
+      buy: async (item) => {
+        const { data, error } = await client.rpc('buy_with_coins', { item_id: item });
+        if (error) throw new Error(error.message);
+        return data as BuyStatus;
+      },
+      use: async (kind: Kind, design: string) => {
+        const { data, error } = await client.rpc('use_item', { kind, design });
         return !error && data === true;
+      },
+      claimDaily: async () => {
+        const { data, error } = await client.rpc('claim_daily');
+        if (error) throw new Error(error.message);
+        return Number(data ?? 0);
+      },
+      claimPractice: async () => {
+        const { data, error } = await client.rpc('claim_practice');
+        if (error) throw new Error(error.message);
+        return Number(data ?? 0);
+      },
+      card: async (publicId) => {
+        const { data, error } = await client.rpc('player_card', { player_public_id: publicId });
+        if (error) throw new Error(error.message);
+        return toCard(data);
       },
     },
     session: async () => {

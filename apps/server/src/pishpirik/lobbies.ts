@@ -7,6 +7,7 @@ import type { Scheduler } from '../lobby';
 import { PishpirikLobby } from './lobby';
 import type { PishpirikLobbyConfig } from './lobby';
 import type { PublicLength } from './protocol';
+import type { GameReport } from '../rewards';
 
 /** The same easy-to-read letters as Gur's codes: no O/0, no I/1/L. */
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -24,6 +25,8 @@ export interface PishpirikLobbiesConfig {
   takenElsewhere?: (code: string) => boolean;
   /** Called when a lobby changed, so its players can be sent the new state. */
   onChange: (lobby: PishpirikLobby) => void;
+  /** What a game meant for a signed-in player at a lobby (coins, stats), to be recorded. */
+  onReport?: (lobby: PishpirikLobby, memberId: string, report: GameReport) => void;
 }
 
 export class PishpirikLobbies {
@@ -63,6 +66,7 @@ export class PishpirikLobbies {
       scheduler: this.scheduler,
       newId: randomUUID,
       onChange: () => this.changed(lobby),
+      onReport: (memberId, report) => this.config.onReport?.(lobby, memberId, report),
     });
     this.byCode.set(code, lobby);
     return lobby;

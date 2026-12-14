@@ -38,12 +38,13 @@ From the repo root:
 
 Settings, read from the environment:
 
-| Name              | Meaning                                                                           |
-| ----------------- | --------------------------------------------------------------------------------- |
-| `PORT`            | Port to listen on. Default 3001.                                                  |
-| `ALLOWED_ORIGINS` | Web addresses that may connect, separated by commas. Without it, any address may. |
-| `SUPABASE_URL`    | The Supabase project that holds the accounts. Without it, everybody is a guest.   |
-| `SUPABASE_KEY`    | That project's publishable key (`sb_publishable_...`). Never a secret key.        |
+| Name                  | Meaning                                                                                                                                                                          |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PORT`                | Port to listen on. Default 3001.                                                                                                                                                 |
+| `ALLOWED_ORIGINS`     | Web addresses that may connect, separated by commas. Without it, any address may.                                                                                                |
+| `SUPABASE_URL`        | The Supabase project that holds the accounts. Without it, everybody is a guest.                                                                                                  |
+| `SUPABASE_KEY`        | That project's publishable key (`sb_publishable_...`). Never a secret key.                                                                                                       |
+| `SUPABASE_SECRET_KEY` | That project's secret key (`sb_secret_...`), only for recording games (coins, stats). Set in Render's dashboard by the owner, never in this repo. Without it, games pay nothing. |
 
 `GET /health` answers `ok`, for the host's health check.
 

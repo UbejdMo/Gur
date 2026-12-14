@@ -19,6 +19,7 @@ import type {
   LobbySettings,
   LobbyState,
   News,
+  RewardNews,
 } from '@gur/server/protocol';
 import type {
   PishpirikClientToServerEvents,
@@ -27,10 +28,10 @@ import type {
   PublicLength,
 } from '@gur/server/pishpirik';
 import type { CardId } from '@gur/pishpirik';
-import { account } from '@/account';
+import { account, shop } from '@/account';
 import { serverUrl } from './config';
 import { strings, translateRefusal } from '@/i18n';
-import { equipped, onEquip } from '@/cosmetics/equipped';
+import { tellReward } from './rewardNews';
 
 /** 'idle': not in use. 'connecting': first contact. 'online': connected. 'offline': lost, trying again. */
 export type OnlineStatus = 'idle' | 'connecting' | 'online' | 'offline';
@@ -117,9 +118,9 @@ export class Connection {
     /** The sign-in token of a player with an account, or null for a guest. */
     private readonly getToken: () => Promise<string | null> = async () => null,
   ) {
-    // A new design for Gur's tiles counts from the next round you start: tell the table now.
-    onEquip((game, theme) => {
-      if (game === 'gur' && this.snapshot.lobby) void this.request('equip', { theme });
+    // You changed what you use in the shop: the table reads your look from your account again.
+    shop.onLoadout(() => {
+      if (this.snapshot.lobby) void this.request('equip', { theme: 'classic' });
     });
   }
 
@@ -148,7 +149,7 @@ export class Connection {
     this.store.set(NAME_KEY, name.trim());
     const answer = await this.request<{ code: string; memberId: string }>(
       'create',
-      await this.signed({ name, settings, theme: equipped('gur') }),
+      await this.signed({ name, settings, theme: 'classic' }),
     );
     if (answer.ok) this.keep({ code: answer.code, memberId: answer.memberId });
     return answer;
@@ -158,7 +159,7 @@ export class Connection {
     this.store.set(NAME_KEY, name.trim());
     const answer = await this.request<{ code: string; memberId: string }>(
       'join',
-      await this.signed({ code, name, theme: equipped('gur') }),
+      await this.signed({ code, name, theme: 'classic' }),
     );
     if (answer.ok) this.keep({ code: answer.code, memberId: answer.memberId });
     return answer;
@@ -172,7 +173,7 @@ export class Connection {
     this.store.set(NAME_KEY, name.trim());
     const answer = await this.request<{ code: string; memberId: string }>(
       'find',
-      await this.signed({ name, aceHigh, theme: equipped('gur') }),
+      await this.signed({ name, aceHigh, theme: 'classic' }),
     );
     if (answer.ok) this.keep({ code: answer.code, memberId: answer.memberId });
     return answer;
@@ -183,7 +184,7 @@ export class Connection {
     const session = this.readSession();
     if (!session) return false;
     this.session = session;
-    const answer = await this.request('rejoin', { ...session, theme: equipped('gur') });
+    const answer = await this.request('rejoin', { ...session, theme: 'classic' });
     if (!answer.ok) this.forget(null);
     return answer.ok;
   }
@@ -281,7 +282,7 @@ export class Connection {
       // Back after a dropped connection: take the seat again.
       const session = this.session;
       if (session && this.snapshot.lobby) {
-        socket.emit('rejoin', { ...session, theme: equipped('gur') }, (answer: Ack) => {
+        socket.emit('rejoin', { ...session, theme: 'classic' }, (answer: Ack) => {
           if (!answer.ok && this.session === session) this.forget(strings().connection.noLongerIn);
         });
       }
@@ -296,6 +297,10 @@ export class Connection {
     });
     socket.on('invited', (invite: Invite) => {
       for (const listener of [...this.inviteListeners]) listener(invite);
+    });
+    socket.on('reward', (news: RewardNews) => {
+      shop.paid(news.coins);
+      tellReward(news);
     });
     socket.on('chat', (update: { lines: ChatLine[]; reset?: boolean }) => {
       const incoming = (update.lines ?? []).map((line) => ({ ...line, fresh: !update.reset }));
@@ -420,9 +425,9 @@ export class PishpirikConnection {
     /** The sign-in token of a player with an account, or null for a guest. */
     private readonly getToken: () => Promise<string | null> = async () => null,
   ) {
-    // A new design for Pishpirik's cards counts from the next round you deal: tell the table now.
-    onEquip((game, theme) => {
-      if (game === 'pishpirik' && this.snapshot.lobby) void this.request('equip', { theme });
+    // You changed what you use in the shop: the table reads your look from your account again.
+    shop.onLoadout(() => {
+      if (this.snapshot.lobby) void this.request('equip', { theme: 'classic' });
     });
   }
 
@@ -446,7 +451,7 @@ export class PishpirikConnection {
     this.store.set(NAME_KEY, name.trim());
     const answer = await this.request<{ code: string; memberId: string }>(
       'create',
-      await this.signed({ name, settings, theme: equipped('pishpirik') }),
+      await this.signed({ name, settings, theme: 'classic' }),
     );
     if (answer.ok) this.keep({ code: answer.code, memberId: answer.memberId });
     return answer;
@@ -457,7 +462,7 @@ export class PishpirikConnection {
     this.store.set(NAME_KEY, name.trim());
     const answer = await this.request<{ code: string; memberId: string }>(
       'find',
-      await this.signed({ name, length, theme: equipped('pishpirik') }),
+      await this.signed({ name, length, theme: 'classic' }),
     );
     if (answer.ok) this.keep({ code: answer.code, memberId: answer.memberId });
     return answer;
@@ -467,7 +472,7 @@ export class PishpirikConnection {
     this.store.set(NAME_KEY, name.trim());
     const answer = await this.request<{ code: string; memberId: string }>(
       'join',
-      await this.signed({ code, name, theme: equipped('pishpirik') }),
+      await this.signed({ code, name, theme: 'classic' }),
     );
     if (answer.ok) this.keep({ code: answer.code, memberId: answer.memberId });
     return answer;
@@ -478,7 +483,7 @@ export class PishpirikConnection {
     const session = this.readSession();
     if (!session) return false;
     this.session = session;
-    const answer = await this.request('rejoin', { ...session, theme: equipped('pishpirik') });
+    const answer = await this.request('rejoin', { ...session, theme: 'classic' });
     if (!answer.ok) this.forget(null);
     return answer.ok;
   }
@@ -545,7 +550,7 @@ export class PishpirikConnection {
       // Back after a dropped connection: take the seat again.
       const session = this.session;
       if (session && this.snapshot.lobby) {
-        socket.emit('rejoin', { ...session, theme: equipped('pishpirik') }, (answer: Ack) => {
+        socket.emit('rejoin', { ...session, theme: 'classic' }, (answer: Ack) => {
           if (!answer.ok && this.session === session) this.forget(strings().connection.noLongerIn);
         });
       }
@@ -555,6 +560,10 @@ export class PishpirikConnection {
     });
     socket.on('state', (lobby: PishpirikLobbyState) => {
       this.update({ lobby, clockOffset: lobby.now - this.now(), notice: null });
+    });
+    socket.on('reward', (news: RewardNews) => {
+      shop.paid(news.coins);
+      tellReward(news);
     });
     socket.on('chat', (update: { lines: ChatLine[]; reset?: boolean }) => {
       const incoming = (update.lines ?? []).map((line) => ({ ...line, fresh: !update.reset }));
