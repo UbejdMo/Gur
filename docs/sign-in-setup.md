@@ -47,6 +47,16 @@ They go in two places:
 | The app         | `DEFAULT_SUPABASE_URL` and `DEFAULT_SUPABASE_KEY` in `apps/client/src/account/config.ts` |
 | The game server | `SUPABASE_URL` and `SUPABASE_KEY` in `render.yaml`                                       |
 
+### Coins and stats: the secret key, in Render only
+
+Games are recorded with the players' accounts (coins, titles, stats) by the game server, with the project's **secret** key. It is the one key that must never be in this repo, in a chat or in the app:
+
+1. In Supabase, open **Project Settings > API Keys**, and under **Secret keys** create one (call it `game-server`) and copy it (`sb_secret_...`).
+2. In the Render dashboard, open the game server, then **Environment**, add `SUPABASE_SECRET_KEY` with that value and save. Render restarts the server.
+3. The server's address then answers `Gurik game server: ok (accounts on, coins on)`.
+
+`render.yaml` names the setting with `sync: false`, so Render asks for it and the file never holds it. If the key is ever shown somewhere it should not be, delete it in Supabase and make a new one.
+
 Once that is merged, the web game shows **Sign in with Google** on its first screen, and the game server's address (opened in a browser) answers `Gurik game server: ok (accounts on)`. If it still says `guests only`, the server was not made from `render.yaml`: add the two values by hand under **Environment** in the Render dashboard.
 
 ## The database keeps itself up to date

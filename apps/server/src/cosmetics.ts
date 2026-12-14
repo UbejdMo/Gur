@@ -1,9 +1,8 @@
 /**
- * The designs players can choose for Gur's tiles and Pishpirik's cards (the app draws them; see
- * apps/client/src/cosmetics/themes.ts, which must list the same ids). A design never touches a
- * rule: it is only how the pieces look. The server decides which one a round uses, so every
- * player at the table sees the same: the Pishpirik dealer's, the Gur starting player's. Bots,
- * guests and anything unknown use Classic.
+ * The round design of older apps (before the shop): each round was drawn in one design for
+ * everyone, the Pishpirik dealer's or the Gur starting player's. Kept so those apps keep working;
+ * the app now shows every player their own designs and sends Classic here, and what players use
+ * is read from their account instead (rewards.ts). The list must match 0006_designs.sql.
  */
 export const THEME_IDS = ['classic', 'obsidian', 'kosovo', 'eagle', 'blackGold', 'royalGold'] as const;
 export type ThemeId = (typeof THEME_IDS)[number];

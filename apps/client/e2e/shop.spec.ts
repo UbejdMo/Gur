@@ -55,7 +55,8 @@ test('in Albanian too', async ({ page }) => {
 
 test('a signed-in player buys a whole design with coins, and their tables are in it', async ({ browser }, info) => {
   const { page } = await signedIn(browser, info.project.use);
-  // the stand-in gives every new player 20,000 coins
+  // the stand-in gives every new player 20,000 coins; they show in the top bar of the first page
+  await page.goto('/');
   await expect(page.getByTestId('coins')).toContainText('20,000');
   await page.getByTestId('coins').click();
   await expect(page).toHaveURL(/\/shop$/);
