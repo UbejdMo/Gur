@@ -40,7 +40,9 @@ import type { Scheduler, SignedInPlayer } from '../lobby';
 import type { ChatLine, OpponentLeft } from '../protocol';
 import type { PishpirikLobbySettings, PishpirikLobbyState, PublicLength } from './protocol';
 import { seatTheme, themeOf } from '../cosmetics';
-import { AWAY_GRACE_MS, LEFT_ANSWER_MS, leftChoiceOf, payWalkover } from '../away';
+import { AWAY_GRACE_MS, LEFT_ANSWER_MS, leftChoiceOf } from '../away';
+import { COINS, pishpirikGame, seatLook } from '../rewards';
+import type { GameReport, PishpirikTally, PlayerLook } from '../rewards';
 import type { ThemeId } from '../cosmetics';
 
 export interface PishpirikLobbyConfig {
@@ -51,6 +53,8 @@ export interface PishpirikLobbyConfig {
   newId: () => string;
   /** Called after every change, so the new state can be sent to the players. */
   onChange: () => void;
+  /** What a game meant for a signed-in player (coins, stats), to be recorded with their account. */
+  onReport?: (memberId: string, report: GameReport) => void;
   /** How long a bot takes over its turn: [shortest, longest] in milliseconds. */
   botDelayMs?: readonly [number, number];
   /** How long before the game plays for a player who has left, or whose app dropped, while others wait. */
@@ -90,6 +94,8 @@ interface Member {
   team: Team;
   /** Their app went away during the game: until when their seat waits for them (rule 15.3). */
   awayUntil?: number | null;
+  /** What they use and have earned, from their account (rewards.ts); signed-in players only. */
+  look?: PlayerLook | null;
 }
 
 type Team = 0 | 1;
@@ -139,6 +145,16 @@ export class PishpirikLobby {
   private leftBy: { memberId: string; ended: boolean } | null = null;
   /** Plays on with a bot if the player still here does not answer in time. */
   private answerTimer: unknown = null;
+  /**
+   * For coins and stats: how many real players this game started with, what each seat did (its
+   * pishpiriks as they are made, its side's majorities), the last play and round counted, and
+   * whether the game has been paid.
+   */
+  private realPlayers = 0;
+  private tally: PishpirikTally[] = [];
+  private countedPlay: unknown = null;
+  private countedRounds = 0;
+  private paid = false;
 
   private readonly botDelayMs: readonly [number, number];
   private readonly awayDelayMs: number;
@@ -357,13 +373,18 @@ export class PishpirikLobby {
     const short = game.status === 'roundOver' && this.isOpen && this.length === 'short';
     if (game.status !== 'over' && !short) return;
     this.crowned = true;
-    let sides = game.winners;
-    if (short) {
-      const totals = game.results.at(-1)?.sides.map((s) => s.total) ?? [];
-      const best = Math.max(...totals);
-      sides = totals.flatMap((t, side) => (t === best ? [side] : []));
-    }
+    const sides = this.winningSides();
     this.plis = this.members.filter((_, seat) => sides.includes(sideOf(game.settings.mode, seat))).map((m) => m.name);
+  }
+
+  /** The sides that won a finished game: of the one round of a short public game, or past the target. */
+  private winningSides(): number[] {
+    const game = this.game;
+    if (!game) return [];
+    if (game.status === 'over') return game.winners;
+    const totals = game.results.at(-1)?.sides.map((s) => s.total) ?? [];
+    const best = Math.max(...totals);
+    return totals.flatMap((t, side) => (t === best ? [side] : []));
   }
 
   /** Everyone still at the table asked (two at least): a new game, the same players, the same table. */
@@ -464,6 +485,11 @@ export class PishpirikLobby {
     this.members = seats;
     const { fillWithBots: _bots, ...rules } = this.settings;
     this.games += 1;
+    this.realPlayers = seats.filter((m) => !m.bot).length;
+    this.tally = seats.map(() => ({ pishpiriks: 0, jackPishpiriks: 0, majorities: 0 }));
+    this.countedPlay = null;
+    this.countedRounds = 0;
+    this.paid = false;
     this.game = createGame(
       rules,
       seats.map((m) => m.name),
@@ -571,7 +597,7 @@ export class PishpirikLobby {
 
   /**
    * The player still here answers (rule 15.4): 'end' ends the game and they win, and wear the plis
-   * (coins: payWalkover); 'bot' puts a bot in the empty seat and the game goes on.
+   * (a walkover: coins only for playing); 'bot' puts a bot in the empty seat and the game goes on.
    */
   leftChoice(memberId: string, raw: unknown): void {
     const asker = this.member(memberId);
@@ -589,10 +615,12 @@ export class PishpirikLobby {
     const leaver = this.members.find((m) => m.id === asked.memberId)!;
     this.endGrace(leaver);
     if (choice === 'bot') {
+      this.report(leaver, { coins: 0, played: 1, won: false, counts: {} });
       leaver.bot = true;
       leaver.left = false;
       leaver.connected = true;
       leaver.account = undefined;
+      leaver.look = null;
       this.leftBy = null;
       this.turnKey = null;
     } else {
@@ -602,9 +630,69 @@ export class PishpirikLobby {
       this.leftBy = { ...asked, ended: true };
       this.plis = [asker.name];
       this.crowned = true;
-      payWalkover(asker.account ?? null);
+      // A walkover pays only for playing; what was made is still counted, but no win.
+      this.paid = true;
+      const seat = this.members.indexOf(asker);
+      this.report(leaver, { coins: 0, played: 1, won: false, counts: {} });
+      this.report(asker, {
+        coins: COINS.pishpirik.game,
+        played: 1,
+        won: null,
+        counts: pishpirikGame(this.tally[seat] ?? { pishpiriks: 0, jackPishpiriks: 0, majorities: 0 }, false).counts,
+      });
     }
     this.changed();
+  }
+
+  /**
+   * Counts what happened since the last change: a pishpirik for the player who made it, a
+   * majority for each player of the side that took it; and once the game is over (the one round of
+   * a short public game, or a side past the target), pays it. Only games that started with two
+   * real players or more; a player who left gets no coins.
+   */
+  private pay(): void {
+    const game = this.game;
+    if (!game) return;
+    const last = game.round.lastPlay;
+    if (last && last !== this.countedPlay) {
+      const tally = this.tally[last.seat];
+      if (tally && last.pishpirik === 'normal') tally.pishpiriks += 1;
+      if (tally && last.pishpirik === 'jack') tally.jackPishpiriks += 1;
+    }
+    this.countedPlay = last;
+    while (this.countedRounds < game.results.length) {
+      const result = game.results[this.countedRounds]!;
+      this.countedRounds += 1;
+      this.tally.forEach((tally, seat) => {
+        if ((result.sides[sideOf(game.settings.mode, seat)]?.majority ?? 0) > 0) tally.majorities += 1;
+      });
+    }
+    if (this.paid || !this.finished) return;
+    this.paid = true;
+    const sides = this.winningSides();
+    this.members.forEach((m, seat) => {
+      const won = sides.includes(sideOf(game.settings.mode, seat));
+      const { coins, counts } = pishpirikGame(this.tally[seat]!, won);
+      this.report(m, { coins: m.left ? 0 : coins, counts, played: 1, won });
+    });
+  }
+
+  private report(member: Member, report: Omit<GameReport, 'player' | 'game'>): void {
+    if (member.bot || !member.account || this.realPlayers < 2) return;
+    this.config.onReport?.(member.id, { player: member.account.userId, game: 'pishpirik', ...report });
+  }
+
+  /** A signed-in player's look, read from their account (by the server, after they sit down). */
+  setLook(memberId: string, look: PlayerLook | null): void {
+    const member = this.members.find((m) => m.id === memberId);
+    if (!member?.account) return;
+    member.look = look;
+    this.changed();
+  }
+
+  /** The account of a player at this table, if they are signed in. */
+  accountOf(memberId: string): SignedInPlayer | undefined {
+    return this.members.find((m) => m.id === memberId)?.account;
   }
 
   private clearAnswerTimer(): void {
@@ -667,6 +755,7 @@ export class PishpirikLobby {
         publicId: m.account?.publicId ?? null,
         chatId: m.chatId,
         awayUntil: m.awayUntil ?? null,
+        look: m.account ? seatLook(m.look, 'pishpirik') : null,
       })),
       settings: { ...this.settings },
       teams: this.members.map((m) => m.team),
@@ -750,6 +839,7 @@ export class PishpirikLobby {
   /** After every change: keep the timers right and tell the players. */
   private changed(): void {
     this.crown();
+    this.pay();
     const present = this.humans().some((m) => m.connected);
     if (present) this.emptySince = null;
     else this.emptySince ??= this.config.scheduler.now();

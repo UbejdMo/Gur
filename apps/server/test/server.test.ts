@@ -798,3 +798,45 @@ describe('the chat at a table', () => {
     });
   });
 });
+
+describe('coins and looks', () => {
+  it('shows a signed-in player look read from their account, and tells them what a game paid', async () => {
+    const accounts: Record<string, { userId: string; username: string; publicId: string; avatarUrl: null }> = {
+      'token-ana': { userId: 'u-ana', username: 'Ana', publicId: '11111111', avatarUrl: null },
+      'token-ben': { userId: 'u-ben', username: 'Ben', publicId: '22222222', avatarUrl: null },
+    };
+    const recorded: unknown[] = [];
+    const url = await startServer({
+      verify: async (token) => accounts[token] ?? null,
+      lookUp: async (publicId) =>
+        publicId === '11111111'
+          ? { loadout: { frame: 'royalGoldLuxe' }, owner: true, titles: { gur: 'pro', pishpirik: 'beginner' } }
+          : null,
+      record: async (report) => {
+        recorded.push(report);
+        return { coins: report.coins + 50, title: null, achievements: [] };
+      },
+    });
+    const ana = await connect(url);
+    const ben = await connect(url);
+    const rewards: unknown[] = [];
+    ana.socket.on('reward', (news) => rewards.push(news));
+    const created = await ask<{ code: string; memberId: string }>((reply) =>
+      ana.socket.emit('create', { name: 'x', token: 'token-ana' }, reply),
+    );
+    if (!created.ok) throw new Error(created.error);
+    await ask((reply) => ben.socket.emit('join', { code: created.code, name: 'y', token: 'token-ben' }, reply));
+    const seen = await until(ben.seen, (s) => s.members.length === 2 && (s.members[0]!.look ?? null) !== null);
+    expect(seen.members[0]!.look).toMatchObject({ frame: 'royalGoldLuxe', title: 'pro', owner: true });
+    expect(seen.members[1]!.look).toBeNull();
+
+    await ask((reply) => ana.socket.emit('start', reply));
+    await until(ana.seen, (s) => s.game !== null);
+    await ask((reply) => ben.socket.emit('leave', reply));
+    await until(ana.seen, (s) => (s.opponentLeft ?? null) !== null);
+    await ask((reply) => ana.socket.emit('leftChoice', { choice: 'end' }, reply));
+    for (let i = 0; i < 100 && rewards.length === 0; i++) await new Promise((r) => setTimeout(r, 10));
+    expect(rewards).toEqual([{ game: 'gur', coins: 60, title: null, achievements: [] }]);
+    expect(recorded).toHaveLength(2);
+  });
+});

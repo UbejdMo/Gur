@@ -16,6 +16,7 @@ import type { Lobby, SignedInPlayer } from './lobby';
 import type { Ack, ClientToServerEvents, ServerToClientEvents } from './protocol';
 import { attachPishpirik } from './pishpirik/server';
 import type { PishpirikServer } from './pishpirik/server';
+import type { GameReport, LookUp, Recorder } from './rewards';
 
 /** Which lobby and which player a connection speaks for, and whose app it is (signed-in players). */
 interface Seat {
@@ -27,7 +28,11 @@ interface Seat {
 }
 type GameSocket = Socket<ClientToServerEvents, ServerToClientEvents, Record<string, never>, Seat>;
 
-export interface GameServerConfig extends Omit<LobbiesConfig, 'onChange'> {
+export interface GameServerConfig extends Omit<LobbiesConfig, 'onChange' | 'onReport'> {
+  /** Records a game with a player's account (coins, stats); without it games pay nothing. */
+  record?: Recorder;
+  /** Reads what a signed-in player uses and has earned, to show at the table. */
+  lookUp?: LookUp;
   /** Web addresses allowed to connect; "*" (the default) allows any. */
   corsOrigin?: string | string[];
   /** How often abandoned lobbies are cleared out. */
@@ -87,7 +92,28 @@ export function createGameServer(config: GameServerConfig = {}): GameServer {
   const send = (lobby: Lobby) => {
     for (const id of lobby.memberIds()) io.to(room(id)).emit('state', lobby.stateFor(id));
   };
-  const lobbies = new Lobbies({ ...config, onChange: send });
+  /** Reads a signed-in player's look from their account and shows it at the table. */
+  const dress = (lobby: Lobby, memberId: string) => {
+    const account = lobby.accountOf(memberId);
+    if (!account || !config.lookUp) return;
+    config.lookUp(account.publicId).then(
+      (look) => lobby.setLook(memberId, look),
+      () => {},
+    );
+  };
+  /** Records a game with the player's account and tells their open apps what it paid. */
+  const onReport = (lobby: Lobby, memberId: string, report: GameReport) => {
+    if (!config.record) return;
+    config.record(report).then(
+      (reward) => {
+        if (!reward) return;
+        io.to(room(memberId)).emit('reward', { game: report.game, ...reward });
+        if (reward.title) dress(lobby, memberId);
+      },
+      (e: unknown) => console.error('Could not record a game:', e instanceof Error ? e.message : e),
+    );
+  };
+  const lobbies = new Lobbies({ ...config, onChange: send, onReport });
   // Pishpirik lives on its own namespace, `/pishpirik`: nothing above or below changes for Gur.
   const pishpirik = attachPishpirik(io as unknown as Server, {
     ...config,
@@ -167,6 +193,7 @@ export function createGameServer(config: GameServerConfig = {}): GameServer {
     lobby.setConnected(memberId, true);
     socket.emit('state', lobby.stateFor(memberId));
     socket.emit('chat', { lines: lobby.chatHistory(), reset: true });
+    dress(lobby, memberId);
   };
 
   /** Stars out bad words, if the owner's list can be reached in time; otherwise the text as it is. */

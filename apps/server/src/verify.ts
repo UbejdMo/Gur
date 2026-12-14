@@ -4,6 +4,8 @@
  * profile. The server never takes a player's word for their name.
  */
 import type { SignedInPlayer } from './lobby';
+import { lookOf } from './rewards';
+import type { LookUp, Recorder } from './rewards';
 
 export type Verifier = (token: string) => Promise<SignedInPlayer | null>;
 
@@ -106,5 +108,47 @@ export function supabaseTableTools(url: string, key: string, fetcher: typeof fet
     blockPlayer: async (token, userId) => {
       await call('block_player', { who: userId }, token);
     },
+  };
+}
+
+/**
+ * Records games for the players' accounts (`record_game`, which only the project's secret key may
+ * call). The secret key goes on the `apikey` header only: it is not a token. It lives in the
+ * host's settings (SUPABASE_SECRET_KEY), never in the repository.
+ */
+export function supabaseRecorder(url: string, secretKey: string, fetcher: typeof fetch = fetch): Recorder {
+  const base = url.replace(/\/+$/, '');
+  return async (report) => {
+    const answer = await fetcher(`${base}/rest/v1/rpc/record_game`, {
+      method: 'POST',
+      headers: { apikey: secretKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ report }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!answer.ok) throw new Error(`Recording a game failed: ${answer.status}`);
+    const got = (await answer.json()) as { coins?: unknown; title?: unknown; achievements?: unknown } | null;
+    if (!got) return null;
+    return {
+      coins: typeof got.coins === 'number' ? got.coins : 0,
+      title: typeof got.title === 'string' ? got.title : null,
+      achievements: Array.isArray(got.achievements)
+        ? got.achievements.filter((a): a is string => typeof a === 'string')
+        : [],
+    };
+  };
+}
+
+/** Reads what a player uses and has earned from their public card (`player_card`, open to anyone). */
+export function supabaseLooks(url: string, key: string, fetcher: typeof fetch = fetch): LookUp {
+  const base = url.replace(/\/+$/, '');
+  return async (publicId) => {
+    const answer = await fetcher(`${base}/rest/v1/rpc/player_card`, {
+      method: 'POST',
+      headers: { apikey: key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ player_public_id: publicId }),
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (!answer.ok) return null;
+    return lookOf(await answer.json());
   };
 }

@@ -57,6 +57,7 @@ describe('joining', () => {
         publicId: null,
         chatId: expect.any(String),
         awayUntil: null,
+        look: null,
       },
       {
         name: 'Ben',
@@ -67,6 +68,7 @@ describe('joining', () => {
         publicId: null,
         chatId: expect.any(String),
         awayUntil: null,
+        look: null,
       },
     ]);
     expect(lobby.stateFor(ana).you).toBe(0);
@@ -112,6 +114,7 @@ describe('joining', () => {
         publicId: null,
         chatId: expect.any(String),
         awayUntil: null,
+        look: null,
       },
     ]);
     expect(() => lobby.stateFor(ana)).toThrow(/not in this lobby/);
@@ -138,6 +141,7 @@ describe('players with an account', () => {
         publicId: '48213377',
         chatId: expect.any(String),
         awayUntil: null,
+        look: null,
       },
       {
         name: 'Ben',
@@ -148,6 +152,7 @@ describe('players with an account', () => {
         publicId: null,
         chatId: expect.any(String),
         awayUntil: null,
+        look: null,
       },
     ]);
   });
@@ -550,6 +555,7 @@ describe('rounds and the end of the match', () => {
         publicId: null,
         chatId: expect.any(String),
         awayUntil: null,
+        look: null,
       },
     ]);
     // and a new game can start

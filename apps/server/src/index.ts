@@ -1,5 +1,5 @@
 import { createGameServer } from './server';
-import { supabaseFriendsCheck, supabaseTableTools, supabaseVerifier } from './verify';
+import { supabaseFriendsCheck, supabaseLooks, supabaseRecorder, supabaseTableTools, supabaseVerifier } from './verify';
 
 // The host sets PORT. ALLOWED_ORIGINS is a comma-separated list of web addresses that may
 // connect (for example https://ubejdmo.github.io); without it any address may.
@@ -19,6 +19,15 @@ const areFriends = accounts ? supabaseFriendsCheck(SUPABASE_URL, SUPABASE_KEY) :
 // The chat at a table: bad words starred out, and reports and blocks, through the same project.
 const table = accounts ? supabaseTableTools(SUPABASE_URL, SUPABASE_KEY) : undefined;
 
+// What players use and have earned (their avatar, frame, title...), shown at the table.
+const lookUp = accounts ? supabaseLooks(SUPABASE_URL, SUPABASE_KEY) : undefined;
+
+// Coins and stats: games are recorded with the project's secret key, which only this server
+// holds (SUPABASE_SECRET_KEY, set in the host's settings, never in the repository). Without it
+// games pay nothing.
+const { SUPABASE_SECRET_KEY } = process.env;
+const record = SUPABASE_URL && SUPABASE_SECRET_KEY ? supabaseRecorder(SUPABASE_URL, SUPABASE_SECRET_KEY) : undefined;
+
 // How long a public table waits for four players (30 seconds unless MATCH_WAIT_SECONDS says otherwise; tests wait less).
 const waitSeconds = Number(process.env.MATCH_WAIT_SECONDS);
 const lobby = waitSeconds > 0 ? { matchWaitMs: waitSeconds * 1000 } : undefined;
@@ -28,10 +37,14 @@ const server = createGameServer({
   verify,
   areFriends,
   ...table,
+  lookUp,
+  record,
   lobby,
 });
 server.http.listen(port, () => {
-  process.stdout.write(`Gurik game server listening on port ${port} (${verify ? 'accounts on' : 'guests only'})\n`);
+  process.stdout.write(
+    `Gurik game server listening on port ${port} (${verify ? 'accounts on' : 'guests only'}${record ? ', coins on' : ''})\n`,
+  );
 });
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {

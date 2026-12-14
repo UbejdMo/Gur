@@ -22,3 +22,8 @@ services:
         value: https://kszmzshepwzxwicdubmr.supabase.co
       - key: SUPABASE_KEY
         value: sb_publishable_00rnN-o9ubbMvBB4Vqn1aA_PD6bVG7x
+      # Coins and stats: the project's SECRET key, typed into Render's dashboard by the owner
+      # (Environment > SUPABASE_SECRET_KEY). It is never written here: `sync: false` keeps it out of
+      # this file. Without it the game works and games pay nothing.
+      - key: SUPABASE_SECRET_KEY
+        sync: false
