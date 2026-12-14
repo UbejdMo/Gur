@@ -291,6 +291,7 @@ export function attachPishpirik(server: Server, config: PishpirikServerConfig = 
       answer(reply, () => {
         const { lobby, memberId } = seatOf(socket);
         lobby.equip(memberId, request?.theme);
+        dress(lobby, memberId); // what they use may have changed in the shop
       }),
     );
 

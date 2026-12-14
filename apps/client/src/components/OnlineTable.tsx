@@ -76,6 +76,7 @@ export function OnlineTable({ lobby, connection, clockOffset, status, onLeave, c
             <ResultsOverlay
               view={view}
               names={table.names}
+              looks={table.looks}
               primary={primary}
               note={note}
               menuLabel={t.common.leave}

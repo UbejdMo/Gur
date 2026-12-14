@@ -17,11 +17,11 @@ beforeEach(() => {
 });
 
 describe('Gurik, the first page', () => {
-  it('shows the two games side by side: Pishpirik on the left, Gur on the right', async () => {
+  it('shows the two games side by side, Pishpirik on the left and Gur on the right, and the shop under them', async () => {
     await render(<Gurik />);
     expect(screen.getByRole('header', { name: 'Gurik' })).toBeOnTheScreen();
     const doors = screen.getAllByRole('button').filter((b) => /^game-/.test(b.props.testID ?? ''));
-    expect(doors.map((d) => d.props.testID)).toEqual(['game-pishpirik', 'game-gur']);
+    expect(doors.map((d) => d.props.testID)).toEqual(['game-pishpirik', 'game-gur', 'game-shop']);
     expect(screen.getByRole('button', { name: 'Pishpirik' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Gur' })).toBeOnTheScreen();
     // the ways to play each game are behind its door, not on this page
@@ -35,6 +35,8 @@ describe('Gurik, the first page', () => {
     expect(router.push).toHaveBeenLastCalledWith('/pishpirik');
     await fireEvent.press(screen.getByRole('button', { name: 'Gur' }));
     expect(router.push).toHaveBeenLastCalledWith('/gur');
+    await fireEvent.press(screen.getByRole('button', { name: 'Shop' }));
+    expect(router.push).toHaveBeenLastCalledWith('/shop');
   });
 
   it('says what Gurik is and links to the privacy policy and the terms', async () => {

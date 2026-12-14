@@ -20,6 +20,7 @@ export function Table({ onMenu, ...options }: Props) {
           <ResultsOverlay
             view={p.view}
             names={p.names}
+            looks={p.looks}
             primary={{ label: t.results.playAgain, onPress: p.playAgain }}
             onMenu={onMenu}
           />

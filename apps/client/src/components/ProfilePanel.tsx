@@ -1,14 +1,13 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
-import { tileId } from '@gur/engine';
-import { account } from '@/account';
+import { account, useShop } from '@/account';
 import type { Profile } from '@/account/account';
-import { useEquipped } from '@/cosmetics/equipped';
-import type { DesignGame } from '@/cosmetics/equipped';
-import { Card } from '@/pishpirik/Card';
 import { Avatar } from './Avatar';
-import { Tile } from './Tile';
+import { CoinIcon } from './Coins';
+import { TitleLine } from './Look';
+import { Achievements, StatsBlock, TitleProgress, cardLook } from './PlayerStats';
+import type { StatsGame } from './PlayerStats';
 import { colors } from '@/theme';
 import { useT } from '@/i18n';
 
@@ -25,7 +24,7 @@ export async function copyText(text: string): Promise<boolean> {
 }
 
 type Props = {
-  /** Called when a button leaves for another screen (the designs), so the panel can close. */
+  /** Called when a button leaves for another screen (the shop), so the panel can close. */
   onLeave?: () => void;
   profile: Profile;
   /** The account is gone: the panel closes and the first screen says so. */
@@ -34,8 +33,9 @@ type Props = {
 
 /**
  * Your profile, under the picture at the top right: your name and the ID friends can add you
- * by (with a copy button), your designs for Gur's tiles and Pishpirik's cards, and changing the
- * name, signing out, and deleting the account.
+ * by (with a copy button), #owner and your titles, your coins and the way to the shop (where
+ * designs are chosen), your stats and achievements in each game, and changing the name, signing
+ * out, and deleting the account.
  */
 export function ProfilePanel({ profile, onDeleted, onLeave }: Props) {
   const t = useT();
@@ -44,6 +44,8 @@ export function ProfilePanel({ profile, onDeleted, onLeave }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState<boolean | null>(null);
+  const mine = useShop();
+  const [game, setGame] = useState<StatsGame>('gur');
 
   const save = async () => {
     setBusy(true);
@@ -64,7 +66,13 @@ export function ProfilePanel({ profile, onDeleted, onLeave }: Props) {
   return (
     <View style={styles.box} testID="account">
       <View style={styles.who}>
-        <Avatar name={profile.username} url={profile.avatarUrl} size={56} />
+        <Avatar
+          name={profile.username}
+          url={profile.avatarUrl}
+          size={56}
+          avatar={mine.loadout.avatar}
+          frame={mine.loadout.frame}
+        />
         <View style={styles.names}>
           <Text style={styles.username} numberOfLines={1} testID="account-name">
             {profile.username}
@@ -83,6 +91,7 @@ export function ProfilePanel({ profile, onDeleted, onLeave }: Props) {
             </Pressable>
           </View>
           {copied === false && <Text style={styles.hint}>{t.profile.selectToCopy}</Text>}
+          {mine.card && <TitleLine look={cardLook(mine.card, game)} />}
         </View>
       </View>
       <Text style={styles.hint}>{t.profile.idHint}</Text>
@@ -144,10 +153,41 @@ export function ProfilePanel({ profile, onDeleted, onLeave }: Props) {
       )}
 
       {mode === 'view' && (
-        <View style={styles.designs} testID="profile-designs">
-          <Text style={styles.heading}>{t.designs.title}</Text>
-          <DesignRow game="gur" onLeave={onLeave} />
-          <DesignRow game="pishpirik" onLeave={onLeave} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t.shop.coinsLabel(mine.coins)}
+          onPress={() => {
+            onLeave?.();
+            router.push('/shop');
+          }}
+          style={({ pressed }) => [styles.shop, pressed && styles.pressed]}
+          testID="profile-shop"
+        >
+          <CoinIcon size={22} />
+          <Text style={styles.shopCoins}>{t.shop.coins(mine.coins)}</Text>
+          <Text style={styles.shopOpen}>{t.shop.open} ›</Text>
+        </Pressable>
+      )}
+      {mode === 'view' && mine.card && (
+        <View style={styles.stats} testID="profile-stats">
+          <View style={styles.games} accessibilityRole="tablist">
+            {(['gur', 'pishpirik'] as const).map((g) => (
+              <Pressable
+                key={g}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: game === g }}
+                onPress={() => setGame(g)}
+                style={[styles.gameTab, game === g && styles.gameTabOn]}
+              >
+                <Text style={[styles.gameTabText, game === g && styles.gameTabTextOn]}>
+                  {g === 'gur' ? t.stats.gur : t.stats.pishpirik}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+          <TitleProgress game={game} stats={mine.card.games[game]} />
+          <StatsBlock game={game} stats={mine.card.games[game]} />
+          <Achievements game={game} earned={mine.card.achievements} />
         </View>
       )}
 
@@ -194,59 +234,25 @@ export function ProfilePanel({ profile, onDeleted, onLeave }: Props) {
   );
 }
 
-/** One game's design: a small sample, its name, and the way to the designs screen to change it. */
-function DesignRow({ game, onLeave }: { game: DesignGame; onLeave?: () => void }) {
-  const t = useT();
-  const design = useEquipped(game);
-  const what = game === 'gur' ? t.designs.tiles : t.designs.cards;
-  const name = t.designs.names[design] ?? design;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={t.designs.change(what, name)}
-      onPress={() => {
-        onLeave?.();
-        router.push(`/themes?game=${game}`);
-      }}
-      style={({ pressed }) => [styles.design, pressed && styles.pressed]}
-      testID={`profile-design-${game}`}
-    >
-      <View style={styles.sample} pointerEvents="none">
-        {game === 'gur' ? (
-          <Tile id={tileId('red', 7)} width={24} themeId={design} />
-        ) : (
-          <Card width={26} themeId={design} />
-        )}
-      </View>
-      <View style={styles.designText}>
-        <Text style={styles.designWhat}>{what}</Text>
-        <Text style={styles.designName} numberOfLines={1}>
-          {name}
-        </Text>
-      </View>
-      <Text style={styles.chevron}>›</Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   box: { gap: 12 },
-  designs: { gap: 6 },
-  heading: { color: colors.textMuted, fontSize: 12, fontWeight: '800', letterSpacing: 1, textTransform: 'uppercase' },
-  design: {
+  shop: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingVertical: 8,
+    gap: 10,
+    paddingVertical: 10,
     paddingHorizontal: 12,
     borderRadius: 12,
     backgroundColor: colors.table,
   },
-  sample: { width: 30, alignItems: 'center' },
-  designText: { flex: 1, gap: 1 },
-  designWhat: { color: colors.textMuted, fontSize: 12, fontWeight: '700' },
-  designName: { color: colors.text, fontSize: 15, fontWeight: '800' },
-  chevron: { color: colors.textMuted, fontSize: 22, fontWeight: '700' },
+  shopCoins: { flex: 1, color: colors.accentLight, fontSize: 16, fontWeight: '800' },
+  shopOpen: { color: colors.textMuted, fontSize: 14, fontWeight: '700' },
+  stats: { gap: 10 },
+  games: { flexDirection: 'row', gap: 6 },
+  gameTab: { paddingVertical: 6, paddingHorizontal: 14, borderRadius: 14, backgroundColor: colors.table },
+  gameTabOn: { backgroundColor: colors.accent },
+  gameTabText: { color: colors.text, fontWeight: '800', fontSize: 13 },
+  gameTabTextOn: { color: colors.cardText },
   who: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   names: { flex: 1, gap: 4 },
   username: { color: colors.text, fontSize: 20, fontWeight: '900' },

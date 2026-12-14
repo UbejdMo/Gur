@@ -10,6 +10,7 @@ import { Tile } from './Tile';
 import { MAX_COLS, MIN_COLS, ROWS, colsOf } from '@/game/rackLayout';
 import type { Layout, Side } from '@/game/rackLayout';
 import { colors, material } from '@/theme';
+import type { RackSkin } from '@/cosmetics/skins';
 import { useT } from '@/i18n';
 
 /** Padding at each end of the rack: room for the bolts. */
@@ -23,6 +24,8 @@ const PLANK_TOP = 3 + 5; // light edge + padding
 const PLANK_BOTTOM = 5 + 4; // padding + dark edge
 
 type Props = {
+  /** The rack's design (yours); Classic walnut if left out. */
+  skin?: RackSkin;
   layout: Layout;
   joker: Joker;
   aceHigh: boolean;
@@ -58,6 +61,7 @@ export type RackHandle = {
  * what a close needs.
  */
 export function Rack({
+  skin,
   layout,
   joker,
   aceHigh,
@@ -156,7 +160,10 @@ export function Rack({
     <View
       {...responder.panHandlers}
       ref={rackRef}
-      style={styles.rack}
+      style={[
+        styles.rack,
+        skin && { backgroundColor: skin.body, backgroundImage: skin.bodyImage, borderBottomColor: skin.edge },
+      ]}
       testID="rack"
       onLayout={(e: LayoutChangeEvent) => setMeasured(e.nativeEvent.layout.width)}
     >
@@ -164,11 +171,15 @@ export function Rack({
         rows.map((cells, r) => (
           <View
             key={r}
-            style={[styles.plank, dragging !== null && cells.includes(dragging) && styles.liftedRow]}
+            style={[
+              styles.plank,
+              skin && { backgroundColor: skin.plank, backgroundImage: skin.plankImage, borderBottomColor: skin.line },
+              dragging !== null && cells.includes(dragging) && styles.liftedRow,
+            ]}
             testID="rack-row"
           >
-            <View style={[styles.bolt, styles.boltLeft]} />
-            <View style={[styles.bolt, styles.boltRight]} />
+            <View style={[styles.bolt, styles.boltLeft, skin && { backgroundImage: skin.bolt }]} />
+            <View style={[styles.bolt, styles.boltRight, skin && { backgroundImage: skin.bolt }]} />
             <View style={[styles.row, { height: rowH, marginLeft: inset }]}>
               {segments(cells).map((seg) => {
                 const base = r * cols + seg.start;

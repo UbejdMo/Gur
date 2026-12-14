@@ -34,6 +34,12 @@ const friendsWith = (a, b) =>
     (f) => f.accepted && ((f.requester === a && f.addressee === b) || (f.requester === b && f.addressee === a)),
   );
 let players = 0;
+/** Each player's coins, items and what they use (the shop). */
+const wallets = new Map();
+const walletOf = (id) => {
+  if (!wallets.has(id)) wallets.set(id, { coins: 20000, owned: new Set(), loadout: {}, daily: false });
+  return wallets.get(id);
+};
 
 // A name that is always taken, for the "somebody already has that name" case.
 profiles.set('00000000-0000-4000-8000-000000000001', {
@@ -390,6 +396,100 @@ const server = createServer((request, response) => {
     if (url.pathname === '/test/reports') return send(response, 200, reports);
 
     // A player deletes their own account: the profile goes, and their sign-ins stop working.
+    // The shop, as in supabase/migrations/0009_shop.sql, in short. Every new player starts with
+    // 20,000 coins here, so the tests can buy; the catalogue is left to the app's own prices.
+    const shopCalls = [
+      'shop_catalogue',
+      'my_shop',
+      'buy_with_coins',
+      'use_item',
+      'claim_daily',
+      'claim_practice',
+      'player_card',
+    ];
+    if (shopCalls.includes(call)) {
+      const args = await bodyOf(request);
+      if (call === 'shop_catalogue') return send(response, 200, []);
+      if (call === 'player_card') {
+        const p = [...profiles.values()].find((x) => x.public_id === args.player_public_id);
+        if (!p) return send(response, 200, null);
+        const w = walletOf(p.id);
+        const game = { played: 0, won: 0, bestStreak: 0, counts: {}, title: 'beginner' };
+        return send(response, 200, {
+          username: p.username,
+          publicId: p.public_id,
+          avatarUrl: p.avatar_url,
+          owner: false,
+          loadout: w.loadout,
+          games: { gur: game, pishpirik: game },
+          achievements: [],
+        });
+      }
+      const me = userOf(request);
+      if (!me) return send(response, 401, { code: '42501', message: 'permission denied' });
+      const w = walletOf(me);
+      const prices = {
+        cards: 4000,
+        tiles: 4000,
+        table: 5000,
+        rack: 3000,
+        frame: 3000,
+        chat: 2000,
+        avatar: 1500,
+        set: 16000,
+      };
+      const premium = [
+        'kosovoDiamond',
+        'eagleDiamond',
+        'obsidianElite',
+        'royalGoldLuxe',
+        'emeraldRoyal',
+        'infernoOnyx',
+        'allPremium',
+      ];
+      switch (call) {
+        case 'my_shop':
+          return send(response, 200, {
+            coins: w.coins,
+            owner: false,
+            owned: [...w.owned],
+            loadout: w.loadout,
+            dailyStreak: 0,
+            dailyWaiting: !w.daily,
+            dailyDay: 1,
+            dailyNext: 10,
+          });
+        case 'buy_with_coins': {
+          const [kind, design] = String(args.item_id).split(':');
+          if (!(kind in prices)) return send(response, 200, 'unknown');
+          if (premium.includes(design)) return send(response, 200, 'notForCoins');
+          const items =
+            kind === 'set'
+              ? ['cards', 'tiles', 'table', 'rack', 'frame', 'chat'].map((k) => `${k}:${design}`)
+              : [args.item_id];
+          if (items.every((i) => w.owned.has(i))) return send(response, 200, 'owned');
+          if (w.coins < prices[kind]) return send(response, 200, 'notEnough');
+          w.coins -= prices[kind];
+          for (const i of items) w.owned.add(i);
+          return send(response, 200, 'ok');
+        }
+        case 'use_item': {
+          if (args.design !== 'classic' && !w.owned.has(`${args.kind}:${args.design}`))
+            return send(response, 200, false);
+          w.loadout[args.kind] = args.design;
+          return send(response, 200, true);
+        }
+        case 'claim_daily':
+          if (w.daily) return send(response, 200, 0);
+          w.daily = true;
+          w.coins += 10;
+          return send(response, 200, 10);
+        case 'claim_practice':
+          w.coins += 5;
+          return send(response, 200, 5);
+      }
+    }
+
     if (url.pathname === '/rest/v1/rpc/delete_account' && request.method === 'POST') {
       const id = userOf(request);
       if (!id) return send(response, 401, { code: '42501', message: 'permission denied for function delete_account' });

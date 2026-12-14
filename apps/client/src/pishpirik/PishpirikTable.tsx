@@ -35,6 +35,12 @@ import { useTableFeel } from './useTableFeel';
 import { Results } from './Results';
 import { usePT } from './strings';
 import type { PishpirikStrings } from './strings';
+import type { SeatLook } from '@gur/server/protocol';
+import { useShop } from '@/account';
+import { FeltDress, feltStyle, tableSkinOf } from '@/components/FeltDress';
+import { Framed, TitleLine, pictureOf } from '@/components/Look';
+import { PlayerCardSheet } from '@/components/PlayerStats';
+import { useT } from '@/i18n';
 import { ThemeContext } from '@/cosmetics/themes';
 
 type Props = { model: PishpirikTableModel; onLeave: () => void };
@@ -89,7 +95,7 @@ function usePishpirikMoment(model: PishpirikTableModel, ms: number): PishpirikEv
  * lamp, leaning away from you in 3D, the other players' plaques around it, your hand in front.
  * Works for 2, 3 and 4 players and every screen size.
  */
-/** The table, every card on it drawn in the round's design (the dealer's), the same for everyone. */
+/** The table, every card on it drawn in your own design (every player sees their own; the winner's are shown at the end). */
 export function PishpirikTable(props: Props) {
   return (
     <ThemeContext.Provider value={props.model.theme ?? 'classic'}>
@@ -106,6 +112,9 @@ function TableInRoundDesign({ model, onLeave }: Props) {
   const short = landscape && H < 560;
   const [confirmLeave, setConfirmLeave] = useState(false);
   const moment = usePishpirikMoment(model, 1800);
+  // Your table, in the design you use (Classic until you choose); a player's card, by seat.
+  const tableSkin = tableSkinOf(useShop().loadout.table);
+  const [cardSeat, setCardSeat] = useState<number | null>(null);
   useTableFeel(model);
   // The deck is cut before every round; against the bots the table waits for it.
   const ritual = useDealRitual(model);
@@ -165,6 +174,8 @@ function TableInRoundDesign({ model, onLeave }: Props) {
         speechBelow={where === 'top'}
         plis={model.plis?.includes(s) ?? false}
         pt={pt}
+        look={model.looks?.[s] ?? null}
+        onOpen={model.publicIds?.[s] ? () => setCardSeat(s) : undefined}
       />
     );
     if (!outside) return place;
@@ -194,11 +205,25 @@ function TableInRoundDesign({ model, onLeave }: Props) {
             ]}
           >
             {/* The front edge of the table, seen below the top: it gives the table its thickness. */}
-            <View style={[styles.railSide, { borderRadius: radius }]} pointerEvents="none" />
-            <View style={[styles.rail, { borderRadius: radius, padding: rail }]}>
+            <View
+              style={[styles.railSide, { borderRadius: radius, backgroundImage: tableSkin.railSide }]}
+              pointerEvents="none"
+            />
+            <View
+              style={[
+                styles.rail,
+                {
+                  borderRadius: radius,
+                  padding: rail,
+                  backgroundColor: tableSkin.rail,
+                  backgroundImage: tableSkin.railImage,
+                },
+              ]}
+            >
               <View style={[styles.grain, { borderRadius: radius }]} pointerEvents="none" />
-              <View style={[styles.inlay, { borderRadius: radius - rail + 3 }]}>
-                <View style={[styles.felt, { borderRadius: radius - rail }]}>
+              <View style={[styles.inlay, { borderRadius: radius - rail + 3, backgroundImage: tableSkin.inlay }]}>
+                <View style={[styles.felt, feltStyle(tableSkin), { borderRadius: radius - rail }]}>
+                  <FeltDress skin={tableSkin} size={Math.min(120, H * 0.15)} />
                   <Markings landscape={landscape} />
                   <View style={[styles.feltInner, short && styles.feltInnerShort]}>
                     {landscape ? (
@@ -301,6 +326,16 @@ function TableInRoundDesign({ model, onLeave }: Props) {
         {(view.status === 'roundOver' || view.status === 'over') && !roundEnd.paused && (
           <Results model={model} onHome={onLeave} />
         )}
+        {cardSeat !== null && (
+          <PlayerCardSheet
+            game="pishpirik"
+            name={names[cardSeat] ?? ''}
+            publicId={model.publicIds?.[cardSeat] ?? null}
+            look={model.looks?.[cardSeat] ?? null}
+            you={cardSeat === view.seat}
+            onClose={() => setCardSeat(null)}
+          />
+        )}
         {confirmLeave && (
           <View style={styles.overlay}>
             <Pop from={0.9} style={styles.dialog}>
@@ -355,6 +390,8 @@ function Medallion({
   size,
   color,
   plis,
+  avatar,
+  frame,
 }: {
   name: string;
   url: string | null;
@@ -362,30 +399,36 @@ function Medallion({
   color: string;
   /** The winner of the last game: their plis, said in words for screen readers. */
   plis?: string | null;
+  /** An avatar and a frame from the shop. */
+  avatar?: string | null;
+  frame?: string | null;
 }) {
   const inner = size - 4;
+  const picture = pictureOf(avatar, url);
   return (
-    <View style={[styles.medallionRing, { width: size, height: size, borderRadius: size / 2 }]}>
-      {plis && <Plis size={size} label={plis} />}
-      {url ? (
-        <Image source={{ uri: url }} style={{ width: inner, height: inner, borderRadius: inner / 2 }} />
-      ) : (
-        <View
-          style={[
-            styles.medallion,
-            {
-              width: inner,
-              height: inner,
-              borderRadius: inner / 2,
-              backgroundImage: medallion(color),
-              backgroundColor: color,
-            },
-          ]}
-        >
-          <Text style={[styles.medallionText, { fontSize: inner * 0.48 }]}>{initialOf(name)}</Text>
-        </View>
-      )}
-    </View>
+    <Framed frame={frame} size={size} radius={size / 2}>
+      <View style={[styles.medallionRing, { width: size, height: size, borderRadius: size / 2 }]}>
+        {plis && <Plis size={size} label={plis} />}
+        {picture ? (
+          <Image source={picture} style={{ width: inner, height: inner, borderRadius: inner / 2 }} />
+        ) : (
+          <View
+            style={[
+              styles.medallion,
+              {
+                width: inner,
+                height: inner,
+                borderRadius: inner / 2,
+                backgroundImage: medallion(color),
+                backgroundColor: color,
+              },
+            ]}
+          >
+            <Text style={[styles.medallionText, { fontSize: inner * 0.48 }]}>{initialOf(name)}</Text>
+          </View>
+        )}
+      </View>
+    </Framed>
   );
 }
 
@@ -430,6 +473,8 @@ function Seat({
   speechBelow,
   plis,
   pt,
+  look,
+  onOpen,
 }: {
   view: PlayerView;
   names: readonly string[];
@@ -449,7 +494,12 @@ function Seat({
   /** Won the last game at this table: wears the plis. */
   plis?: boolean;
   pt: PishpirikStrings;
+  /** What they bring from the shop: avatar, frame, chat bubble, title, #owner. */
+  look?: SeatLook | null;
+  /** Opens their player card (their stats in Pishpirik). */
+  onOpen?: () => void;
 }) {
+  const t = useT();
   const player = view.players[seat]!;
   const turn = view.status === 'playing' && view.current === seat;
   const partner = view.settings.mode === 'teams' && player.side === view.side;
@@ -463,25 +513,37 @@ function Seat({
       </View>
     ) : null;
   const name = (
-    <Text style={[styles.seatName, compact && styles.seatNameSmall]} numberOfLines={1}>
-      {names[seat]}
-      {partner ? ' ★' : ''}
-    </Text>
+    <View>
+      <Text style={[styles.seatName, compact && styles.seatNameSmall]} numberOfLines={1}>
+        {names[seat]}
+        {partner ? ' ★' : ''}
+      </Text>
+      {!slim && <TitleLine look={look} small />}
+    </View>
   );
   const avatar = (
-    <Medallion
-      name={names[seat]!}
-      url={avatars?.[seat] ?? null}
-      size={slim ? 26 : compact ? 30 : 38}
-      color={sideColor(view, seat)}
-      plis={plis ? pt.plis : null}
-    />
+    <Pressable
+      onPress={onOpen}
+      disabled={!onOpen}
+      accessibilityRole={onOpen ? 'button' : undefined}
+      accessibilityLabel={onOpen ? t.stats.open(names[seat]!) : undefined}
+    >
+      <Medallion
+        name={names[seat]!}
+        url={avatars?.[seat] ?? null}
+        size={slim ? 26 : compact ? 30 : 38}
+        color={sideColor(view, seat)}
+        plis={plis ? pt.plis : null}
+        avatar={look?.avatar}
+        frame={look?.frame}
+      />
+    </Pressable>
   );
   const score = <Text style={styles.seatScore}>{pt.score(view.sides[player.side]!.score)}</Text>;
   const halo = (
     <>
       {turn && <Halo radius={slim ? 12 : 16} />}
-      {speech && <SpeechBubble key={speech.id} text={speech.text} below={speechBelow} />}
+      {speech && <SpeechBubble key={speech.id} text={speech.text} below={speechBelow} chat={look?.chat} />}
     </>
   );
   if (slim) {
@@ -822,10 +884,12 @@ function YouPanel({
   return (
     <View style={[styles.you, compact && styles.youCompact]} testID="you">
       {turn && <Halo radius={14} />}
-      {speech && <SpeechBubble key={speech.id} text={speech.text} />}
+      {speech && <SpeechBubble key={speech.id} text={speech.text} chat={model.looks?.[view.seat]?.chat} />}
       <Medallion
         name={model.names[view.seat] ?? pt.you}
         url={model.avatars?.[view.seat] ?? null}
+        avatar={model.looks?.[view.seat]?.avatar}
+        frame={model.looks?.[view.seat]?.frame}
         size={compact ? 32 : 42}
         color={sideColor(view, view.seat)}
         plis={model.plis?.includes(view.seat) ? pt.plis : null}

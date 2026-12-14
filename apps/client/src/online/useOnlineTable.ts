@@ -8,6 +8,8 @@ import type { Place, TableModel } from '@/game/tableModel';
 import type { Connection } from './connection';
 import { initialOnlineTable, onlineTableReducer } from './onlineTable';
 import { strings } from '@/i18n';
+import { useShop } from '@/account';
+import type { ThemeId } from '@/cosmetics/themes';
 
 /** Seconds until a moment on the server's clock, counted down on this device. Null when there is none. */
 export function useCountdown(endsAt: number | null, clockOffset: number): number | null {
@@ -39,6 +41,10 @@ export function useOnlineTable(
 ): TableModel {
   const names = useMemo(() => lobby.members.map((m) => m.name), [lobby.members]);
   const avatars = useMemo(() => lobby.members.map((m) => m.avatarUrl), [lobby.members]);
+  const looks = useMemo(() => lobby.members.map((m) => m.look ?? null), [lobby.members]);
+  const publicIds = useMemo(() => lobby.members.map((m) => m.publicId), [lobby.members]);
+  // Every player sees their own tiles (yours from this device: at once when you change them).
+  const theme = useShop().loadout.tiles as ThemeId;
   const [state, dispatch] = useReducer(onlineTableReducer, undefined, () => initialOnlineTable(lobby.game, names));
   // Follow the server: a new view is taken in before this render goes on.
   if (state.view !== lobby.game) dispatch({ type: 'server', view: lobby.game, names });
@@ -118,7 +124,9 @@ export function useOnlineTable(
 
   return {
     view,
-    theme: lobby.theme ?? 'classic',
+    theme,
+    looks,
+    publicIds,
     names: state.names,
     avatars,
     layout,

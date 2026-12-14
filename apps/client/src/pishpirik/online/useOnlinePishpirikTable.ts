@@ -11,6 +11,8 @@ import { pishpirikOnline } from '@/online/connection';
 import type { PishpirikSnapshot } from '@/online/connection';
 import type { PishpirikTableModel } from '../model';
 import { pishpirikRefusal, usePT } from '../strings';
+import { useShop } from '@/account';
+import type { ThemeId } from '@/cosmetics/themes';
 
 /** The line to Pishpirik on the game server, as it is right now. */
 export function usePishpirikOnline(): PishpirikSnapshot {
@@ -95,10 +97,16 @@ export function useOnlinePishpirikTable(
   };
   const names = useMemo(() => lobby.members.map((m) => m.name), [lobby.members]);
   const avatars = useMemo(() => lobby.members.map((m) => m.avatarUrl), [lobby.members]);
+  const looks = useMemo(() => lobby.members.map((m) => m.look ?? null), [lobby.members]);
+  const publicIds = useMemo(() => lobby.members.map((m) => m.publicId), [lobby.members]);
+  // Every player sees their own cards (yours from this device: at once when you change them).
+  const theme = useShop().loadout.cards as ThemeId;
 
   return {
     view,
-    theme: lobby.theme ?? 'classic',
+    theme,
+    looks,
+    publicIds,
     names,
     avatars,
     selected: selected !== null && view.hand.includes(selected) ? selected : null,

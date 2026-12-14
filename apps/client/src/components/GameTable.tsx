@@ -18,6 +18,9 @@ import type { TableModel } from '@/game/tableModel';
 import { brassButton, colors, leatherButton, leatherPanel, material, room, serif, shadow } from '@/theme';
 import { tileName, translateRefusal, useT } from '@/i18n';
 import { ThemeContext } from '@/cosmetics/themes';
+import { useShop } from '@/account';
+import { FeltDress, feltStyle, rackSkinOf, tableSkinOf } from './FeltDress';
+import { PlayerCardSheet } from './PlayerStats';
 
 type Props = {
   /** The game as you see it and what you can do in it: the practice game, or a game on the server. */
@@ -53,7 +56,7 @@ type Props = {
  * own press leaves the web responder stuck, which stops the next drag. They ignore presses
  * that aren't allowed instead, and still report "disabled" to screen readers.
  */
-/** The table, every tile on it drawn in the round's design (the starting player's), the same for everyone. */
+/** The table, every tile on it drawn in your own design (every player sees their own; a close is shown in the closer's). */
 export function GameTable(props: Props) {
   return (
     <ThemeContext.Provider value={props.table.theme ?? 'classic'}>
@@ -69,6 +72,12 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
   const YOU = view.seat;
   const playing = view.status === 'playing';
   const around = seatsAround(YOU, view.players.length);
+  // Your table and your rack, in the designs you use (Classic until you choose).
+  const { loadout } = useShop();
+  const tableSkin = tableSkinOf(loadout.table);
+  const rackSkin = rackSkinOf(loadout.rack);
+  // A player whose card is open (their stats in Gur), by seat.
+  const [cardSeat, setCardSeat] = useState<number | null>(null);
   // The game uses the whole screen, so it keeps clear of a notch or rounded corners itself.
   const screen = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -144,6 +153,8 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
         speech={speech?.[seat] ?? null}
         // Players along the top of the screen get theirs below, so it stays on screen.
         speechBelow={seat !== YOU && (!wide || seat === around.across)}
+        look={p.looks?.[seat] ?? null}
+        onPress={p.publicIds?.[seat] || (seat === YOU && p.looks?.[seat]) ? () => setCardSeat(seat) : undefined}
       />
     );
 
@@ -221,10 +232,25 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
         { transform: [{ perspective: 1400 }, { rotateX: `${tight ? 6 : short ? 8 : wide ? 12 : 7}deg` }] },
       ]}
     >
-      <View style={[styles.railSide, { borderRadius: radius }]} pointerEvents="none" />
-      <View style={[styles.rail, { borderRadius: radius, padding: rail }]}>
+      <View
+        style={[styles.railSide, { borderRadius: radius, backgroundImage: tableSkin.railSide }]}
+        pointerEvents="none"
+      />
+      <View
+        style={[
+          styles.rail,
+          {
+            borderRadius: radius,
+            padding: rail,
+            backgroundColor: tableSkin.rail,
+            backgroundImage: tableSkin.railImage,
+          },
+        ]}
+      >
         <View style={[styles.grain, { borderRadius: radius }]} pointerEvents="none" />
-        <View style={[styles.inlay, { borderRadius: radius - rail + 3 }]}>{felt}</View>
+        <View style={[styles.inlay, { borderRadius: radius - rail + 3, backgroundImage: tableSkin.inlay }]}>
+          {felt}
+        </View>
       </View>
     </View>
   );
@@ -233,7 +259,12 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
   const felt = wide ? (
     // A table seen from above: left, across and right sit at its edges with their tiles in
     // front of them, the pile is in the centre, and your tiles lie nearest your rack.
-    <View style={[styles.felt, styles.feltCross, feltShape]} testID="felt" onLayout={onFeltLayout}>
+    <View
+      style={[styles.felt, feltStyle(tableSkin), styles.feltCross, feltShape]}
+      testID="felt"
+      onLayout={onFeltLayout}
+    >
+      <FeltDress skin={tableSkin} size={Math.min(140, (feltSize?.height ?? 200) * 0.5)} />
       <Markings wide label={!short} />
       {around.left === null ? (
         emptySide
@@ -271,7 +302,12 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
       )}
     </View>
   ) : (
-    <View style={[styles.felt, styles.feltNarrow, feltShape]} testID="felt" onLayout={onFeltLayout}>
+    <View
+      style={[styles.felt, feltStyle(tableSkin), styles.feltNarrow, feltShape]}
+      testID="felt"
+      onLayout={onFeltLayout}
+    >
+      <FeltDress skin={tableSkin} size={Math.min(140, (feltSize?.width ?? 200) * 0.45)} />
       <Markings wide={false} label />
       <View style={sizes.arrangement === 'grid' ? styles.feltLine : styles.feltStack}>
         {leftFor(around.across, sizes.arrangement === 'grid' ? 'compact' : 'full')}
@@ -346,6 +382,7 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
 
   const rack = (
     <Rack
+      skin={rackSkin}
       ref={rackRef}
       layout={p.layout}
       joker={round.joker}
@@ -433,6 +470,16 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
       )}
 
       {overlay}
+      {cardSeat !== null && (
+        <PlayerCardSheet
+          game="gur"
+          name={names[cardSeat] ?? ''}
+          publicId={p.publicIds?.[cardSeat] ?? null}
+          look={p.looks?.[cardSeat] ?? null}
+          you={cardSeat === YOU}
+          onClose={() => setCardSeat(null)}
+        />
+      )}
 
       {leaving && onLeave && (
         <View style={styles.confirm} testID="leave-confirm">

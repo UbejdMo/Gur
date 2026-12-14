@@ -3,10 +3,10 @@ import type * as ReactModule from 'react';
 import { Account, usernameProblem } from '@/account/account';
 import type { AuthBackend, Profile, RenameResult } from '@/account/account';
 import type { Person } from '@/account/friends';
-import Designs from '@/app/themes';
 import Friends from '@/app/friends';
 import { router } from 'expo-router';
-import { equip } from '@/cosmetics/equipped';
+import { CLASSIC } from '@/account/shop';
+import type { ShopSnapshot } from '@/account/shop';
 import { InviteFriends } from '@/components/InviteFriends';
 import { Invites } from '@/components/Invites';
 import { TopBar } from '@/components/TopBar';
@@ -14,10 +14,15 @@ import { LobbyRoom } from '@/components/LobbyRoom';
 import { PlayerPanel } from '@/components/PlayerPanel';
 
 // The app's one account is swapped for one over a stand-in service, different in each test.
-const mockHolder: { account: Account | null; people: Person[]; unread: number } = {
+afterEach(() => {
+  mockHolder.shop = null;
+});
+
+const mockHolder: { account: Account | null; people: Person[]; unread: number; shop: ShopSnapshot | null } = {
   account: null,
   people: [],
   unread: 0,
+  shop: null,
 };
 jest.mock('@/account', () => ({
   get account() {
@@ -30,6 +35,29 @@ jest.mock('@/account', () => ({
   },
   useFriends: () => ({ status: 'ready', people: mockHolder.people }),
   friends: { refresh: jest.fn(async () => undefined) },
+  useShop: () =>
+    mockHolder.shop ?? {
+      status: 'idle',
+      coins: 0,
+      owner: false,
+      owned: [],
+      loadout: {
+        cards: 'classic',
+        tiles: 'classic',
+        table: 'classic',
+        rack: 'classic',
+        frame: 'classic',
+        chat: 'classic',
+        avatar: 'classic',
+      },
+      dailyStreak: 0,
+      dailyWaiting: false,
+      dailyDay: 1,
+      dailyNext: 0,
+      catalogue: [],
+      card: null,
+    },
+  shop: { claimDaily: jest.fn(async () => 10), onLoadout: () => () => undefined },
   useMessages: () => ({ status: 'ready', chats: [], unread: mockHolder.unread, threads: {}, blocked: [] }),
   messages: {
     setPoke: jest.fn(),
@@ -312,29 +340,57 @@ describe('the top bar of the first screen', () => {
     expect(screen.getByText(/Select the number/)).toBeOnTheScreen();
   });
 
-  it('the profile shows your designs, and opens the designs screen to change them', async () => {
-    equip('gur', 'royalGold');
+  it('the profile shows your coins (the way to the shop), #owner, titles, stats and achievements', async () => {
     mockHolder.account = (await started({ signedIn: true })).account;
+    const stats = (played: number, won: number, title: string, counts: Record<string, number> = {}) => ({
+      played,
+      won,
+      bestStreak: 3,
+      counts,
+      title,
+    });
+    mockHolder.shop = {
+      status: 'ready',
+      coins: 4250,
+      owner: true,
+      owned: [],
+      loadout: { ...CLASSIC, avatar: 'jokerSmile', frame: 'royalGoldLuxe' },
+      dailyStreak: 2,
+      dailyWaiting: true,
+      dailyDay: 3,
+      dailyNext: 20,
+      catalogue: [],
+      card: {
+        username: 'AnaKrasniqi',
+        publicId: '48213377',
+        avatarUrl: null,
+        owner: true,
+        loadout: CLASSIC,
+        games: { gur: stats(40, 31, 'skilled', { closes: 12, mosaics: 1 }), pishpirik: stats(8, 7, 'amateur') },
+        achievements: ['gur:firstClose', 'gur:mosaic', 'pishpirik:first'],
+      },
+    };
     await render(<TopBar />);
+    // the coins and today's bonus are in the top bar
+    expect(screen.getByRole('button', { name: '4,250 coins. Open the shop' })).toBeOnTheScreen();
+    expect(screen.getByTestId('daily-bonus')).toHaveTextContent(/Daily bonus: \+20 coins \(day 3 of 7\)/);
+    expect(screen.getAllByTestId('frame-royalGoldLuxe')).toHaveLength(1); // your picture in the bar, in its frame
     await fireEvent.press(screen.getByRole('button', { name: 'Your profile' }));
-    expect(screen.getByTestId('profile-designs')).toHaveTextContent(/Royal Gold/);
-    expect(screen.getByRole('button', { name: 'Card designs: Classic. Change it' })).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('button', { name: 'Tile designs: Royal Gold. Change it' }));
-    expect(router.push).toHaveBeenCalledWith('/themes?game=gur');
+    expect(screen.getAllByTestId('frame-royalGoldLuxe')).toHaveLength(2); // and in the profile
+    expect(screen.getByTestId('title-line')).toHaveTextContent('#ownerSkilled');
+    expect(screen.getByTestId('title-gur')).toHaveTextContent('Skilled');
+    expect(screen.getByText('44 more wins to Pro')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Win rate: 78%')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Mosaics: 1')).toBeOnTheScreen();
+    expect(screen.getByTestId('achievement-gur:mosaic')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Pishpirik' }));
+    expect(screen.getByTestId('title-pishpirik')).toHaveTextContent('Amateur');
+    expect(screen.getByText('13 more wins to Skilled')).toBeOnTheScreen();
+    // the designs are chosen in the shop now
+    expect(screen.queryByTestId('profile-designs')).toBeNull();
+    await fireEvent.press(screen.getByTestId('profile-shop'));
+    expect(router.push).toHaveBeenCalledWith('/shop');
     expect(screen.queryByTestId('account-name')).toBeNull(); // the panel closes on the way
-    await fireEvent.press(screen.getByRole('button', { name: 'Your profile' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Card designs: Classic. Change it' }));
-    expect(router.push).toHaveBeenCalledWith('/themes?game=pishpirik');
-    equip('gur', 'classic');
-  });
-
-  it('a guest can look at the designs, and is asked to sign in to choose one', async () => {
-    mockHolder.account = (await started()).account;
-    await render(<Designs />);
-    await fireEvent.press(screen.getByTestId('design-eagle'));
-    expect(screen.getByTestId('design-sign-in')).toHaveTextContent('Sign in to choose');
-    expect(screen.queryByTestId('design-use')).toBeNull();
-    expect(screen.getByText(/Guests play in Classic/)).toBeOnTheScreen();
   });
 
   it('in the profile you change your name, and sign out', async () => {

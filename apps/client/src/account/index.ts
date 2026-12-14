@@ -2,11 +2,12 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { Account } from './account';
 import type { AccountSnapshot } from './account';
 import { accountsConfig } from './config';
-import { AccountDesigns } from './designs';
 import { Friends } from './friends';
 import type { FriendsSnapshot } from './friends';
 import { Messages } from './messages';
 import type { MessagesSnapshot } from './messages';
+import { Shop } from './shop';
+import type { ShopSnapshot } from './shop';
 import { supabaseBackend } from './supabaseBackend';
 
 const config = accountsConfig();
@@ -15,9 +16,9 @@ const backend = config ? supabaseBackend(config.url, config.key) : null;
 /** The app's one account. */
 export const account = new Account(backend);
 
-/** Keeps a signed-in player's designs with their account. */
-export const accountDesigns = new AccountDesigns(account, backend?.designs ?? null);
-accountDesigns.start();
+/** Your coins, what you own and what you use, kept with your account. */
+export const shop = new Shop(account, backend?.shop ?? null);
+shop.start();
 
 /** The signed-in player's friends and requests. */
 export const friends = new Friends(backend?.friends ?? null);
@@ -28,6 +29,11 @@ export const messages = new Messages(backend?.messages ?? null);
 /** Your account as it is right now. */
 export function useAccount(): AccountSnapshot {
   return useSyncExternalStore(account.subscribe, account.get, account.get);
+}
+
+/** Your coins, items and what you use, as they are right now (Classic while signed out). */
+export function useShop(): ShopSnapshot {
+  return useSyncExternalStore(shop.subscribe, shop.get, shop.get);
 }
 
 /** How often a screen that shows friends looks for news (a request, an answer). */

@@ -5,7 +5,10 @@ import { YOU, closingTiles, initialState, practiceReducer } from './practiceRedu
 import type { Place } from './practiceReducer';
 import type { Side } from './rackLayout';
 import { useT } from '@/i18n';
-import { useEquipped } from '@/cosmetics/equipped';
+import { useShop } from '@/account';
+import { ownLook } from '@/account/shop';
+import { usePracticeReward } from '@/account/practiceReward';
+import type { ThemeId } from '@/cosmetics/themes';
 
 export { YOU };
 export const PLAYER_NAMES = ['You', 'Bot 1', 'Bot 2', 'Bot 3'];
@@ -104,13 +107,18 @@ export function usePracticeGame({
   const view = useMemo(() => playerView(game, YOU), [game]);
   // Your own seat is called "You" in the language the app shows; the bots keep their names.
   const names = useMemo(() => [t.common.you, ...PLAYER_NAMES.slice(1)], [t]);
-  // Against bots every round is in your own design (online, the starting player's design counts).
-  const theme = useEquipped('gur');
+  // Every player sees their own tiles; the bots have no look of their own.
+  const mine = useShop();
+  const theme = mine.loadout.tiles as ThemeId;
+  const me = ownLook(mine, 'gur');
+  const looks = useMemo(() => game.players.map((_, seat) => (seat === YOU ? me : null)), [game.players, me]);
+  usePracticeReward('gur', game.status === 'matchOver' ? game : null);
 
   return {
     game,
     view,
     theme,
+    looks,
     names,
     hand,
     layout,

@@ -1,5 +1,7 @@
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { seatsOf, sideCountOf } from '@gur/pishpirik';
+import { cardId, seatsOf, sideCountOf } from '@gur/pishpirik';
+import { isThemeId } from '@/cosmetics/themes';
+import { Card } from './Card';
 import { brassButton, ink, leatherButton, material, serif } from './look';
 import type { PishpirikTableModel } from './model';
 import { Appear, GoldLeaf, Pop, useCountUp } from './Motion';
@@ -31,6 +33,12 @@ export function Results({ model, onHome }: { model: PishpirikTableModel; onHome:
   const over = view.status === 'over' || !!model.tableWinners;
   const rematch = model.rematch ?? null;
   const youWon = winners.includes(view.side);
+  // The game's winner shows off their cards to everyone: yours when you won, theirs otherwise
+  // (Classic for guests and bots).
+  const winnerSeat = over && winners.length > 0 ? seatsOf(view.settings.mode, winners[0]!)[0]! : null;
+  const showcaseRaw =
+    winnerSeat === null ? null : youWon ? (model.theme ?? 'classic') : (model.looks?.[winnerSeat]?.cards ?? 'classic');
+  const showcase = isThemeId(showcaseRaw) ? showcaseRaw : null;
   const headline = !over
     ? pt.roundOver(view.roundNumber)
     : youWon
@@ -66,6 +74,15 @@ export function Results({ model, onHome }: { model: PishpirikTableModel; onHome:
           {over && !short && (
             <Pop from={2.4}>
               <Text style={styles.crown}>♛</Text>
+            </Pop>
+          )}
+          {over && !short && showcase && (
+            <Pop from={1.6}>
+              <View style={styles.showcase} testID={`showcase-${showcase}`} aria-hidden>
+                <Card width={34} rotate={-12} themeId={showcase} />
+                <Card id={cardId('spades', 13)} width={34} themeId={showcase} />
+                <Card id={cardId('hearts', 1)} width={34} rotate={12} themeId={showcase} />
+              </View>
             </Pop>
           )}
           <Text style={[styles.title, over && styles.titleOver, short && styles.titleShort]} accessibilityRole="header">
@@ -185,6 +202,7 @@ function Counted({ to, from, delay }: { to: number; from: number; delay: number 
 }
 
 const styles = StyleSheet.create({
+  showcase: { flexDirection: 'row', alignSelf: 'center', gap: 2, marginBottom: 2 },
   overlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(5, 4, 3, 0.72)' },
   scrollBox: { flex: 1 },
   scroll: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 10 },

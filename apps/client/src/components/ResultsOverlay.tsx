@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import type { PlayerView } from '@gur/engine';
+import type { SeatLook } from '@gur/server/protocol';
+import { ThemeContext, isThemeId } from '@/cosmetics/themes';
 import { CloseMoment } from './CloseMoment';
 import { Tile } from './Tile';
 import { brassButton, colors, leatherButton, leatherPanel, serif } from '@/theme';
@@ -19,6 +21,8 @@ type Props = {
   /** The label of the button that leaves the table. */
   menuLabel?: string;
   onMenu: () => void;
+  /** What each seat brings: a closer's hand is shown in their own tiles (a showcase for everyone). */
+  looks?: readonly (SeatLook | null)[];
 };
 
 export function resultTitle(view: PlayerView, names: readonly string[], t: Strings = strings()): string {
@@ -45,7 +49,24 @@ export function matchTitle(view: PlayerView, names: readonly string[], t: String
  * End of a round: who won, everyone's points (lowest wins), and the winning hand.
  * In a match of several rounds it also shows the running totals.
  */
-export function ResultsOverlay({ view, names, primary, note, menuLabel, onMenu }: Props) {
+/**
+ * A closed hand is everyone's to admire in the closer's own tiles: theirs when another player
+ * closed (Classic for guests and bots), yours when you did.
+ */
+export function ResultsOverlay(props: Props) {
+  const result = props.view.results.at(-1);
+  const closer = result?.reason === 'close' ? result.winners[0] : undefined;
+  const showcase =
+    closer === undefined || closer === props.view.seat ? null : (props.looks?.[closer]?.tiles ?? 'classic');
+  if (showcase === null) return <Results {...props} />;
+  return (
+    <ThemeContext.Provider value={isThemeId(showcase) ? showcase : 'classic'}>
+      <Results {...props} />
+    </ThemeContext.Provider>
+  );
+}
+
+function Results({ view, names, primary, note, menuLabel, onMenu }: Props) {
   const t = useT();
   const result = view.results.at(-1)!;
   const winner = result.winners[0]!;

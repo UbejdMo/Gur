@@ -794,6 +794,8 @@ describe('the shop, coins, stats and titles', () => {
       loadout: Record<string, string>;
       dailyStreak: number;
       dailyWaiting: boolean;
+      dailyDay: number;
+      dailyNext: number;
     };
   const buy = async (who: string, item: string) =>
     ((await as(who, 'select public.buy_with_coins($1) as r', [item])).rows[0] as { r: string }).r;
@@ -946,12 +948,13 @@ describe('the shop, coins, stats and titles', () => {
   it('a daily bonus once a day, growing with the streak; 5 coins for a bots game, five a day', async () => {
     const daily = async () => ((await as(SAM, 'select public.claim_daily() as d')).rows[0] as { d: number }).d;
     const before = (await shop(SAM)).coins;
-    expect((await shop(SAM)).dailyWaiting).toBe(true);
+    expect(await shop(SAM)).toMatchObject({ dailyWaiting: true, dailyDay: 1, dailyNext: 10 });
     expect(await daily()).toBe(10);
     expect(await daily()).toBe(0);
     expect((await shop(SAM)).dailyWaiting).toBe(false);
     // came back the next day: day 2 of the streak
     await db.query('update public.wallets set daily_last = current_date - 1 where player = $1', [SAM]);
+    expect(await shop(SAM)).toMatchObject({ dailyWaiting: true, dailyDay: 2, dailyNext: 15 });
     expect(await daily()).toBe(15);
     // missed a day: the streak starts again
     await db.query('update public.wallets set daily_last = current_date - 2 where player = $1', [SAM]);

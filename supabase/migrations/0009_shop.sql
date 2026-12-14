@@ -228,7 +228,11 @@ begin
       else coalesce((select jsonb_agg(o.item order by o.created_at) from public.owned_items o where o.player = me), '[]'::jsonb) end,
     'loadout', coalesce((select jsonb_object_agg(l.kind, l.design) from public.loadouts l where l.player = me), '{}'::jsonb),
     'dailyStreak', coalesce(w.daily_streak, 0),
-    'dailyWaiting', w.daily_last is distinct from current_date
+    'dailyWaiting', w.daily_last is distinct from current_date,
+    -- the day of the streak today's bonus would be, and its coins (as claim_daily pays them)
+    'dailyDay', case when w.daily_last = current_date - 1 then w.daily_streak % 7 + 1 else 1 end,
+    'dailyNext', (array[10, 15, 20, 25, 30, 40, 50])[
+      case when w.daily_last = current_date - 1 then w.daily_streak % 7 + 1 else 1 end]
   );
 end;
 $$;
