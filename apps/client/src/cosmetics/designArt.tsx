@@ -1,779 +1,629 @@
-import type { ReactNode } from 'react';
+import { useId } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
-import Svg, { Circle, Defs, G, LinearGradient, Path, Polygon, Rect, Stop } from 'react-native-svg';
-import {
-  BackFrame,
-  CompassStar,
-  Crown,
-  Crystal,
-  EagleGlyph,
-  Flame,
-  Fleur,
-  Flower,
-  Gem,
-  Glow,
-  KosovoGlyph,
-  Laurel,
-  MetalGradient,
-  Phoenix,
-  Rays,
-  Shield,
-  Snowflake,
-  Sparkle,
-  Sun,
-  darker,
-  lighter,
-  useSvgIds,
-} from './art';
-import type { Metal } from './art';
+import Svg, { Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import { WOOD, piecesOf } from './boardArt';
+import type { BoardPieces, Design, Sprite } from './boardArt';
+import { Eagle, KosovoEmblem } from './emblems';
 import { textures } from './textures';
 import type { TextureId } from './textures';
-import type { ThemeId } from './themes';
 
 /**
- * How each design is drawn, after its design board: the emblem it carries, its metal and gems,
- * its surface, and the pieces built from them (card back, avatar frame, chat bubble, rack, table).
- * Classic keeps the game's own look and has none of this.
+ * How each design is dressed, after its design board: the pictures cut from the board
+ * (boardArt.ts) and what the code draws round them: the frame's light, the chat bubble, the
+ * rack's trim, the table's and the chat's surface. Classic keeps the game's own look and has none
+ * of this.
  */
-export type Motif = 'flower' | 'snowflake' | 'sun' | 'fleur' | 'kosovo' | 'eagle' | 'compass' | 'phoenix';
+
+/** A gold (or another metal) as three colours: its light, its body, its shade. */
+type Metal = readonly [string, string, string];
+
+const GOLD: Metal = ['#FFF1B8', '#E2B54E', '#8F6418'];
+const GUNMETAL: Metal = ['#C9C9C9', '#5C5C5C', '#1C1C1C'];
+
+export type BubbleArt = {
+  /** The bubble's colour, top to bottom. */
+  fill: readonly [string, string];
+  /** Its border, and the thin rim outside it (a coin bubble's cream edge). */
+  border: string | Metal;
+  rim: string | null;
+  text: string;
+  glow: string | null;
+  /** Its corners: round (boards 1 and 3) or cut (board 2). */
+  corners: 'round' | 'cut';
+  /** What it carries: its glyph at the end, its glyph or its flag at the start, sparkles. */
+  glyph: 'end' | 'lead' | null;
+  flag: 'kosovo' | 'eagle' | null;
+  sparkles: boolean;
+  /** Premium I writes in a slanted serif. */
+  italic: boolean;
+};
+
+export type RackArt =
+  | { kind: 'coin'; cap: readonly [string, string, string]; capLine: string; metal: Metal }
+  | { kind: 'premium'; metal: Metal; line: string };
 
 export type DesignArt = {
-  /** The design's emblem, and its two colours. */
-  motif: Motif;
-  motifColor: string;
-  motifAccent: string;
-  /** The trim: rails, frames, borders. */
-  metal: Metal;
-  /** Premium designs carry gems of this colour; coin designs none. */
-  gem: string | null;
-  /** A premium surface (marble, obsidian, lava), or none for cloth and paint. */
+  id: Design;
+  pieces: BoardPieces;
+  /** Kosovo's and Albania's designs carry their flag's emblem, drawn from the flag. */
+  flag: 'kosovo' | 'eagle' | null;
+  /** A premium surface (marble, lava, stone) for the felt, the rack and the chat; none for cloth. */
   texture: TextureId | null;
-  back: {
-    /** The frame's colour, or 'metal'. */
-    frame: string;
-    rays: string | null;
-    glow: string | null;
-    /** How much of the surface shows through the back's colour (0 to 1). */
-    texture: number;
-  };
-  frame: {
-    shape: 'roundSquare' | 'octagon' | 'wreath' | 'gemRing' | 'thorns';
-    /** The band round the picture. */
-    band: string;
-    /** What sits on top of a premium frame. */
-    crest: 'shield' | 'crown' | 'gem' | 'flame' | 'motif' | null;
-    glow: string | null;
-  };
-  bubble: {
-    fill: string;
-    fill2: string;
-    border: string;
-    text: string;
-    glow: string | null;
-    /** An emblem inside the bubble, at its start; and a touch at its end. */
-    lead: Motif | 'crown' | 'gem' | null;
-    end: Motif | 'sparkle' | 'flame' | null;
-    italic: boolean;
-  };
-  rack: {
-    caps: string;
-    capArt: 'gem' | 'crystal' | 'motif';
-    crest: 'crown' | 'gem' | 'flame' | null;
-    /** The emblem shown through the right of the rack. */
-    emblem: boolean;
-  };
-  /** The court cards' figures: their robe, its sash, and the panel behind them. */
-  court: { robe: string; sash: string; panel: string };
+  /** The light round the avatar frame, or none. */
+  frameGlow: string | null;
+  bubble: BubbleArt;
+  rack: RackArt;
 };
 
-export const ART: Record<Exclude<ThemeId, 'classic'>, DesignArt> = {
+const coinBubble = (fill: readonly [string, string], border: string, rim: string, text: string): BubbleArt => ({
+  fill,
+  border,
+  rim,
+  text,
+  glow: null,
+  corners: 'round',
+  glyph: 'end',
+  flag: null,
+  sparkles: false,
+  italic: false,
+});
+
+const ART_SPEC: Record<Design, Omit<DesignArt, 'id' | 'pieces'>> = {
   emeraldFelt: {
-    motif: 'flower',
-    motifColor: '#F4E9C8',
-    motifAccent: '#D9B45A',
-    metal: 'gold',
-    gem: null,
+    flag: null,
     texture: null,
-    back: { frame: '#EFE2B6', rays: null, glow: 'rgba(255, 240, 200, 1)', texture: 0 },
-    frame: { shape: 'roundSquare', band: '#14563A', crest: null, glow: null },
-    bubble: {
-      fill: '#FFF8E6',
-      fill2: '#F3E6C4',
-      border: '#1E6B45',
-      text: '#16301F',
-      glow: null,
-      lead: null,
-      end: 'flower',
-      italic: false,
-    },
-    rack: { caps: '#14563A', capArt: 'gem', crest: null, emblem: false },
-    court: { robe: '#1E6B45', sash: '#E2BE6A', panel: '#EAF3EC' },
+    frameGlow: null,
+    bubble: coinBubble(['#FFF8E6', '#F2E3BF'], '#1D5A36', '#F6E7BE', '#1B2A1F'),
+    rack: { kind: 'coin', cap: ['#3A7A55', '#245134', '#143322'], capLine: '#D9B45A', metal: GOLD },
   },
   arcticBlue: {
-    motif: 'snowflake',
-    motifColor: '#FFFFFF',
-    motifAccent: '#9CCBFF',
-    metal: 'silver',
-    gem: null,
+    flag: null,
     texture: null,
-    back: { frame: '#EAF4FF', rays: null, glow: 'rgba(200, 230, 255, 1)', texture: 0 },
-    frame: { shape: 'roundSquare', band: '#E6F0FA', crest: null, glow: 'rgba(80, 170, 255, 0.7)' },
-    bubble: {
-      fill: '#FFFFFF',
-      fill2: '#EAF3FC',
-      border: '#2F7FD8',
-      text: '#10284A',
-      glow: 'rgba(90, 174, 255, 0.45)',
-      lead: null,
-      end: 'snowflake',
-      italic: false,
+    frameGlow: 'rgba(80, 160, 255, 0.55)',
+    bubble: { ...coinBubble(['#FFFFFF', '#E6EFF9'], '#2C7BD6', '#FFFFFF', '#12305A'), glow: 'rgba(90, 170, 255, 0.4)' },
+    rack: {
+      kind: 'coin',
+      cap: ['#FFFFFF', '#E6E8EB', '#BFC8D2'],
+      capLine: '#2C7BD6',
+      metal: ['#FFFFFF', '#D8DEE6', '#8E9AAA'],
     },
-    rack: { caps: '#EAF2FA', capArt: 'motif', crest: null, emblem: false },
-    court: { robe: '#2466B3', sash: '#F4F8FF', panel: '#E8F1FB' },
   },
   sunsetCoral: {
-    motif: 'flower',
-    motifColor: '#FCE6C4',
-    motifAccent: '#F2B35C',
-    metal: 'gold',
-    gem: null,
+    flag: null,
     texture: null,
-    back: { frame: '#FCE2BE', rays: null, glow: 'rgba(255, 220, 170, 1)', texture: 0 },
-    frame: { shape: 'octagon', band: '#C8503C', crest: null, glow: null },
-    bubble: {
-      fill: '#FFF6EA',
-      fill2: '#FCE8D2',
-      border: '#D2654F',
-      text: '#3A1812',
-      glow: null,
-      lead: null,
-      end: 'sun',
-      italic: false,
-    },
-    rack: { caps: '#B8402F', capArt: 'motif', crest: null, emblem: false },
-    court: { robe: '#C23A2A', sash: '#F2B35C', panel: '#FBEBE2' },
+    frameGlow: null,
+    bubble: coinBubble(['#FFF7EA', '#F8E4C8'], '#C23A26', '#F7E2C2', '#3A1610'),
+    rack: { kind: 'coin', cap: ['#D9563A', '#B73019', '#7E1E0E'], capLine: '#E8B54A', metal: GOLD },
   },
   walnutPlus: {
-    motif: 'fleur',
-    motifColor: '#E2BE7A',
-    motifAccent: '#F3DCA8',
-    metal: 'bronze',
-    gem: null,
+    flag: null,
     texture: null,
-    back: { frame: 'metal', rays: null, glow: 'rgba(240, 200, 130, 1)', texture: 0 },
-    frame: { shape: 'octagon', band: '#3A2213', crest: null, glow: null },
-    bubble: {
-      fill: '#FBF1DC',
-      fill2: '#F1E2C0',
-      border: '#9C7424',
-      text: '#2A1A0E',
-      glow: null,
-      lead: null,
-      end: 'fleur',
-      italic: false,
-    },
-    rack: { caps: '#4A2C18', capArt: 'motif', crest: null, emblem: false },
-    court: { robe: '#7A2A1E', sash: '#E2BE7A', panel: '#F3E9DA' },
+    frameGlow: null,
+    bubble: coinBubble(['#FBF1DA', '#EDD7AC'], '#8A5A26', '#E8C98C', '#2E1C0C'),
+    rack: { kind: 'coin', cap: ['#6E4426', '#512E11', '#2E1808'], capLine: '#D9B45A', metal: GOLD },
   },
   kosovoDiamond: {
-    motif: 'kosovo',
-    motifColor: '#E2B95A',
-    motifAccent: '#FFFFFF',
-    metal: 'gold',
-    gem: '#3F95FF',
+    flag: 'kosovo',
     texture: 'kosovo',
-    back: { frame: 'metal', rays: null, glow: 'rgba(120, 170, 255, 1)', texture: 0.55 },
-    frame: { shape: 'wreath', band: '#1D4BB0', crest: 'shield', glow: 'rgba(80, 150, 255, 0.55)' },
+    frameGlow: 'rgba(80, 150, 255, 0.45)',
     bubble: {
-      fill: '#2A5BC0',
-      fill2: '#0F2C78',
-      border: '#E2BE6A',
+      fill: ['#2F66D4', '#0C2A7A'],
+      border: GOLD,
+      rim: null,
       text: '#FFFFFF',
-      glow: 'rgba(90, 150, 255, 0.6)',
-      lead: 'kosovo',
-      end: 'sparkle',
+      glow: 'rgba(80, 140, 255, 0.55)',
+      corners: 'cut',
+      glyph: null,
+      flag: 'kosovo',
+      sparkles: true,
       italic: true,
     },
-    rack: { caps: '#1A3F8F', capArt: 'crystal', crest: null, emblem: true },
-    court: { robe: '#1D4BB0', sash: '#E2BE6A', panel: '#E6EDFA' },
+    rack: { kind: 'premium', metal: GOLD, line: '#7FB2FF' },
   },
   eagleDiamond: {
-    motif: 'eagle',
-    motifColor: '#0A0A0A',
-    motifAccent: '#D9A93E',
-    metal: 'gold',
-    gem: '#E8182A',
+    flag: 'eagle',
     texture: 'eagle',
-    back: { frame: 'metal', rays: '#7A0000', glow: null, texture: 0.45 },
-    frame: { shape: 'wreath', band: '#C8101E', crest: 'shield', glow: 'rgba(255, 50, 40, 0.5)' },
+    frameGlow: 'rgba(255, 60, 40, 0.45)',
     bubble: {
-      fill: '#1E1414',
-      fill2: '#070505',
-      border: '#FF5A1E',
+      fill: ['#300707', '#060101'],
+      border: ['#FFE08A', '#FF6A1E', '#B81A06'],
+      rim: null,
       text: '#FFF4EE',
-      glow: 'rgba(255, 90, 30, 0.75)',
-      lead: 'eagle',
-      end: 'flame',
+      glow: 'rgba(255, 90, 30, 0.8)',
+      corners: 'cut',
+      glyph: null,
+      flag: 'eagle',
+      sparkles: false,
       italic: true,
     },
-    rack: { caps: '#3A0A0A', capArt: 'crystal', crest: null, emblem: true },
-    court: { robe: '#C8101E', sash: '#151515', panel: '#FBE7E7' },
+    rack: { kind: 'premium', metal: GOLD, line: '#FF4A3A' },
   },
   obsidianElite: {
-    motif: 'compass',
-    motifColor: '#F6D98A',
-    motifAccent: '#9A6A1C',
-    metal: 'gold',
-    gem: '#E9C46A',
+    flag: null,
     texture: 'obsidian',
-    back: { frame: 'metal', rays: null, glow: 'rgba(255, 210, 120, 1)', texture: 1 },
-    frame: { shape: 'wreath', band: '#121212', crest: 'gem', glow: null },
+    frameGlow: null,
     bubble: {
-      fill: '#202020',
-      fill2: '#080808',
-      border: '#D9B45A',
+      fill: ['#1E1E1E', '#050505'],
+      border: GOLD,
+      rim: null,
       text: '#F6EEDD',
       glow: 'rgba(226, 190, 106, 0.35)',
-      lead: 'compass',
-      end: null,
+      corners: 'cut',
+      glyph: 'lead',
+      flag: null,
+      sparkles: false,
       italic: true,
     },
-    rack: { caps: '#141414', capArt: 'crystal', crest: null, emblem: true },
-    court: { robe: '#1A1A1A', sash: '#E2BE6A', panel: '#29251E' },
+    rack: { kind: 'premium', metal: GOLD, line: '#E2B95A' },
   },
   royalGoldLuxe: {
-    motif: 'compass',
-    motifColor: '#F2CF6A',
-    motifAccent: '#9A6A1C',
-    metal: 'gold',
-    gem: '#F4F6FA',
+    flag: null,
     texture: 'royal',
-    back: { frame: 'metal', rays: null, glow: 'rgba(255, 230, 160, 1)', texture: 1 },
-    frame: { shape: 'wreath', band: '#E8C46A', crest: 'crown', glow: 'rgba(255, 210, 120, 0.55)' },
+    frameGlow: 'rgba(255, 210, 120, 0.45)',
     bubble: {
-      fill: '#FBE7A8',
-      fill2: '#D9A53E',
-      border: '#FFF4D0',
+      fill: ['#F8DE8A', '#C9962E'],
+      border: '#FFF1C4',
+      rim: null,
       text: '#3A2608',
       glow: 'rgba(255, 210, 120, 0.55)',
-      lead: 'crown',
-      end: null,
+      corners: 'round',
+      glyph: null,
+      flag: null,
+      sparkles: false,
       italic: false,
     },
-    rack: { caps: '#EADCBC', capArt: 'gem', crest: 'crown', emblem: false },
-    court: { robe: '#D9A93E', sash: '#FFF6DA', panel: '#FBF3DC' },
+    rack: { kind: 'premium', metal: GOLD, line: '#E2B95A' },
   },
   emeraldRoyal: {
-    motif: 'compass',
-    motifColor: '#F2CF6A',
-    motifAccent: '#8A5E14',
-    metal: 'gold',
-    gem: '#16B865',
+    flag: null,
     texture: 'emerald',
-    back: { frame: 'metal', rays: '#E2BE6A', glow: 'rgba(120, 255, 180, 1)', texture: 0.35 },
-    frame: { shape: 'gemRing', band: '#E8C46A', crest: 'gem', glow: 'rgba(63, 208, 138, 0.5)' },
+    frameGlow: 'rgba(63, 208, 138, 0.4)',
     bubble: {
-      fill: '#178A55',
-      fill2: '#063A24',
-      border: '#E2BE6A',
-      text: '#F2FFF7',
-      glow: 'rgba(63, 208, 138, 0.5)',
-      lead: 'gem',
-      end: null,
+      fill: ['#46A473', '#1D6B44'],
+      border: GOLD,
+      rim: null,
+      text: '#F4FFF8',
+      glow: 'rgba(63, 208, 138, 0.45)',
+      corners: 'round',
+      glyph: null,
+      flag: null,
+      sparkles: false,
       italic: false,
     },
-    rack: { caps: '#0B4A30', capArt: 'gem', crest: 'gem', emblem: false },
-    court: { robe: '#0E6A44', sash: '#E2BE6A', panel: '#E4F2EA' },
+    rack: { kind: 'premium', metal: GOLD, line: '#3FD08A' },
   },
   infernoOnyx: {
-    motif: 'phoenix',
-    motifColor: '#FF8A2A',
-    motifAccent: '#FFD27A',
-    metal: 'ember',
-    gem: '#FF7A1A',
+    flag: null,
     texture: 'inferno',
-    back: { frame: 'metal', rays: null, glow: 'rgba(255, 120, 30, 1)', texture: 0.7 },
-    frame: { shape: 'thorns', band: '#2A2422', crest: 'flame', glow: 'rgba(255, 110, 20, 0.65)' },
+    frameGlow: 'rgba(255, 110, 20, 0.55)',
     bubble: {
-      fill: '#2A2220',
-      fill2: '#0C0909',
-      border: '#FF8A2A',
-      text: '#FFF1E2',
-      glow: 'rgba(255, 120, 30, 0.7)',
-      lead: null,
-      end: 'flame',
+      fill: ['#F7A24A', '#D25E18'],
+      border: ['#FFE6A8', '#FFAE3A', '#B84A0E'],
+      rim: null,
+      text: '#FFFFFF',
+      glow: 'rgba(255, 120, 30, 0.65)',
+      corners: 'round',
+      glyph: null,
+      flag: null,
+      sparkles: false,
       italic: false,
     },
-    rack: { caps: '#1A1412', capArt: 'gem', crest: 'flame', emblem: false },
-    court: { robe: '#1E1614', sash: '#E0661E', panel: '#F6E9E0' },
+    rack: { kind: 'premium', metal: GUNMETAL, line: '#FF8A2A' },
   },
 };
 
+/** A design's dress, or none for Classic and anything unknown. */
 export function artOf(design: string | null | undefined): DesignArt | null {
-  return design && design !== 'classic' && design in ART ? ART[design as Exclude<ThemeId, 'classic'>] : null;
+  const p = piecesOf(design);
+  return p ? { id: design as Design, pieces: p, ...ART_SPEC[design as Design] } : null;
 }
 
-/** A design's emblem, drawn about (cx, cy) about `size` across. */
-export function MotifArt({
-  art,
-  motif = art.motif,
-  cx,
-  cy,
-  size,
-  id,
-  color = art.motifColor,
-  accent = art.motifAccent,
+/** Ids for gradients that are unique on the page (an SVG's ids are global on the web). */
+export function useSvgIds(): (name: string) => string {
+  const raw = useId().replace(/[^a-zA-Z0-9]/g, '');
+  return (name: string) => `${name}${raw}`;
+}
+
+/** A metal as a gradient's stops, polished: light, body, shade, and a bright rim at the end. */
+function metalStops(metal: Metal) {
+  return [
+    <Stop key="0" offset="0" stopColor={metal[0]} />,
+    <Stop key="1" offset="0.35" stopColor={metal[1]} />,
+    <Stop key="2" offset="0.7" stopColor={metal[2]} />,
+    <Stop key="3" offset="1" stopColor={metal[1]} />,
+  ];
+}
+
+/** A piece of the board, `width` wide (its height follows), maybe mirrored. */
+export function SpriteImage({
+  sprite,
+  width,
+  mirror,
+  style,
 }: {
-  art: DesignArt;
-  motif?: Motif;
-  cx: number;
-  cy: number;
-  size: number;
-  id: (n: string) => string;
-  color?: string;
-  accent?: string;
+  sprite: Sprite;
+  width: number;
+  mirror?: boolean;
+  style?: object;
 }) {
-  const r = size / 2;
-  switch (motif) {
-    case 'flower':
-      return <Flower cx={cx} cy={cy} r={r} color={color} accent={accent} />;
-    case 'snowflake':
-      return <Snowflake cx={cx} cy={cy} r={r} color={color} accent={accent} />;
-    case 'sun':
-      return <Sun cx={cx} cy={cy + r * 0.2} r={r} color={color} accent={accent} />;
-    case 'fleur':
-      return <Fleur cx={cx} cy={cy} r={r} color={color} accent={accent} />;
-    case 'kosovo':
-      return <KosovoGlyph cx={cx} cy={cy} w={size} map={color} stars={accent} />;
-    case 'eagle':
-      return <EagleGlyph cx={cx} cy={cy} w={size * 0.9} color={color} />;
-    case 'compass':
-      return <CompassStar cx={cx} cy={cy} r={r} light={color} dark={darker(color, 0.45)} />;
-    case 'phoenix':
-      return <Phoenix cx={cx} cy={cy} size={size} id={id} />;
-  }
-}
-
-/** The paint of a design's trim: its metal (a gradient defined in the same Svg) or a colour. */
-const paint = (value: string, metalId: string) => (value === 'metal' ? `url(#${metalId})` : value);
-
-// ---------- card backs ----------
-
-/** A design's card back: its surface, rays or glow, the framed border, its emblem, gems top and bottom. */
-export function BackArt({ art, width, height }: { art: DesignArt; width: number; height: number }) {
-  const id = useSvgIds();
-  const H = (100 * height) / width;
-  const framed = width >= 30;
-  const size = art.motif === 'kosovo' ? 76 : art.motif === 'phoenix' ? 84 : art.motif === 'eagle' ? 66 : 66;
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      {art.texture && art.back.texture > 0 && (
-        <Image
-          source={textures[art.texture]}
-          style={[StyleSheet.absoluteFill, { opacity: art.back.texture, width: '100%', height: '100%' }]}
-          resizeMode="cover"
-        />
-      )}
-      <Svg width={width} height={height} viewBox={`0 0 100 ${H}`} style={StyleSheet.absoluteFill}>
-        <Defs>
-          <MetalGradient id={id('metal')} metal={art.metal} />
-        </Defs>
-        {art.back.rays && (
-          <G opacity={art.motif === 'eagle' ? 1 : 0.45}>
-            <Rays cx={50} cy={H / 2} r={H * 0.62} color={art.back.rays} count={art.motif === 'eagle' ? 32 : 20} />
-          </G>
-        )}
-        {art.back.glow && <Glow id={id('glow')} cx={50} cy={H / 2} r={44} color={art.back.glow} strength={0.4} />}
-        {framed && <BackFrame w={100} h={H} paint={paint(art.back.frame, id('metal'))} />}
-        <MotifArt art={art} cx={50} cy={H / 2} size={framed ? size : 80} id={id} />
-        {framed && art.gem && (
-          <>
-            <Gem cx={50} cy={6} w={11} h={14} color={art.gem} />
-            <Gem cx={50} cy={H - 6} w={11} h={14} color={art.gem} />
-          </>
-        )}
-      </Svg>
-    </View>
+    <Image
+      source={sprite.source}
+      style={[{ width, height: (width * sprite.h) / sprite.w }, mirror && { transform: [{ scaleX: -1 }] }, style]}
+      resizeMode="stretch"
+      accessibilityIgnoresInvertColors
+    />
   );
 }
 
 // ---------- avatar frames ----------
 
 /**
- * A design's frame round a picture `size` wide: drawn on a square 1.5 times as large, with the
- * picture's hole in the middle. A wreath of laurel with a crest and a gem for the premium designs;
- * a band with corner ornaments for the others.
+ * Where a frame sits round a picture `size` wide: the picture fills the frame's hole (a round
+ * hole by its width, the ring covering the rest), the frame reaching out round it.
  */
-export function FrameArt({ art, size }: { art: DesignArt; size: number }) {
-  const id = useSvgIds();
-  const S = size * 1.5;
-  const c = 75;
-  const metal = `url(#${id('metal')})`;
-  const f = art.frame;
-  let body: ReactNode;
-  if (f.shape === 'roundSquare' || f.shape === 'octagon') {
-    const shape = (inset: number) => {
-      const a = 25 - inset;
-      const b = 125 + inset;
-      if (f.shape === 'roundSquare') return <Rect x={a} y={a} width={b - a} height={b - a} rx={30 - inset * 0.4} />;
-      const k = (b - a) * 0.29;
-      return (
-        <Polygon
-          points={`${a + k},${a} ${b - k},${a} ${b},${a + k} ${b},${b - k} ${b - k},${b} ${a + k},${b} ${a},${b - k} ${a},${a + k}`}
-        />
-      );
-    };
-    const edge = f.shape === 'roundSquare' && art.metal === 'silver' ? '#FFFFFF' : art.motifColor;
-    body = (
-      <G>
-        <G fill="none" stroke={f.band} strokeWidth={11}>
-          {shape(-2)}
-        </G>
-        <G fill="none" stroke={metal} strokeWidth={2.6}>
-          {shape(-8.5)}
-        </G>
-        <G fill="none" stroke={edge} strokeWidth={1.6} opacity={0.9}>
-          {shape(4.5)}
-        </G>
-        {/* ornaments in the middle of each side, and the design's emblem on top */}
-        {(
-          [
-            [c, 21],
-            [c, 129],
-            [21, c],
-            [129, c],
-          ] as [number, number][]
-        ).map(([x, y]) => (
-          <Polygon key={`${x}${y}`} points={`${x},${y - 5} ${x + 5},${y} ${x},${y + 5} ${x - 5},${y}`} fill={metal} />
-        ))}
-        {(f.shape === 'octagon' || art.motif === 'snowflake') &&
-          (
-            [
-              [27, 27],
-              [123, 27],
-              [27, 123],
-              [123, 123],
-            ] as [number, number][]
-          ).map(([x, y]) => (
-            <MotifArt
-              key={`m${x}${y}`}
-              art={art}
-              cx={x}
-              cy={y}
-              size={14}
-              id={id}
-              color={edge}
-              accent={art.motifAccent}
-            />
-          ))}
-      </G>
-    );
-  } else {
-    const ring = f.shape === 'thorns' ? 58 : 57;
-    body = (
-      <G>
-        {f.shape === 'thorns' &&
-          Array.from({ length: 16 }, (_, k) => {
-            const a = (k * 2 * Math.PI) / 16 + Math.PI / 16;
-            const p = (r: number, da: number) => `${c + r * Math.cos(a + da)},${c + r * Math.sin(a + da)}`;
-            return (
-              <Polygon
-                key={k}
-                points={`${p(60, -0.12)} ${p(72, 0)} ${p(60, 0.12)}`}
-                fill="#2A2422"
-                stroke="#FF8A2A"
-                strokeWidth={0.8}
-              />
-            );
-          })}
-        <Circle cx={c} cy={c} r={ring} fill="none" stroke={f.band} strokeWidth={10} />
-        <Circle cx={c} cy={c} r={ring + 5.5} fill="none" stroke={metal} strokeWidth={2.4} />
-        <Circle cx={c} cy={c} r={ring - 5.5} fill="none" stroke={metal} strokeWidth={2.4} />
-        {f.shape === 'wreath' && (
-          <Laurel
-            cx={c}
-            cy={c}
-            r={66}
-            leaf={15}
-            fill={metal}
-            stroke={darker('#B8862C', 0.4)}
-            count={7}
-            from={118}
-            to={238}
-          />
-        )}
-        {f.shape === 'gemRing' &&
-          (
-            [
-              [c, c - ring],
-              [c, c + ring],
-              [c - ring, c],
-              [c + ring, c],
-            ] as [number, number][]
-          ).map(([x, y], k) => <Gem key={k} cx={x} cy={y} w={13} h={17} color={art.gem ?? '#16B865'} />)}
-        {f.shape === 'thorns' &&
-          (
-            [
-              [c - ring, c],
-              [c + ring, c],
-            ] as [number, number][]
-          ).map(([x, y], k) => (
-            <Gem key={k} cx={x} cy={y} w={11} h={14} color={art.gem ?? '#FF7A1A'} setting="#5A2A10" />
-          ))}
-        {/* the gem at the bottom */}
-        {f.shape !== 'gemRing' && <Gem cx={c} cy={c + ring + 5} w={14} h={18} color={art.gem ?? '#FFFFFF'} />}
-        {/* the crest on top */}
-        {f.crest === 'shield' && (
-          <Shield cx={c} cy={14} w={30} fill={art.motif === 'kosovo' ? '#244AA5' : '#E00000'} rim={metal}>
-            {art.motif === 'kosovo' ? (
-              <KosovoGlyph cx={0} cy={2} w={50} map="#E2B95A" stars="#FFFFFF" />
-            ) : (
-              <EagleGlyph cx={0} cy={3} w={46} color="#000000" />
-            )}
-          </Shield>
-        )}
-        {f.crest === 'crown' && <Crown cx={c} cy={12} w={38} fill={metal} />}
-        {f.crest === 'gem' && f.shape !== 'gemRing' && (
-          <Gem cx={c} cy={c - ring - 4} w={16} h={21} color={art.gem ?? '#E9C46A'} />
-        )}
-        {f.crest === 'flame' && <Flame cx={c} cy={12} h={34} id={id} />}
-      </G>
-    );
-  }
-  return (
-    <Svg
-      width={S}
-      height={S}
-      viewBox="0 0 150 150"
-      style={[styles.frame, { left: -size * 0.25, top: -size * 0.25 }]}
-      pointerEvents="none"
-    >
-      <Defs>
-        <MetalGradient id={id('metal')} metal={art.metal} />
-      </Defs>
-      {body}
-    </Svg>
-  );
+export function frameBox(art: DesignArt, size: number) {
+  const f = art.pieces.frame;
+  const s = size / (f.round ? f.hole.w : Math.max(f.hole.w, f.hole.h));
+  return {
+    left: size / 2 - (f.hole.x + f.hole.w / 2) * s,
+    top: size / 2 - (f.hole.y + f.hole.h / 2) * s,
+    width: f.w * s,
+    height: f.h * s,
+  };
 }
 
-/** The picture's corner inside a design's frame: round in a wreath, softly square in a band. */
+/** The picture's corner inside a frame: round in a ring, softly square in a band. */
 export function frameRadius(art: DesignArt, size: number): number {
-  return art.frame.shape === 'roundSquare' ? size * 0.2 : art.frame.shape === 'octagon' ? size * 0.28 : size / 2;
+  return art.pieces.frame.round ? size / 2 : size * 0.14;
+}
+
+/** A design's frame from its board, round a picture `size` wide. */
+export function FrameArt({ art, size }: { art: DesignArt; size: number }) {
+  return (
+    <Image
+      source={art.pieces.frame.source}
+      style={[styles.frame, frameBox(art, size)]}
+      resizeMode="stretch"
+      pointerEvents="none"
+      accessibilityIgnoresInvertColors
+    />
+  );
 }
 
 // ---------- chat bubbles ----------
 
-/** A small emblem inside a bubble (`size` across). */
-export function BubbleIcon({
+/**
+ * A bubble's body, `width` by `height` (its tail hangs below, `tail` high, under its start): the
+ * board's shape, fill and border. Drawn behind the bubble's words.
+ */
+export function BubbleShape({
   art,
-  which,
-  size,
+  width,
+  height,
+  tail,
 }: {
   art: DesignArt;
-  which: Motif | 'crown' | 'gem' | 'sparkle' | 'flame';
-  size: number;
+  width: number;
+  height: number;
+  tail: number;
 }) {
   const id = useSvgIds();
-  const tall = which === 'kosovo' || which === 'eagle';
-  const w = tall ? size * 1.3 : size;
+  const b = art.bubble;
+  const sw = 2.2;
+  const i = sw / 2 + (b.rim ? 1.6 : 0.5);
+  const w = width - i * 2;
+  const h = height - i * 2;
+  const r = b.corners === 'round' ? Math.min(h * 0.42, 14) : Math.min(h * 0.26, 9);
+  const x0 = i;
+  const y0 = i;
+  const x1 = i + w;
+  const y1 = i + h;
+  // the tail: a short point down and back, under the bubble's start
+  const tx = x0 + Math.max(r, 10);
+  const corner =
+    b.corners === 'round'
+      ? (x: number, y: number, ex: number, ey: number) => `Q ${x} ${y} ${ex} ${ey}`
+      : (_x: number, _y: number, ex: number, ey: number) => `L ${ex} ${ey}`;
+  const d = [
+    `M ${x0 + r} ${y0}`,
+    `L ${x1 - r} ${y0}`,
+    corner(x1, y0, x1, y0 + r),
+    `L ${x1} ${y1 - r}`,
+    corner(x1, y1, x1 - r, y1),
+    `L ${tx + tail * 0.9} ${y1}`,
+    `L ${tx - tail * 0.35} ${y1 + tail}`,
+    `L ${tx} ${y1}`,
+    `L ${x0 + r} ${y1}`,
+    corner(x0, y1, x0, y1 - r),
+    `L ${x0} ${y0 + r}`,
+    corner(x0, y0, x0 + r, y0),
+    'Z',
+  ].join(' ');
+  const border = typeof b.border === 'string' ? b.border : `url(#${id('border')})`;
   return (
-    <Svg width={w} height={size} viewBox={`0 0 ${(100 * w) / size} 100`} pointerEvents="none">
+    <Svg width={width} height={height + tail} style={styles.bubbleShape} pointerEvents="none">
       <Defs>
-        <MetalGradient id={id('metal')} metal={art.metal} />
+        <LinearGradient id={id('fill')} x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={b.fill[0]} />
+          <Stop offset="1" stopColor={b.fill[1]} />
+        </LinearGradient>
+        {typeof b.border !== 'string' && (
+          <LinearGradient id={id('border')} x1="0" y1="0" x2="0" y2="1">
+            {metalStops(b.border)}
+          </LinearGradient>
+        )}
+        <LinearGradient id={id('shine')} x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.28} />
+          <Stop offset="0.5" stopColor="#FFFFFF" stopOpacity={0} />
+        </LinearGradient>
       </Defs>
-      {which === 'sparkle' ? (
-        <>
-          <Sparkle cx={50} cy={50} r={46} color="#FFF2B8" />
-          <Sparkle cx={84} cy={18} r={14} color="#FFFFFF" />
-        </>
-      ) : which === 'flame' ? (
-        <Flame cx={50} cy={54} h={96} id={id} />
-      ) : which === 'crown' ? (
-        <Crown cx={50} cy={56} w={92} fill={`url(#${id('metal')})`} />
-      ) : which === 'gem' ? (
-        <Gem cx={50} cy={50} w={70} h={92} color={art.gem ?? '#16B865'} />
-      ) : which === 'eagle' ? (
-        <EagleGlyph cx={(50 * w) / size} cy={50} w={110} color="#E00000" />
-      ) : (
-        <MotifArt
-          art={art}
-          motif={which}
-          cx={(50 * w) / size}
-          cy={50}
-          size={which === 'kosovo' ? 104 : 92}
-          id={id}
-          color={which === 'kosovo' ? '#E2B95A' : art.bubble.border}
-          accent={which === 'kosovo' ? '#FFFFFF' : art.motifAccent}
-        />
-      )}
+      {b.rim && <Path d={d} fill="none" stroke={b.rim} strokeWidth={sw + 3.2} strokeLinejoin="round" />}
+      <Path d={d} fill={`url(#${id('fill')})`} stroke={border} strokeWidth={sw} strokeLinejoin="round" />
+      <Rect
+        x={x0 + 3}
+        y={y0 + 2}
+        width={Math.max(0, w - 6)}
+        height={h * 0.5}
+        rx={r * 0.8}
+        fill={`url(#${id('shine')})`}
+      />
+    </Svg>
+  );
+}
+
+/** What a bubble carries at its start or end, `size` high: its glyph from the board, or its flag. */
+export function BubbleMark({ art, size, at }: { art: DesignArt; size: number; at: 'lead' | 'end' }) {
+  const b = art.bubble;
+  if (at === 'lead' && b.flag === 'kosovo') return <KosovoEmblem width={size * 1.25} map="#E9B949" stars="#FFFFFF" />;
+  if (at === 'lead' && b.flag === 'eagle') return <Eagle width={size * 1.05} color="#E8141E" />;
+  if (at === 'end' && b.sparkles) return <Sparkles size={size} />;
+  const g = art.pieces.glyph;
+  if (g && b.glyph === at) return <SpriteImage sprite={g} width={(size * g.w) / g.h} />;
+  return null;
+}
+
+/** Two gold sparkles, as at the end of Kosovo's bubble. */
+function Sparkles({ size }: { size: number }) {
+  const star = (cx: number, cy: number, r: number) =>
+    `M ${cx} ${cy - r} Q ${cx + r * 0.18} ${cy - r * 0.18} ${cx + r} ${cy} Q ${cx + r * 0.18} ${cy + r * 0.18} ${cx} ${cy + r} Q ${cx - r * 0.18} ${cy + r * 0.18} ${cx - r} ${cy} Q ${cx - r * 0.18} ${cy - r * 0.18} ${cx} ${cy - r} Z`;
+  return (
+    <Svg width={size} height={size} viewBox="0 0 100 100" pointerEvents="none">
+      <Path d={star(34, 62, 30)} fill="#F6D27A" />
+      <Path d={star(76, 30, 20)} fill="#FFE9A8" />
     </Svg>
   );
 }
 
 // ---------- rack ----------
 
-/** Behind a design's rows of tiles: its surface, and its emblem showing through on the right. */
+/**
+ * Behind a design's rows of tiles: a coin rack's walnut (the board's own, stretched along), or a
+ * premium rack's surface with its emblem showing on the right.
+ */
 export function RackBackdrop({ art, width, height }: { art: DesignArt; width: number; height: number }) {
-  const id = useSvgIds();
-  const motifColor = art.motif === 'eagle' ? '#D9A93E' : art.motifColor;
+  const emblem = Math.min(height * 0.62, width * 0.2);
   return (
-    <View style={[StyleSheet.absoluteFill, styles.rackClip]} pointerEvents="none">
-      {art.texture && (
-        <Image
-          source={textures[art.texture]}
-          style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]}
-          resizeMode="cover"
-        />
+    <View style={[StyleSheet.absoluteFill, styles.rackClip]} pointerEvents="none" testID="rack-backdrop">
+      {art.texture ? (
+        <Image source={textures[art.texture]} style={styles.fill} resizeMode="cover" />
+      ) : (
+        <Image source={WOOD} style={styles.fill} resizeMode="stretch" />
       )}
-      {art.rack.emblem && (
-        <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
-          <G opacity={0.85}>
-            <MotifArt
-              art={art}
-              cx={width * 0.8}
-              cy={height / 2}
-              size={Math.min(height * 0.78, width * 0.24)}
-              id={id}
-              color={motifColor}
-              accent={art.motifAccent}
-            />
-          </G>
-        </Svg>
+      {art.rack.kind === 'premium' && (art.flag || art.pieces.emblem) && (
+        <View style={[styles.rackEmblem, { right: width * 0.08, width: emblem * 1.3 }]}>
+          {art.flag === 'kosovo' ? (
+            <KosovoEmblem width={emblem * 1.2} map="#E9B949" stars="#FFFFFF" />
+          ) : art.flag === 'eagle' ? (
+            <Eagle width={emblem * 0.95} color="#050505" />
+          ) : art.pieces.emblem && !art.pieces.crest ? (
+            <SpriteImage sprite={art.pieces.emblem} width={emblem} style={styles.faint} />
+          ) : null}
+        </View>
       )}
-    </View>
-  );
-}
-
-/** Over a design's rack: the caps at both ends with their gems or emblems, and the metal frame round it. */
-export function RackTrim({ art, width, height }: { art: DesignArt; width: number; height: number }) {
-  const id = useSvgIds();
-  const cap = 15;
-  const capPiece = (cx: number) => {
-    const cy = height / 2;
-    if (art.rack.capArt === 'crystal')
-      return <Crystal cx={cx} cy={cy} w={cap * 0.82} h={Math.min(height * 0.62, 44)} color={art.gem ?? '#3F95FF'} />;
-    if (art.rack.capArt === 'gem')
-      return <Gem cx={cx} cy={cy} w={cap * 0.72} h={cap * 0.98} color={art.gem ?? art.motifColor} />;
-    return (
-      <MotifArt art={art} cx={cx} cy={cy} size={cap * 0.92} id={id} color={art.motifColor} accent={art.motifAccent} />
-    );
-  };
-  return (
-    <Svg width={width} height={height} style={[StyleSheet.absoluteFill, styles.trim]} pointerEvents="none">
-      <Defs>
-        <MetalGradient id={id('metal')} metal={art.metal} />
-        <LinearGradient id={id('cap')} x1="0" y1="0" x2="1" y2="0">
-          <Stop offset="0" stopColor={lighter(art.rack.caps, 0.25)} />
-          <Stop offset="0.5" stopColor={art.rack.caps} />
-          <Stop offset="1" stopColor={darker(art.rack.caps, 0.35)} />
-        </LinearGradient>
-      </Defs>
-      {[0, width - cap].map((x) => (
-        <G key={x}>
-          <Rect x={x} y={0} width={cap} height={height} rx={7} fill={`url(#${id('cap')})`} />
-          <Rect
-            x={x + 0.8}
-            y={0.8}
-            width={cap - 1.6}
-            height={height - 1.6}
-            rx={7}
-            fill="none"
-            stroke={`url(#${id('metal')})`}
-            strokeWidth={1.6}
-          />
-        </G>
-      ))}
-      {capPiece(cap / 2)}
-      {capPiece(width - cap / 2)}
-      <Rect
-        x={1.2}
-        y={1.2}
-        width={width - 2.4}
-        height={height - 2.4}
-        rx={15}
-        fill="none"
-        stroke={`url(#${id('metal')})`}
-        strokeWidth={2.4}
-      />
-    </Svg>
-  );
-}
-
-/** A crest standing on the top edge of the rack (a crown, a gem or a flame), `size` high. */
-export function RackCrest({ art, size }: { art: DesignArt; size: number }) {
-  const id = useSvgIds();
-  if (!art.rack.crest) return null;
-  return (
-    <Svg width={size * 2.4} height={size} viewBox="0 0 240 100" pointerEvents="none">
-      <Defs>
-        <MetalGradient id={id('metal')} metal={art.metal} />
-      </Defs>
-      <Path d="M 10 100 C 50 100 70 60 120 60 C 170 60 190 100 230 100 Z" fill={`url(#${id('metal')})`} />
-      {art.rack.crest === 'crown' && <Crown cx={120} cy={46} w={80} fill={`url(#${id('metal')})`} />}
-      {art.rack.crest === 'gem' && <Gem cx={120} cy={48} w={46} h={60} color={art.gem ?? '#16B865'} />}
-      {art.rack.crest === 'flame' && <Flame cx={120} cy={46} h={92} id={id} />}
-    </Svg>
-  );
-}
-
-// ---------- table ----------
-
-/** The felt of a premium table: its surface, its emblem large in the middle (`size` across), a shade at the edges. */
-export function FeltArt({ art, size }: { art: DesignArt; size: number }) {
-  const id = useSvgIds();
-  const motifColor = art.motif === 'eagle' ? '#D9A93E' : art.motifColor;
-  const h = art.motif === 'kosovo' ? size * 0.92 : size;
-  return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="none" testID="felt-art">
-      {art.texture && (
-        <Image
-          source={textures[art.texture]}
-          style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]}
-          resizeMode="cover"
-        />
-      )}
-      {/* lava and rays would fight with the cards: a busy surface is dimmed under play */}
-      {art.texture === 'inferno' && <View style={[StyleSheet.absoluteFill, styles.dim]} />}
-      {/* light marble is warmed a little, so the table's words and tiles stand out on it */}
-      {art.texture === 'royal' && <View style={[StyleSheet.absoluteFill, styles.warm]} />}
-      <View style={[StyleSheet.absoluteFill, styles.vignette]} />
-      <View style={[StyleSheet.absoluteFill, styles.centre]}>
-        <Svg width={size} height={h} viewBox={`0 0 100 ${(100 * h) / size}`}>
-          <G opacity={art.motif === 'kosovo' ? 0.5 : 0.36}>
-            <MotifArt
-              art={art}
-              cx={50}
-              cy={(50 * h) / size}
-              size={96}
-              id={id}
-              color={motifColor}
-              accent={art.motifAccent}
-            />
-          </G>
-        </Svg>
-      </View>
     </View>
   );
 }
 
 /**
- * The background of the chat at a table in your chat design: its surface (marble, obsidian, lava),
- * or its colours deepened, always dark enough for the lines to read.
+ * Over a design's rack: the frame round it and its two ends, `ends` wide: a coin rack's caps
+ * with their ornament, a premium rack's end pieces from its board; a bar between the rows.
+ */
+export function RackTrim({
+  art,
+  width,
+  height,
+  ends,
+}: {
+  art: DesignArt;
+  width: number;
+  height: number;
+  ends: number;
+}) {
+  const id = useSvgIds();
+  const metal = art.rack.metal;
+  const frame = 3;
+  const cap = Math.max(12, ends - 3);
+  const r = Math.min(16, height * 0.14);
+  const coin = art.rack.kind === 'coin' ? art.rack : null;
+  const piece = art.pieces.rackEnd;
+  // a premium end piece fits its end: as tall as it may be, no wider than the end
+  const pieceW = piece ? Math.min(ends + 6, (height * 0.86 * piece.w) / piece.h) : 0;
+  const pieceH = piece ? (pieceW * piece.h) / piece.w : 0;
+  const ornament = art.pieces.cap;
+  const ornamentW = ornament ? Math.min(cap * 0.78, (height * 0.3 * ornament.w) / ornament.h) : 0;
+  return (
+    <View style={[StyleSheet.absoluteFill, styles.trim]} pointerEvents="none" testID="rack-trim">
+      <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
+        <Defs>
+          <LinearGradient id={id('metal')} x1="0" y1="0" x2="0" y2="1">
+            {metalStops(metal)}
+          </LinearGradient>
+          {coin && (
+            <LinearGradient id={id('cap')} x1="0" y1="0" x2="0.4" y2="1">
+              <Stop offset="0" stopColor={coin.cap[0]} />
+              <Stop offset="0.45" stopColor={coin.cap[1]} />
+              <Stop offset="1" stopColor={coin.cap[2]} />
+            </LinearGradient>
+          )}
+        </Defs>
+        {coin && (
+          <G>
+            {/* the caps: the design's colour, a fine line where they meet the wood */}
+            <Path
+              d={`M ${frame} ${r} Q ${frame} ${frame} ${r} ${frame} L ${cap} ${frame} L ${cap} ${height - frame} L ${r} ${height - frame} Q ${frame} ${height - frame} ${frame} ${height - r} Z`}
+              fill={`url(#${id('cap')})`}
+            />
+            <Path
+              d={`M ${width - frame} ${r} Q ${width - frame} ${frame} ${width - r} ${frame} L ${width - cap} ${frame} L ${width - cap} ${height - frame} L ${width - r} ${height - frame} Q ${width - frame} ${height - frame} ${width - frame} ${height - r} Z`}
+              fill={`url(#${id('cap')})`}
+            />
+            <Rect x={cap - 1.5} y={frame} width={2} height={height - frame * 2} fill={coin.capLine} />
+            <Rect x={width - cap - 0.5} y={frame} width={2} height={height - frame * 2} fill={coin.capLine} />
+            <Rect
+              x={frame + 3}
+              y={frame + 3}
+              width={cap - frame - 7}
+              height={height - frame * 2 - 6}
+              rx={Math.max(2, r - 5)}
+              fill="none"
+              stroke={coin.capLine}
+              strokeWidth={1}
+              opacity={0.55}
+            />
+            <Rect
+              x={width - cap + 4}
+              y={frame + 3}
+              width={cap - frame - 7}
+              height={height - frame * 2 - 6}
+              rx={Math.max(2, r - 5)}
+              fill="none"
+              stroke={coin.capLine}
+              strokeWidth={1}
+              opacity={0.55}
+            />
+          </G>
+        )}
+        {art.rack.kind === 'premium' && (
+          // the bar between the rows, in the rack's metal, with the design's light along it
+          <G>
+            <Rect x={ends} y={height / 2 - 2} width={width - ends * 2} height={4} fill={`url(#${id('metal')})`} />
+            <Rect x={ends} y={height / 2 + 2} width={width - ends * 2} height={1} fill={art.rack.line} opacity={0.5} />
+          </G>
+        )}
+        {/* the frame round it all: a polished band with a bright edge inside */}
+        <Rect
+          x={frame / 2}
+          y={frame / 2}
+          width={width - frame}
+          height={height - frame}
+          rx={r}
+          fill="none"
+          stroke={`url(#${id('metal')})`}
+          strokeWidth={frame}
+        />
+        <Rect
+          x={frame + 0.5}
+          y={frame + 0.5}
+          width={width - frame * 2 - 1}
+          height={height - frame * 2 - 1}
+          rx={Math.max(0, r - frame)}
+          fill="none"
+          stroke={art.rack.kind === 'premium' ? art.rack.line : '#FFF6D8'}
+          strokeWidth={1}
+          opacity={0.6}
+        />
+      </Svg>
+      {ornament && (
+        <>
+          <View style={[styles.capOrnament, { left: 0, width: cap }]}>
+            <SpriteImage sprite={ornament} width={ornamentW} />
+          </View>
+          <View style={[styles.capOrnament, { right: 0, width: cap }]}>
+            <SpriteImage sprite={ornament} width={ornamentW} />
+          </View>
+        </>
+      )}
+      {piece && (
+        <>
+          <View style={[styles.endPiece, { left: -2, top: (height - pieceH) / 2 }]}>
+            <SpriteImage sprite={piece} width={pieceW} />
+          </View>
+          <View style={[styles.endPiece, { right: -2, top: (height - pieceH) / 2 }]}>
+            <SpriteImage sprite={piece} width={pieceW} mirror />
+          </View>
+        </>
+      )}
+    </View>
+  );
+}
+
+/** The crest standing on the middle of a rack's top edge (a crown, a gem, a flame), `width` wide. */
+export function RackCrest({ art, width }: { art: DesignArt; width: number }) {
+  const c = art.pieces.crest;
+  return c ? <SpriteImage sprite={c} width={width} /> : null;
+}
+
+// ---------- table ----------
+
+/** The felt of a premium table: its surface, its emblem in the middle (`size` across), a shade at the edges. */
+export function FeltArt({ art, size }: { art: DesignArt; size: number }) {
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="none" testID="felt-art">
+      {art.texture && <Image source={textures[art.texture]} style={styles.fill} resizeMode="cover" />}
+      {/* lava would fight with the cards: a busy surface is dimmed under play */}
+      {art.texture === 'inferno' && <View style={[StyleSheet.absoluteFill, styles.dim]} />}
+      {/* light marble is warmed and darkened a little, so the table's words and tiles stand out on it */}
+      {art.texture === 'royal' && <View style={[StyleSheet.absoluteFill, styles.warm]} />}
+      <View style={[StyleSheet.absoluteFill, styles.vignette]} />
+      <View style={[StyleSheet.absoluteFill, styles.centre]}>
+        {art.flag === 'kosovo' ? (
+          <View style={styles.faintFlag}>
+            <KosovoEmblem width={size} map="#E9B949" stars="#FFFFFF" />
+          </View>
+        ) : art.flag === 'eagle' ? (
+          <View style={styles.faintFlag}>
+            <Eagle width={size * 0.8} color="#000000" />
+          </View>
+        ) : art.pieces.emblem ? (
+          <SpriteImage sprite={art.pieces.emblem} width={size * 0.8} style={styles.faint} />
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+/** A coin design's mark on its felt: its glyph from the board, faint, in the cloth's own light. */
+export function FeltGlyph({ art, size, color }: { art: DesignArt; size: number; color: string }) {
+  const g = art.pieces.glyph;
+  if (!g) return null;
+  return (
+    <View style={[StyleSheet.absoluteFill, styles.centre]} pointerEvents="none" testID="felt-glyph">
+      <Image
+        source={g.source}
+        style={{ width: size, height: (size * g.h) / g.w, tintColor: color, opacity: 0.1 }}
+        resizeMode="contain"
+        accessibilityIgnoresInvertColors
+      />
+    </View>
+  );
+}
+
+/**
+ * The background of the chat at a table in your chat design: its surface (marble, lava, stone)
+ * darkened so the lines read on it, or its bubble's colour deepened.
  */
 export function ChatBackdrop({ art }: { art: DesignArt }) {
+  const border = typeof art.bubble.border === 'string' ? art.bubble.border : art.bubble.border[1];
   return (
     <View style={[StyleSheet.absoluteFill, styles.chatClip]} pointerEvents="none" testID="chat-backdrop">
       {art.texture ? (
         <>
-          <Image
-            source={textures[art.texture]}
-            style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]}
-            resizeMode="cover"
-          />
+          <Image source={textures[art.texture]} style={styles.fill} resizeMode="cover" />
           <View
             style={[
               StyleSheet.absoluteFill,
-              { backgroundColor: art.texture === 'royal' ? 'rgba(40, 28, 8, 0.55)' : 'rgba(0, 0, 0, 0.35)' },
+              { backgroundColor: art.texture === 'royal' ? 'rgba(40, 28, 8, 0.5)' : 'rgba(0, 0, 0, 0.3)' },
             ]}
           />
         </>
@@ -781,24 +631,47 @@ export function ChatBackdrop({ art }: { art: DesignArt }) {
         <View
           style={[
             StyleSheet.absoluteFill,
-            {
-              backgroundImage: `linear-gradient(160deg, ${darker(art.bubble.border, 0.35)} 0%, ${darker(art.bubble.border, 0.7)} 100%)`,
-            },
+            { backgroundImage: `linear-gradient(160deg, ${shade(border, 0.35)} 0%, ${shade(border, 0.7)} 100%)` },
           ]}
         />
       )}
+      <View style={[StyleSheet.absoluteFill, styles.chatClip, { borderWidth: 1.5, borderColor: border }]} />
     </View>
   );
 }
 
+/** `hex` darkened by `t` (0 to 1). */
+function shade(hex: string, t: number): string {
+  const h = hex.replace('#', '');
+  const c = (i: number) =>
+    Math.round(parseInt(h.slice(i, i + 2), 16) * (1 - t))
+      .toString(16)
+      .padStart(2, '0');
+  return `#${c(0)}${c(2)}${c(4)}`;
+}
+
 const styles = StyleSheet.create({
-  chatClip: { borderRadius: 12, overflow: 'hidden' },
+  fill: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },
   frame: { position: 'absolute', zIndex: 2 },
+  bubbleShape: { position: 'absolute', left: 0, top: 0 },
+  chatClip: { borderRadius: 12, overflow: 'hidden' },
   rackClip: { borderRadius: 16, overflow: 'hidden' },
+  rackEmblem: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    opacity: 0.85,
+  },
   trim: { zIndex: 1 },
+  capOrnament: { position: 'absolute', top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
+  endPiece: { position: 'absolute', zIndex: 2 },
   centre: { alignItems: 'center', justifyContent: 'center' },
+  faint: { opacity: 0.35 },
+  faintFlag: { opacity: 0.4 },
   dim: { backgroundColor: 'rgba(0, 0, 0, 0.35)' },
-  warm: { backgroundColor: 'rgba(96, 66, 22, 0.3)' },
+  warm: { backgroundColor: 'rgba(70, 48, 14, 0.45)' },
   vignette: {
     backgroundImage:
       'radial-gradient(ellipse at 50% 45%, rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, 0.35) 85%, rgba(0, 0, 0, 0.55) 100%)',

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import type { LayoutChangeEvent } from 'react-native';
 import { BUBBLE_MS, isEmoji } from '@/online/tableChat';
 import { colors } from '@/theme';
-import { BubbleIcon, artOf } from '@/cosmetics/designArt';
+import { BubbleMark, BubbleShape, artOf } from '@/cosmetics/designArt';
 
 type Props = {
   text: string;
@@ -37,12 +38,13 @@ export function SpeechBubble({ text, below, chat }: Props) {
 
 /**
  * The bubble itself, in a chat design (Classic when left out): at a table, and in the shop. A
- * design's bubble has its colours and border, a glow, a tail, and its emblems inside, after its
- * design board.
+ * design's bubble is its board's: its shape (round or cut corners) and colours, its border, its
+ * light, its glyph or its flag, and its tail.
  */
 export function ChatBubble({ text, chat }: { text: string; chat?: string | null }) {
   const emoji = isEmoji(text);
   const art = artOf(chat);
+  const [box, setBox] = useState<{ w: number; h: number } | null>(null);
   if (!art) {
     return (
       <View style={[styles.bubble, emoji && styles.bubbleEmoji]}>
@@ -53,36 +55,43 @@ export function ChatBubble({ text, chat }: { text: string; chat?: string | null 
     );
   }
   const b = art.bubble;
-  const face = {
-    backgroundColor: b.fill,
-    backgroundImage: `linear-gradient(160deg, ${b.fill} 0%, ${b.fill2} 100%)`,
-    borderColor: b.border,
-  };
   return (
     <View style={styles.designed} testID={`speech-${chat}`}>
+      {box && <BubbleShape art={art} width={box.w} height={box.h} tail={TAIL} />}
       <View
         style={[
-          styles.bubble,
           styles.bubbleDesigned,
           emoji && styles.bubbleEmoji,
-          face,
-          { boxShadow: b.glow ? `0px 0px 14px ${b.glow}, 0px 3px 8px rgba(0, 0, 0, 0.45)` : undefined },
+          b.corners === 'cut' && styles.bubbleCut,
+          { boxShadow: b.glow ? `0px 0px 14px ${b.glow}, 0px 3px 8px rgba(0, 0, 0, 0.45)` : SHADOW },
         ]}
+        onLayout={(e: LayoutChangeEvent) => {
+          const { width, height } = e.nativeEvent.layout;
+          setBox((was) => (was && was.w === width && was.h === height ? was : { w: width, h: height }));
+        }}
       >
-        {b.lead && !emoji && <BubbleIcon art={art} which={b.lead} size={18} />}
+        {!emoji && <BubbleMark art={art} size={18} at="lead" />}
         <Text
-          style={[styles.text, emoji && styles.emoji, { color: b.text }, b.italic && !emoji && styles.italic]}
+          style={[
+            styles.text,
+            emoji && styles.emoji,
+            { color: b.text },
+            b.italic && !emoji && styles.italic,
+            art.id === 'infernoOnyx' && styles.onOrange,
+          ]}
           numberOfLines={2}
         >
           {text}
         </Text>
-        {b.end && !emoji && <BubbleIcon art={art} which={b.end} size={16} />}
+        {!emoji && <BubbleMark art={art} size={16} at="end" />}
       </View>
-      {/* the tail, under the bubble's start */}
-      <View style={[face, styles.tail, { backgroundColor: b.fill2 }]} />
     </View>
   );
 }
+
+/** How far a designed bubble's tail hangs below it. */
+const TAIL = 7;
+const SHADOW = '0px 3px 8px rgba(0, 0, 0, 0.4)';
 
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: -20, right: -20, alignItems: 'center', zIndex: 40, elevation: 40 },
@@ -102,22 +111,20 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 3 },
   },
   bubbleEmoji: { paddingVertical: 2, paddingHorizontal: 8 },
-  designed: { alignSelf: 'flex-start' },
-  bubbleDesigned: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 2, paddingHorizontal: 12 },
-  italic: { fontStyle: 'italic', fontFamily: 'Georgia, "Times New Roman", serif' },
-  tail: {
-    position: 'absolute',
-    bottom: -5,
-    left: 14,
-    width: 11,
-    height: 11,
-    borderRightWidth: 2,
-    borderBottomWidth: 2,
-    borderTopWidth: 0,
-    borderLeftWidth: 0,
-    transform: [{ rotate: '45deg' }],
-    backgroundImage: 'none',
+  designed: { alignSelf: 'flex-start', paddingBottom: TAIL },
+  bubbleDesigned: {
+    maxWidth: 220,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 7,
+    paddingHorizontal: 13,
+    borderRadius: 14,
+    zIndex: 1,
   },
+  bubbleCut: { borderRadius: 6 },
+  italic: { fontStyle: 'italic', fontFamily: 'Georgia, "Times New Roman", serif' },
+  onOrange: { textShadowColor: 'rgba(90, 30, 0, 0.7)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 2 },
   text: { color: '#1B1B1B', fontSize: 14, fontWeight: '700', textAlign: 'center' },
   emoji: { fontSize: 28, lineHeight: 34 },
 });

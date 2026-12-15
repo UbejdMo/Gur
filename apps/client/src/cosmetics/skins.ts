@@ -1,6 +1,6 @@
 import type { ImageSourcePropType } from 'react-native';
 import { colors, material } from '@/theme';
-import type { BackMark, ThemeId } from './themes';
+import type { ThemeId } from './themes';
 
 /**
  * The table (rail, inlay and felt, for both games) and Gur's rack in each design, and the avatars.
@@ -18,8 +18,8 @@ export type TableSkin = {
   railImage: string;
   railSide: string;
   inlay: string;
-  /** A faint mark in the middle of the felt, or none. */
-  mark: { mark: BackMark; color: string; accent: string } | null;
+  /** A coin design's glyph in the middle of the felt, faint, in this colour; or none. */
+  mark: string | null;
 };
 
 export type RackSkin = {
@@ -65,7 +65,7 @@ export const tableSkins: Record<ThemeId, TableSkin> = {
     railImage: material.wood,
     railSide: material.woodSide,
     inlay: gold,
-    mark: { mark: 'flower', color: 'rgba(242, 230, 194, 0.10)', accent: 'rgba(217, 180, 90, 0.10)' },
+    mark: 'rgb(242, 230, 194)',
   },
   arcticBlue: {
     felt: '#1F5486',
@@ -75,7 +75,7 @@ export const tableSkins: Record<ThemeId, TableSkin> = {
     railImage: 'linear-gradient(180deg, #F6FAFE 0%, #D9E4EF 30%, #AFC2D6 75%, #8EA4BC 100%)',
     railSide: 'linear-gradient(180deg, #7F93A9 0%, #4E5F73 100%)',
     inlay: silver,
-    mark: { mark: 'snowflake', color: 'rgba(240, 248, 255, 0.10)', accent: 'rgba(156, 203, 255, 0.12)' },
+    mark: 'rgb(240, 248, 255)',
   },
   sunsetCoral: {
     felt: '#8A3A30',
@@ -85,7 +85,7 @@ export const tableSkins: Record<ThemeId, TableSkin> = {
     railImage: material.wood,
     railSide: material.woodSide,
     inlay: copper,
-    mark: { mark: 'flower', color: 'rgba(252, 230, 196, 0.10)', accent: 'rgba(242, 179, 92, 0.12)' },
+    mark: 'rgb(252, 230, 196)',
   },
   walnutPlus: {
     felt: '#4A3322',
@@ -95,7 +95,7 @@ export const tableSkins: Record<ThemeId, TableSkin> = {
     railImage: 'linear-gradient(180deg, #6A4024 0%, #4A2C18 22%, #351E0F 60%, #1F1007 100%)',
     railSide: material.woodSide,
     inlay: gold,
-    mark: { mark: 'fleur', color: 'rgba(226, 190, 122, 0.10)', accent: 'rgba(243, 220, 168, 0.10)' },
+    mark: 'rgb(226, 190, 122)',
   },
   kosovoDiamond: {
     felt: '#173C88',
@@ -105,7 +105,7 @@ export const tableSkins: Record<ThemeId, TableSkin> = {
     railImage: 'linear-gradient(180deg, #2B4C94 0%, #17336F 25%, #0F2453 65%, #08173A 100%)',
     railSide: 'linear-gradient(180deg, #0B1B40 0%, #050C1E 100%)',
     inlay: gold,
-    mark: { mark: 'kosovo', color: 'rgba(208, 166, 80, 0.20)', accent: 'rgba(255, 255, 255, 0.24)' },
+    mark: null,
   },
   eagleDiamond: {
     felt: '#1A1616',
@@ -115,7 +115,7 @@ export const tableSkins: Record<ThemeId, TableSkin> = {
     railImage: blackWood,
     railSide: 'linear-gradient(180deg, #0B0909 0%, #000000 100%)',
     inlay: 'linear-gradient(180deg, #FF6B6B 0%, #D2202C 45%, #8E0E16 75%, #F05A5A 100%)',
-    mark: { mark: 'eagle', color: 'rgba(217, 169, 62, 0.22)', accent: 'rgba(217, 169, 62, 0.22)' },
+    mark: null,
   },
   obsidianElite: {
     felt: '#151515',
@@ -125,7 +125,7 @@ export const tableSkins: Record<ThemeId, TableSkin> = {
     railImage: blackWood,
     railSide: 'linear-gradient(180deg, #0A0A0A 0%, #000000 100%)',
     inlay: gold,
-    mark: { mark: 'star', color: 'rgba(226, 190, 106, 0.16)', accent: 'rgba(255, 241, 196, 0.16)' },
+    mark: null,
   },
   royalGoldLuxe: {
     felt: '#4A3614',
@@ -135,7 +135,7 @@ export const tableSkins: Record<ThemeId, TableSkin> = {
     railImage: 'linear-gradient(180deg, #FFF8E6 0%, #F0E4C8 30%, #DCC79C 75%, #C4AA74 100%)',
     railSide: 'linear-gradient(180deg, #A88A52 0%, #6E5630 100%)',
     inlay: gold,
-    mark: { mark: 'star', color: 'rgba(255, 220, 140, 0.14)', accent: 'rgba(255, 240, 200, 0.14)' },
+    mark: null,
   },
   emeraldRoyal: {
     felt: '#0D5236',
@@ -145,7 +145,7 @@ export const tableSkins: Record<ThemeId, TableSkin> = {
     railImage: 'linear-gradient(180deg, #17684A 0%, #0D4A31 25%, #083522 65%, #031C11 100%)',
     railSide: 'linear-gradient(180deg, #052A1B 0%, #01130B 100%)',
     inlay: gold,
-    mark: { mark: 'star', color: 'rgba(226, 190, 106, 0.18)', accent: 'rgba(63, 208, 138, 0.18)' },
+    mark: null,
   },
   infernoOnyx: {
     felt: '#181312',
@@ -155,7 +155,7 @@ export const tableSkins: Record<ThemeId, TableSkin> = {
     railImage: 'linear-gradient(180deg, #3C3431 0%, #26201E 30%, #171312 70%, #080606 100%)',
     railSide: 'linear-gradient(180deg, #2A0E04 0%, #0A0302 100%)',
     inlay: ember,
-    mark: { mark: 'flame', color: 'rgba(255, 138, 42, 0.16)', accent: 'rgba(255, 210, 122, 0.16)' },
+    mark: null,
   },
 };
 

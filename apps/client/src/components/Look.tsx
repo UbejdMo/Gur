@@ -22,8 +22,10 @@ export function pictureOf(
 }
 
 /**
- * A picture `size` points wide in its frame (a design's ring, its crest at the top). Without a
- * frame the picture is drawn as it always was. `radius` is the picture's own corner.
+ * A picture `size` points wide in its frame: the design's frame from its board, the picture in its
+ * hole (round in a ring, softly square in a band), the frame reaching out round it (a crest on top,
+ * a gem below). Without a frame the picture is drawn as it always was. `radius` is the picture's
+ * own corner.
  */
 export function Framed({
   frame,
@@ -47,7 +49,7 @@ export function Framed({
           height: size,
           borderRadius: radius,
           overflow: 'hidden',
-          boxShadow: art.frame.glow ? `0px 0px ${Math.round(size * 0.35)}px ${art.frame.glow}` : undefined,
+          boxShadow: art.frameGlow ? `0px 0px ${Math.round(size * 0.35)}px ${art.frameGlow}` : undefined,
         }}
       >
         {children}

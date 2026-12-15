@@ -169,6 +169,8 @@ export function Rack({
       style={[
         styles.rack,
         skin && { backgroundColor: skin.body, backgroundImage: skin.bodyImage, borderBottomColor: skin.edge },
+        // a design's rack is its board's: a frame round it, no wooden edge below
+        art && styles.framedRack,
       ]}
       testID="rack"
       onLayout={(e: LayoutChangeEvent) => {
@@ -177,9 +179,9 @@ export function Rack({
       }}
     >
       {art && rackHeight > 0 && measured !== null && <RackBackdrop art={art} width={measured} height={rackHeight} />}
-      {art?.rack.crest && (
-        <View style={styles.crest} pointerEvents="none">
-          <RackCrest art={art} size={22} />
+      {art?.pieces.crest && measured !== null && (
+        <View style={[styles.crest, { top: -crestOf(measured) * 0.17 }]} pointerEvents="none">
+          <RackCrest art={art} width={crestOf(measured)} />
         </View>
       )}
       {avail > 0 &&
@@ -189,14 +191,14 @@ export function Rack({
             style={[
               styles.plank,
               skin && { backgroundColor: skin.plank, backgroundImage: skin.plankImage, borderBottomColor: skin.line },
-              // On a premium surface the rows are a dark glass, so the marble shows through.
-              art?.texture && styles.glassPlank,
+              // On a design's rack the rows lie on its own surface: the walnut shelves, the marble.
+              art && styles.clearPlank,
               dragging !== null && cells.includes(dragging) && styles.liftedRow,
             ]}
             testID="rack-row"
           >
-            <View style={[styles.bolt, styles.boltLeft, skin && { backgroundImage: skin.bolt }]} />
-            <View style={[styles.bolt, styles.boltRight, skin && { backgroundImage: skin.bolt }]} />
+            {!art && <View style={[styles.bolt, styles.boltLeft, skin && { backgroundImage: skin.bolt }]} />}
+            {!art && <View style={[styles.bolt, styles.boltRight, skin && { backgroundImage: skin.bolt }]} />}
             <View style={[styles.row, { height: rowH, marginLeft: inset }]}>
               {segments(cells).map((seg) => {
                 const base = r * cols + seg.start;
@@ -262,9 +264,16 @@ export function Rack({
             </View>
           </View>
         ))}
-      {art && rackHeight > 0 && measured !== null && <RackTrim art={art} width={measured} height={rackHeight} />}
+      {art && rackHeight > 0 && measured !== null && (
+        <RackTrim art={art} width={measured} height={rackHeight} ends={PAD + inset} />
+      )}
     </View>
   );
+}
+
+/** How wide a rack's crest stands, on a rack `width` wide. */
+function crestOf(width: number): number {
+  return Math.round(Math.min(150, width * 0.3));
 }
 
 /** Splits a row into runs of tiles and single empty slots. */
@@ -361,10 +370,12 @@ const styles = StyleSheet.create({
   // (a browser would send one, because the tile is still under the pointer, and select it).
   dragging: { zIndex: 10, elevation: 10, opacity: 0.9, pointerEvents: 'none' },
   liftedRow: { zIndex: 10, elevation: 10 },
-  glassPlank: {
-    backgroundColor: 'rgba(0, 0, 0, 0.38)',
-    backgroundImage:
-      'linear-gradient(180deg, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0.25) 40%, rgba(0, 0, 0, 0.3) 100%)',
+  framedRack: { borderBottomWidth: 0, backgroundImage: 'none' },
+  clearPlank: {
+    backgroundColor: 'transparent',
+    backgroundImage: 'none',
+    borderBottomColor: 'transparent',
+    boxShadow: 'none',
   },
-  crest: { position: 'absolute', top: -20, left: 0, right: 0, alignItems: 'center', zIndex: 2 },
+  crest: { position: 'absolute', left: 0, right: 0, alignItems: 'center', zIndex: 3 },
 });

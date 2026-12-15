@@ -1,20 +1,23 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { getCard } from '@gur/pishpirik';
 import type { CardId } from '@gur/pishpirik';
 import { usePT } from './strings';
 import { ThemedBack } from '@/cosmetics/CardBacks';
 import { themes, useThemeId } from '@/cosmetics/themes';
 import type { CardPalette, ThemeId } from '@/cosmetics/themes';
-import { artOf } from '@/cosmetics/designArt';
-import { CourtFigure } from '@/cosmetics/court';
+import { piecesOf } from '@/cosmetics/boardArt';
+import { useSvgIds } from '@/cosmetics/designArt';
 import type { PishpirikStrings } from './strings';
 
 /**
- * A playing card, drawn in code with an original look: a cream face with big corner indexes,
- * one large suit in the middle, framed monograms for the court cards (the jack in gold, the
- * strongest card in the game), and an oxblood back with a kilim-style diamond pattern.
+ * A playing card. Classic is drawn in code with an original look: a cream face with big corner
+ * indexes, one large suit in the middle, framed monograms for the court cards (the jack in gold,
+ * the strongest card in the game), and an oxblood back with a kilim-style diamond pattern. A
+ * design's card is its board's: the back and the jack, queen and king are its pictures (the game
+ * prints the corner letter, in the card's suit), the number cards its face, edge and inks.
  */
 
 export const CARD_RATIO = 1.42;
@@ -82,10 +85,11 @@ export function Card({ id, width, selected, rotate = 0, onPress, hoverLift, disa
   const design = themeId ?? round;
   const palette = design === 'classic' ? null : themes[design].card;
   const height = Math.round(width * CARD_RATIO);
+  const pictured = !!palette && (id === undefined || (getCard(id).rank >= 11 && width >= PIP_MIN_WIDTH));
   const box = (hovered: boolean): ViewStyle => ({
     width,
     height,
-    borderRadius: Math.max(4, width * 0.09),
+    borderRadius: palette ? Math.max(4, width * 0.075) : Math.max(4, width * 0.09),
     transform: [
       { translateY: selected ? -Math.round(width * 0.22) : hovered ? -Math.round(width * 0.08) : 0 },
       { rotate: `${rotate}deg` },
@@ -95,7 +99,7 @@ export function Card({ id, width, selected, rotate = 0, onPress, hoverLift, disa
     id === undefined ? (
       <CardBack width={width} palette={palette} design={design} />
     ) : (
-      <CardFace id={id} width={width} height={height} ink={palette ?? cardColors} design={design} />
+      <CardFace id={id} width={width} height={height} palette={palette} design={design} />
     );
   const label = id === undefined ? pt.hiddenCard : cardLabel(id, pt);
   const outer = (hovered: boolean) => [
@@ -103,8 +107,8 @@ export function Card({ id, width, selected, rotate = 0, onPress, hoverLift, disa
     box(hovered),
     id === undefined ? styles.backCard : styles.faceCard,
     palette && (id === undefined ? backOf(palette) : faceOf(palette)),
-    // A premium card wears a gold edge, front and back.
-    palette && artOf(design)?.gem && styles.premiumEdge,
+    // A picture (a back, a court card) brings its own edge; so does a premium card's gold frame.
+    palette && (pictured || palette.gold) && styles.noEdge,
     hovered && !selected && styles.hovered,
     selected && styles.selected,
     style,
@@ -221,15 +225,16 @@ function CardFace({
   id,
   width,
   height,
-  ink: pal,
+  palette,
   design,
 }: {
   id: CardId;
   width: number;
   height: number;
-  ink: FaceInk;
+  palette: CardPalette | null;
   design?: string;
 }) {
+  const pal: FaceInk = palette ? { ...cardColors, red: palette.red, black: palette.black } : cardColors;
   const { rank, suit } = getCard(id);
   const red = suit === 'hearts' || suit === 'diamonds';
   const ink = red ? pal.red : pal.black;
@@ -237,10 +242,13 @@ function CardFace({
   const label = rankLabel(rank);
   const court = rank >= 11;
   const small = width < PIP_MIN_WIDTH;
+  const pieces = palette ? piecesOf(design) : null;
+  // a design prints its letters in a serif, as on its board
+  const serifed = !!palette;
   const cornerRank = Math.round(width * (label.length > 1 ? 0.17 : 0.2));
   const cornerSuit = Math.round(width * 0.14);
-  const cornerX = width * 0.04;
-  const cornerY = width * 0.045;
+  const cornerX = width * (palette?.gold ? 0.07 : 0.04);
+  const cornerY = width * (palette?.gold ? 0.065 : 0.045);
 
   const corner = (flip: boolean) => (
     <View
@@ -252,7 +260,11 @@ function CardFace({
     >
       <Text
         selectable={false}
-        style={[styles.cornerRank, { color: ink, fontSize: cornerRank, lineHeight: Math.round(cornerRank * 1.02) }]}
+        style={[
+          styles.cornerRank,
+          serifed && styles.serifRank,
+          { color: ink, fontSize: cornerRank, lineHeight: Math.round(cornerRank * 1.02) },
+        ]}
       >
         {label}
       </Text>
@@ -286,9 +298,36 @@ function CardFace({
         </Text>
       </View>
     );
-  } else if (court && artOf(design)) {
-    // A design's court card: its king, queen or jack in the design's robe, as on its board.
-    middle = <CourtFigure rank={rank} art={artOf(design)!} width={width} height={height} />;
+  } else if (court && pieces) {
+    // A design's court card: its jack, queen or king from its board, the letter printed on it in the
+    // card's suit, in the corner where the board had it.
+    const letter = Math.round(width * 0.24);
+    const pip = Math.round(width * 0.2);
+    return (
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        <Image
+          source={pieces.courts[rank as 11 | 12 | 13]}
+          style={styles.picture}
+          resizeMode="stretch"
+          testID="court-picture"
+          accessibilityIgnoresInvertColors
+        />
+        <View style={[styles.courtIndex, { left: width * 0.075, top: width * 0.045, width: width * 0.22 }]}>
+          <Text
+            selectable={false}
+            style={[styles.serifRank, { color: ink, fontSize: letter, lineHeight: Math.round(letter * 1.08) }]}
+          >
+            {label}
+          </Text>
+          <Text
+            selectable={false}
+            style={{ color: ink, fontSize: pip, lineHeight: Math.round(pip * 1.05), marginTop: -width * 0.01 }}
+          >
+            {symbol}
+          </Text>
+        </View>
+      </View>
+    );
   } else if (court) {
     middle = (
       <CourtPanel
@@ -355,10 +394,52 @@ function CardFace({
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      {palette?.gold && <GoldFrame width={width} height={height} dark={palette.dark} />}
       {middle}
       {corner(false)}
       {!small && corner(true)}
     </View>
+  );
+}
+
+/** A premium card's frame, as on its board: a polished gold edge and a fine gold line inside it. */
+function GoldFrame({ width, height, dark }: { width: number; height: number; dark: boolean }) {
+  const id = useSvgIds();
+  const edge = Math.max(1.5, width * 0.032);
+  const r = Math.max(4, width * 0.075);
+  return (
+    <Svg width={width} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">
+      <Defs>
+        <LinearGradient id={id('gold')} x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor="#FFF1B8" />
+          <Stop offset="0.3" stopColor="#E2B54E" />
+          <Stop offset="0.6" stopColor="#A8781E" />
+          <Stop offset="0.85" stopColor="#F2D27A" />
+          <Stop offset="1" stopColor="#B8862C" />
+        </LinearGradient>
+      </Defs>
+      <Rect
+        x={edge / 2}
+        y={edge / 2}
+        width={width - edge}
+        height={height - edge}
+        rx={r - edge / 2}
+        fill="none"
+        stroke={`url(#${id('gold')})`}
+        strokeWidth={edge}
+      />
+      <Rect
+        x={edge * 2.2}
+        y={edge * 2.2}
+        width={width - edge * 4.4}
+        height={height - edge * 4.4}
+        rx={Math.max(2, r - edge * 2)}
+        fill="none"
+        stroke={dark ? '#C9A04A' : '#D9B45A'}
+        strokeWidth={Math.max(0.75, width * 0.008)}
+        opacity={0.8}
+      />
+    </Svg>
   );
 }
 
@@ -528,8 +609,7 @@ export function CardBack({
   palette?: CardPalette | null;
   design?: string;
 }) {
-  if (palette)
-    return <ThemedBack width={width} height={Math.round(width * CARD_RATIO)} palette={palette} design={design} />;
+  if (palette) return <ThemedBack design={design} />;
   const inset = Math.max(2, width * 0.07);
   const d = Math.max(3, width * 0.11);
   const cols = 4;
@@ -591,13 +671,14 @@ function faceOf(p: CardPalette): ViewStyle {
     backgroundImage: p.faceImage,
     borderColor: p.edge,
     boxShadow: p.dark
-      ? '0px 1px 1px rgba(0, 0, 0, 0.35), 0px 3px 7px rgba(0, 0, 0, 0.35), inset 0px 0px 0px 1px rgba(255, 255, 255, 0.06)'
+      ? '0px 1px 1px rgba(0, 0, 0, 0.35), 0px 3px 7px rgba(0, 0, 0, 0.35)'
       : '0px 1px 1px rgba(0, 0, 0, 0.3), 0px 3px 7px rgba(0, 0, 0, 0.3), inset 0px 0px 0px 1.5px rgba(255, 255, 255, 0.55)',
   };
 }
 
+/** Under a design's back picture: its colour, while the picture loads. */
 function backOf(p: CardPalette): ViewStyle {
-  return { backgroundColor: p.back, backgroundImage: p.backImage, borderColor: p.backEdge };
+  return { backgroundColor: p.back, backgroundImage: 'none' };
 }
 
 const styles = StyleSheet.create({
@@ -625,7 +706,10 @@ const styles = StyleSheet.create({
     boxShadow:
       '0px 14px 26px rgba(0, 0, 0, 0.55), 0px 0px 0px 3px rgba(227, 179, 65, 0.35), 0px 0px 22px rgba(255, 214, 120, 0.45)',
   },
-  premiumEdge: { borderWidth: 1.5 },
+  noEdge: { borderWidth: 0 },
+  picture: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },
+  courtIndex: { position: 'absolute', alignItems: 'center' },
+  serifRank: { fontWeight: '700', fontFamily: 'Georgia, "Times New Roman", serif', letterSpacing: 0 },
   hovered: { boxShadow: '0px 10px 20px rgba(0, 0, 0, 0.45), 0px 0px 0px 1px rgba(227, 179, 65, 0.5)' },
   sheen: {
     ...StyleSheet.absoluteFill,
