@@ -662,7 +662,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     alignItems: 'center',
     justifyContent: 'center',
-    opacity: 0.75,
+    opacity: 0.85,
   },
   trim: { zIndex: 1 },
   capOrnament: { position: 'absolute', top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },

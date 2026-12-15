@@ -78,29 +78,41 @@ const ivory = {
   black: '#151515',
 } as const;
 
+/**
+ * Inks for a light tile face, as on the boards but deep enough to read on ivory and on every tint
+ * (4.5 to 1 or more against each face, the test checks).
+ */
+const onLight: Record<Color, string> = { red: '#A80D26', yellow: '#754800', blue: '#1246A0', black: '#16130F' };
+/** Inks for a dark tile face: the boards' bright four, light enough to read on black, navy or green. */
+const onDark: Record<Color, string> = { red: '#FF777D', yellow: '#FFE064', blue: '#80C5FF', black: '#FFFFFF' };
+
 /** A coin design's tile, after board 1: ivory, each face tinted by its ink. */
 const coinTile = (blue: string, blueFace: string): TilePalette => ({
   face: '#EFEAE0',
   faceImage: 'linear-gradient(180deg, #FFFFFF 0%, #F4EFE6 55%, #E3DCCF 100%)',
   edge: '#CFC6B6',
   ring: 1,
-  gone: '#BDB4A6',
-  ink: { red: '#A4080B', blue, black: '#0A0A0A', yellow: '#CB7D02' },
-  star: '#CB7D02',
+  gone: '#D2CBBE',
+  ink: { ...onLight, blue },
+  star: '#8A5A00',
   tints: { red: '#F6EADA', blue: blueFace, black: '#E7E6E4', yellow: '#F7E1A8' },
 });
 
-/** Inks of a dark premium tile (board 2 and 3): bright, far apart. */
-const onDark: Record<Color, string> = { red: '#F12B22', yellow: '#FBC513', blue: '#22B2F5', black: '#FFF8E6' };
-
 /** A dark premium tile in its rim. */
-const darkTile = (top: string, bottom: string, edge: string, glow: string, ink = onDark): TilePalette => ({
+const darkTile = (
+  top: string,
+  bottom: string,
+  edge: string,
+  glow: string,
+  gone = '#3A3530',
+  ink = onDark,
+): TilePalette => ({
   face: bottom,
   faceImage: `linear-gradient(180deg, ${top} 0%, ${bottom} 100%)`,
   edge,
   ring: 2.5,
   glow,
-  gone: '#3A3530',
+  gone,
   ink,
   star: ink.yellow,
 });
@@ -121,12 +133,12 @@ export const themes: Record<Exclude<ThemeId, 'classic'>, Theme> = {
   },
   walnutPlus: {
     card: { ...ivory, red: '#9A3412', edge: '#D3C1A2', gold: false, back: '#3E2414' },
-    tile: coinTile('#023FA9', '#DCE8F2'),
+    tile: coinTile('#0748AD', '#DCE8F2'),
   },
   // ---------- for real money: boards 2 and 3 ----------
   kosovoDiamond: {
     card: { ...ivory, edge: '#C9A04A', gold: true, back: '#102A6E' },
-    tile: darkTile('#1A2C5A', '#0A1534', '#E2B54E', 'rgba(226, 181, 78, 0.45)'),
+    tile: darkTile('#1A2C5A', '#0A1534', '#E2B54E', 'rgba(226, 181, 78, 0.45)', '#24385B'),
   },
   eagleDiamond: {
     card: { ...ivory, red: '#C8101E', edge: '#C9A04A', gold: true, back: '#7A0A0A' },
@@ -134,13 +146,13 @@ export const themes: Record<Exclude<ThemeId, 'classic'>, Theme> = {
   },
   obsidianElite: {
     card: {
-      face: '#111111',
-      faceImage: 'linear-gradient(165deg, #262626 0%, #141414 55%, #070707 100%)',
+      face: '#141414',
+      faceImage: 'linear-gradient(165deg, #262626 0%, #161616 55%, #080808 100%)',
       edge: '#C9A04A',
       gold: true,
       dark: true,
-      red: '#FF4F45',
-      black: '#F3E6C8',
+      red: '#FF8585',
+      black: '#FFF1C4',
       back: '#101010',
     },
     tile: darkTile('#262626', '#0B0B0B', '#E2B54E', 'rgba(226, 181, 78, 0.35)'),
@@ -153,27 +165,23 @@ export const themes: Record<Exclude<ThemeId, 'classic'>, Theme> = {
       edge: '#D9A63E',
       ring: 2.5,
       glow: 'rgba(255, 210, 120, 0.45)',
-      gone: '#D9C7A4',
-      ink: { red: '#B00604', blue: '#0B2F78', black: '#060606', yellow: '#C9800E' },
-      star: '#C9800E',
+      gone: '#E2D3B5',
+      ink: { ...onLight, blue: '#0B2F78' },
+      star: '#8A5A00',
     },
   },
   emeraldRoyal: {
     card: { ...ivory, edge: '#C9A04A', gold: true, back: '#0B4A30' },
-    tile: darkTile('#0B4A2C', '#032617', '#E2B54E', 'rgba(63, 208, 138, 0.35)', {
-      red: '#F31406',
-      yellow: '#F6C33A',
-      blue: '#2DA5F5',
-      black: '#FBE9BD',
+    tile: darkTile('#0E3B27', '#06261A', '#E2B54E', 'rgba(63, 208, 138, 0.35)', '#20352A', {
+      ...onDark,
+      black: '#FFF6DD',
     }),
   },
   infernoOnyx: {
     card: { ...ivory, red: '#C2261A', edge: '#E0661E', gold: true, back: '#141110' },
-    tile: darkTile('#221E1C', '#090807', '#FF7A1A', 'rgba(255, 110, 20, 0.6)', {
-      red: '#F2260F',
-      yellow: '#F8B903',
-      blue: '#379EF7',
-      black: '#F7E4BB',
+    tile: darkTile('#221E1C', '#090807', '#FF7A1A', 'rgba(255, 110, 20, 0.6)', '#3A2E28', {
+      ...onDark,
+      black: '#FFF6DD',
     }),
   },
 };
