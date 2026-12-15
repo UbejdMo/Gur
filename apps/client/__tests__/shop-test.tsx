@@ -217,6 +217,26 @@ describe('the designs', () => {
     for (const id of AVATAR_IDS) expect(avatarImages[id]).toBeTruthy();
   });
 
+  it('keeps all four tile inks legible on each themed face and discarded face', () => {
+    const luminance = (hex: string) => {
+      const channels = [1, 3, 5].map((i) => {
+        const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * channels[0]! + 0.7152 * channels[1]! + 0.0722 * channels[2]!;
+    };
+    for (const { tile } of Object.values(themes)) {
+      const backgrounds = [tile.face, tile.gone, ...(tile.faceImage.match(/#[0-9a-f]{6}/gi) ?? [])];
+      for (const background of backgrounds) {
+        for (const ink of Object.values(tile.ink)) {
+          const a = luminance(background);
+          const b = luminance(ink);
+          expect((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
+  });
+
   it("Kosovo's emblem is the real flag's: its map and all six stars", async () => {
     expect(KOSOVO_STARS).toHaveLength(6);
     await render(<KosovoEmblem width={120} />);

@@ -81,9 +81,9 @@ export type TilePalette = {
 export type Theme = { card: CardPalette; tile: TilePalette };
 
 /** Inks for a dark tile face: four colours that stay apart on black, navy or green. */
-const onDark: Record<Color, string> = { red: '#FF5A5F', yellow: '#F5C451', blue: '#5AAEFF', black: '#F6EEDD' };
+const onDark: Record<Color, string> = { red: '#FF777D', yellow: '#FFE064', blue: '#80C5FF', black: '#FFFFFF' };
 /** Inks for a light tile face: the classic four, deep enough for ivory and white. */
-const onLight: Record<Color, string> = { red: '#C8102E', yellow: '#C98A00', blue: '#0E5BB5', black: '#16130F' };
+const onLight: Record<Color, string> = { red: '#A80D26', yellow: '#754800', blue: '#1246A0', black: '#16130F' };
 
 /** An ivory card face, warm or cool, and the court panels that go with it. */
 const ivory = {
@@ -117,10 +117,10 @@ export const themes: Record<Exclude<ThemeId, 'classic'>, Theme> = {
     },
     tile: {
       face: '#0F3E28',
-      faceImage: 'linear-gradient(180deg, #17583A 0%, #0F3E28 60%, #0A2E1D 100%)',
+      faceImage: 'linear-gradient(180deg, #103D2A 0%, #0F3E28 60%, #0A2E1D 100%)',
       edge: '#2E7A52',
       ring: 1.5,
-      gone: '#2A4A38',
+      gone: '#20352A',
       ink: onDark,
       star: '#F5C451',
     },
@@ -193,11 +193,11 @@ export const themes: Record<Exclude<ThemeId, 'classic'>, Theme> = {
       markAccent: '#F3DCA8',
     },
     tile: {
-      face: '#3E2516',
-      faceImage: 'linear-gradient(180deg, #5A3720 0%, #3E2516 60%, #2C190E 100%)',
+      face: '#2A1A11',
+      faceImage: 'linear-gradient(180deg, #352014 0%, #2A1A11 60%, #1A100A 100%)',
       edge: '#9A6A3A',
       ring: 1.5,
-      gone: '#5C4635',
+      gone: '#443020',
       ink: onDark,
       star: '#E8C77A',
     },
@@ -219,13 +219,13 @@ export const themes: Record<Exclude<ThemeId, 'classic'>, Theme> = {
       markAccent: '#ffffff',
     },
     tile: {
-      face: '#16336F',
-      faceImage: 'linear-gradient(180deg, #2350A0 0%, #16336F 60%, #0D2150 100%)',
+      face: '#10254E',
+      faceImage: 'linear-gradient(180deg, #142D62 0%, #10254E 60%, #091832 100%)',
       edge: '#E2BE6A',
       ring: 2.5,
       glow: 'rgba(226, 190, 106, 0.45)',
-      gone: '#2D4677',
-      ink: { red: '#FF6B6B', yellow: '#F2C14E', blue: '#8CCBFF', black: '#FFF6E0' },
+      gone: '#24385B',
+      ink: onDark,
       star: '#F2C14E',
     },
   },
@@ -260,8 +260,15 @@ export const themes: Record<Exclude<ThemeId, 'classic'>, Theme> = {
   obsidianElite: {
     card: {
       ...ivory,
+      face: '#171717',
+      faceImage: 'linear-gradient(165deg, #292929 0%, #171717 55%, #0A0A0A 100%)',
+      dark: true,
+      red: '#FF8585',
+      black: '#FFF1C4',
       edge: '#C9A04A',
-      blackTint: '#F1ECE0',
+      redTint: '#392325',
+      blackTint: '#29251E',
+      goldTint: '#342A16',
       back: '#121212',
       backImage: 'linear-gradient(160deg, #222222 0%, #121212 55%, #070707 100%)',
       backEdge: '#B8913F',
@@ -320,12 +327,12 @@ export const themes: Record<Exclude<ThemeId, 'classic'>, Theme> = {
       markAccent: '#3FD08A',
     },
     tile: {
-      face: '#0C4A31',
-      faceImage: 'linear-gradient(180deg, #146A46 0%, #0C4A31 60%, #073523 100%)',
+      face: '#0B3323',
+      faceImage: 'linear-gradient(180deg, #103D2B 0%, #0B3323 60%, #06261A 100%)',
       edge: '#D9B45A',
       ring: 2.5,
       glow: 'rgba(226, 190, 106, 0.4)',
-      gone: '#2B4A3C',
+      gone: '#20352A',
       ink: onDark,
       star: '#F5C451',
     },
@@ -353,7 +360,7 @@ export const themes: Record<Exclude<ThemeId, 'classic'>, Theme> = {
       ring: 2.5,
       glow: 'rgba(255, 120, 30, 0.6)',
       gone: '#3A2E28',
-      ink: { red: '#FF5A4A', yellow: '#FFC24A', blue: '#5AAEFF', black: '#F6EEDD' },
+      ink: onDark,
       star: '#FF8A2A',
     },
   },
