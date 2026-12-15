@@ -63,6 +63,7 @@ test('in Albanian too', async ({ page }) => {
 });
 
 test('a signed-in player buys a whole design with coins, and their tables are in it', async ({ browser }, info) => {
+  test.setTimeout(60_000); // signs in, buys, then opens a game of each
   const { page } = await signedIn(browser, info.project.use);
   // the stand-in gives every new player 20,000 coins; they show in the top bar of the first page
   await page.goto('/');
