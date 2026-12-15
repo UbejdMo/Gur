@@ -84,8 +84,21 @@ export function Tile({
       borderColor: palette.edge,
       borderWidth: palette.ring ?? 1,
       borderBottomWidth: (palette.ring ?? 1) + 1,
-      boxShadow: palette.glow ? `0px 0px 7px ${palette.glow}, ${shadow.onFelt}` : undefined,
+      boxShadow: [
+        palette.glow && `0px 0px 7px ${palette.glow}`,
+        shadow.onFelt,
+        // a premium tile's rim has a fine dark line inside it, as on its board
+        (palette.ring ?? 1) >= 2 && 'inset 0px 0px 0px 1px rgba(0, 0, 0, 0.55)',
+      ]
+        .filter(Boolean)
+        .join(', '),
     },
+    // A coin design's tile takes a little of its own colour, as on board 1.
+    palette?.tints &&
+      !tile.printedJoker && {
+        backgroundColor: palette.tints[tile.color!],
+        backgroundImage: `linear-gradient(180deg, #FFFFFF 0%, ${palette.tints[tile.color!]} 42%, ${palette.tints[tile.color!]} 78%, rgba(0, 0, 0, 0.08) 100%)`,
+      },
     gone && styles.gone,
     gone && palette && { backgroundColor: palette.gone, borderColor: palette.gone },
     wild && styles.wild,

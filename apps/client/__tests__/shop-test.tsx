@@ -13,9 +13,11 @@ import ShopScreen from '@/app/shop';
 import { PlayerPanel } from '@/components/PlayerPanel';
 import { ResultsOverlay } from '@/components/ResultsOverlay';
 import { Tile } from '@/components/Tile';
+import { ChatBubble } from '@/components/SpeechBubble';
+import { pieces } from '@/cosmetics/boardArt';
 import { KosovoEmblem } from '@/cosmetics/emblems';
 import { KOSOVO_STARS } from '@/cosmetics/flagPaths';
-import { ART, artOf } from '@/cosmetics/designArt';
+import { FeltArt, RackBackdrop, artOf } from '@/cosmetics/designArt';
 import { AVATAR_IDS, avatarImages, rackSkins, tableSkins } from '@/cosmetics/skins';
 import { textures } from '@/cosmetics/textures';
 import {
@@ -199,15 +201,22 @@ describe('the designs', () => {
       expect(new Set(Object.values(theme.tile.ink)).size).toBe(4);
       expect(tableSkins[id].felt).toBeTruthy();
       expect(rackSkins[id].body).toBeTruthy();
-      // each design's art, after its board: premium ones with gems and a surface, coin ones without
+      // each design's pictures, from its board: a back, a jack, queen and king, a frame with a hole
       const art = artOf(id)!;
-      expect(art).toBe(ART[id as Exclude<typeof id, 'classic'>]);
-      expect(Boolean(art.gem)).toBe(isPremium(id));
+      const p = pieces[id as Exclude<typeof id, 'classic'>];
+      expect(art.pieces).toBe(p);
+      expect(p.back).toBeTruthy();
+      expect([p.courts[11], p.courts[12], p.courts[13]].every(Boolean)).toBe(true);
+      expect(p.frame.hole.w).toBeGreaterThan(0);
+      expect(p.frame.hole.x + p.frame.hole.w).toBeLessThanOrEqual(p.frame.w);
+      expect(p.frame.hole.y + p.frame.hole.h).toBeLessThanOrEqual(p.frame.h);
+      // premium ones: a ring frame, a surface, a rack with end pieces; coin ones: a band, cloth, caps
+      expect(p.frame.round).toBe(isPremium(id));
       expect(Boolean(art.texture)).toBe(isPremium(id));
       if (art.texture) expect(textures[art.texture]).toBeTruthy();
-      expect(art.frame.shape === 'wreath' || art.frame.shape === 'gemRing' || art.frame.shape === 'thorns').toBe(
-        isPremium(id),
-      );
+      expect(Boolean(p.rackEnd)).toBe(isPremium(id));
+      expect(Boolean(p.cap)).toBe(!isPremium(id));
+      expect(art.rack.kind).toBe(isPremium(id) ? 'premium' : 'coin');
     }
     expect(artOf('classic')).toBeNull();
     expect(isPremium('kosovoDiamond')).toBe(true);
@@ -232,33 +241,49 @@ describe('the designs', () => {
     walk(screen.toJSON());
     expect(paths).toHaveLength(7);
     expect(paths.slice(1)).toEqual([...KOSOVO_STARS]);
-    // every Kosovo piece draws that emblem: the card back, the table and rack, the frame's shield, the bubble
-    const kosovo = ART.kosovoDiamond;
-    expect(kosovo.motif).toBe('kosovo');
-    expect(kosovo.rack.emblem).toBe(true);
-    expect(kosovo.frame.crest).toBe('shield');
-    expect(kosovo.bubble.lead).toBe('kosovo');
-    await render(<Card width={90} themeId="kosovoDiamond" />);
-    const back: string[] = [];
-    const walkBack = (node: unknown): void => {
-      if (!node || typeof node !== 'object') return;
-      if (Array.isArray(node)) return node.forEach(walkBack);
-      const n = node as { props?: { d?: unknown }; children?: unknown };
-      if (typeof n.props?.d === 'string') back.push(n.props.d);
-      walkBack(n.children);
-    };
-    walkBack(screen.toJSON());
-    expect(back).toEqual(expect.arrayContaining([...KOSOVO_STARS]));
-  });
-
-  it("a design's court cards carry its king, queen and jack; Classic keeps its monograms", async () => {
-    for (const rank of [11, 12, 13]) {
-      const { unmount } = await render(<Card id={cardId('clubs', rank)} width={80} themeId="eagleDiamond" />);
-      expect(screen.getByTestId('court-figure')).toBeOnTheScreen();
+    // every Kosovo piece drawn in the game draws that emblem: the chat bubble, the rack, the table
+    // (the pictures from the board, its back, court cards and frame, have it painted in from the flag)
+    const kosovo = artOf('kosovoDiamond')!;
+    expect(kosovo.flag).toBe('kosovo');
+    expect(kosovo.bubble.flag).toBe('kosovo');
+    for (const piece of [
+      <ChatBubble key="bubble" text="Hello" chat="kosovoDiamond" />,
+      <RackBackdrop key="rack" art={kosovo} width={400} height={120} />,
+      <FeltArt key="felt" art={kosovo} size={200} />,
+    ]) {
+      const { unmount } = await render(piece);
+      const drawn: string[] = [];
+      const walkPiece = (node: unknown): void => {
+        if (!node || typeof node !== 'object') return;
+        if (Array.isArray(node)) return node.forEach(walkPiece);
+        const n = node as { props?: { d?: unknown }; children?: unknown };
+        if (typeof n.props?.d === 'string') drawn.push(n.props.d);
+        walkPiece(n.children);
+      };
+      walkPiece(screen.toJSON());
+      expect(drawn).toEqual(expect.arrayContaining([...KOSOVO_STARS]));
       await unmount();
     }
+  });
+
+  it("a design's court cards are its board's jack, queen and king, lettered in the card's suit; Classic keeps its monograms", async () => {
+    for (const [rank, letter] of [
+      [11, 'J'],
+      [12, 'Q'],
+      [13, 'K'],
+    ] as const) {
+      const { unmount } = await render(<Card id={cardId('hearts', rank)} width={80} themeId="eagleDiamond" />);
+      expect(screen.getByTestId('court-picture')).toBeOnTheScreen();
+      expect(screen.getByText(letter)).toBeOnTheScreen();
+      expect(screen.getByText('♥')).toBeOnTheScreen();
+      await unmount();
+    }
+    // a design's back is its board's too
+    const { unmount } = await render(<Card width={80} themeId="eagleDiamond" />);
+    expect(screen.getByTestId('back-eagleDiamond')).toBeOnTheScreen();
+    await unmount();
     await render(<Card id={cardId('clubs', 13)} width={80} />);
-    expect(screen.queryByTestId('court-figure')).toBeNull();
+    expect(screen.queryByTestId('court-picture')).toBeNull();
   });
 
   it('a tile keeps Classic ink unless a design is given, by prop or by the table', async () => {
