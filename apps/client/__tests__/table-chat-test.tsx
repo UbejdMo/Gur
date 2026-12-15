@@ -5,10 +5,16 @@ import { TableChat } from '@/components/TableChat';
 import type { TableLine } from '@/online/connection';
 import { BUBBLE_MS, EMOJIS, isEmoji, tableChatMemory } from '@/online/tableChat';
 
-jest.mock('@/account', () => ({ useAccount: jest.fn(() => ({ profile: null })) }));
-const useAccount = (jest.requireMock('@/account') as { useAccount: jest.Mock }).useAccount;
+jest.mock('@/account', () => ({
+  useAccount: jest.fn(() => ({ profile: null })),
+  useShop: jest.fn(() => ({ loadout: { chat: 'classic' } })),
+}));
+const { useAccount, useShop } = jest.requireMock('@/account') as { useAccount: jest.Mock; useShop: jest.Mock };
 
-beforeEach(() => useAccount.mockReturnValue({ profile: null }));
+beforeEach(() => {
+  useAccount.mockReturnValue({ profile: null });
+  useShop.mockReturnValue({ loadout: { chat: 'classic' } });
+});
 
 /** Ana (you), Ben and Cem in a lobby, and a bot. Each test uses its own code and chat ids: the device's memory is shared. */
 function lobby(code: string, signedIn = false): LobbyState {
@@ -57,6 +63,31 @@ describe('the chat at a table', () => {
     expect(EMOJIS).toHaveLength(12);
     expect(isEmoji('🔥')).toBe(true);
     expect(isEmoji('fire')).toBe(false);
+  });
+
+  it("is drawn in your chat design; each line in its writer's bubble, plain for those without one", async () => {
+    useShop.mockReturnValue({ loadout: { chat: 'kosovoDiamond' } });
+    const { room } = setup('DRESS', []);
+    room.members[1] = {
+      ...room.members[1]!,
+      look: { avatar: null, frame: null, chat: 'infernoOnyx', tiles: null, cards: null, title: 'pro', owner: false },
+    };
+    const chat = [
+      line('DRESS', 1, 'Ana', 0, 'Hello!'),
+      line('DRESS', 2, 'Ben', 1, 'Hi'),
+      line('DRESS', 3, 'Cem', 2, 'Hey'),
+    ];
+    await render(
+      <TableChat lobby={room} chat={chat} onSay={async () => ({ ok: true })} onReport={async () => ({ ok: true })} />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: /^Chat/ }));
+    expect(screen.getByTestId('chat-backdrop')).toBeOnTheScreen();
+    const [mine] = screen.getAllByTestId('chat-mine');
+    expect(within(mine!).getByTestId('speech-kosovoDiamond')).toHaveTextContent('Hello!');
+    const [ben, cem] = screen.getAllByTestId('chat-theirs');
+    expect(within(ben!).getByTestId('speech-infernoOnyx')).toHaveTextContent('Hi');
+    expect(within(cem!).queryByTestId(/^speech-/)).toBeNull();
+    expect(cem).toHaveTextContent('CemHey');
   });
 
   it('a tap on an emoji sends it at once; anything else is typed and sent', async () => {

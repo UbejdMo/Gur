@@ -113,7 +113,8 @@ function TableInRoundDesign({ model, onLeave }: Props) {
   const [confirmLeave, setConfirmLeave] = useState(false);
   const moment = usePishpirikMoment(model, 1800);
   // Your table, in the design you use (Classic until you choose); a player's card, by seat.
-  const tableSkin = tableSkinOf(useShop().loadout.table);
+  const tableDesign = useShop().loadout.table;
+  const tableSkin = tableSkinOf(tableDesign);
   const [cardSeat, setCardSeat] = useState<number | null>(null);
   useTableFeel(model);
   // The deck is cut before every round; against the bots the table waits for it.
@@ -223,7 +224,7 @@ function TableInRoundDesign({ model, onLeave }: Props) {
               <View style={[styles.grain, { borderRadius: radius }]} pointerEvents="none" />
               <View style={[styles.inlay, { borderRadius: radius - rail + 3, backgroundImage: tableSkin.inlay }]}>
                 <View style={[styles.felt, feltStyle(tableSkin), { borderRadius: radius - rail }]}>
-                  <FeltDress skin={tableSkin} size={Math.min(120, H * 0.15)} />
+                  <FeltDress skin={tableSkin} design={tableDesign} size={Math.min(120, H * 0.15)} />
                   <Markings landscape={landscape} />
                   <View style={[styles.feltInner, short && styles.feltInnerShort]}>
                     {landscape ? (

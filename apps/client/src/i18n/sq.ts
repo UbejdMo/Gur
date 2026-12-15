@@ -86,6 +86,7 @@ export const sq: Strings = {
     },
     owned: 'Të miat',
     allItems: 'Të gjitha',
+    tapHint: 'Prek një foto për ta parë të gjithë dizajnin nga afër.',
     ownedHint: 'Çfarë ke. Prek një për ta përdorur.',
     nothingOwned: 'Asgjë e këtij lloji ende. Fito monedha duke luajtur, pastaj zgjidh diçka që të pëlqen.',
     buyFor: (price) => `Bleje për ${price}`,
@@ -142,6 +143,16 @@ export const sq: Strings = {
     ],
     daily: (n, day) => `Bonusi ditor: +${n} monedha (dita ${day} nga 7)`,
     dailyTake: 'Merre',
+  },
+
+  showcase: {
+    open: (name) => `Shiko ${name} nga afër`,
+    cards: 'LETRAT E PISHPIRIKUT',
+    tiles: 'GURËT',
+    frame: 'KORNIZA E AVATARIT',
+    chat: 'FLLUSKA E BISEDËS',
+    table: 'TAVOLINA DHE RAFTI',
+    close: 'Mbyll',
   },
 
   reward: {

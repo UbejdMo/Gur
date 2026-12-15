@@ -4,6 +4,7 @@ import { DragSource } from './DragSource';
 import { Tile } from './Tile';
 import { colors, material, shadow } from '@/theme';
 import { useT } from '@/i18n';
+import { themes, useThemeId } from '@/cosmetics/themes';
 
 type Props = {
   count: number;
@@ -52,6 +53,15 @@ export function MiddlePile({
   const t = useT();
   const stacks = Math.max(1, Math.min(maxStacks, Math.ceil(count / 6)));
   const h = Math.round(tileWidth * 1.4);
+  // The tiles' backs in your tiles' design.
+  const design = useThemeId();
+  const pal = design === 'classic' ? null : themes[design].tile;
+  const back = pal && {
+    backgroundColor: pal.face,
+    backgroundImage: pal.faceImage,
+    borderColor: pal.edge,
+    borderWidth: pal.ring ?? 1,
+  };
   return (
     <View style={[styles.wrap, dense && styles.wrapDense]}>
       <Pressable
@@ -67,7 +77,7 @@ export function MiddlePile({
             <View key={i} style={[styles.stack, { width: tileWidth, height: h + 6 }]}>
               <View style={[styles.layer, { width: tileWidth, height: h, top: 6 }]} />
               <View style={[styles.layer, { width: tileWidth, height: h, top: 3 }]} />
-              <View style={[styles.back, { width: tileWidth, height: h }]} />
+              <View style={[styles.back, { width: tileWidth, height: h }, back]} />
             </View>
           );
           // The stack beside the indicator is the one you draw from: it can be dragged to the rack.

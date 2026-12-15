@@ -34,6 +34,8 @@ const friendsWith = (a, b) =>
     (f) => f.accepted && ((f.requester === a && f.addressee === b) || (f.requester === b && f.addressee === a)),
   );
 let players = 0;
+/** FAKE_OWNERS=1 makes every player an owner (#owner: every design), to look at the premium designs. */
+const OWNERS = process.env.FAKE_OWNERS === '1';
 /** Each player's coins, items and what they use (the shop). */
 const wallets = new Map();
 const walletOf = (id) => {
@@ -451,7 +453,7 @@ const server = createServer((request, response) => {
         case 'my_shop':
           return send(response, 200, {
             coins: w.coins,
-            owner: false,
+            owner: OWNERS,
             owned: [...w.owned],
             loadout: w.loadout,
             dailyStreak: 0,
@@ -474,7 +476,7 @@ const server = createServer((request, response) => {
           return send(response, 200, 'ok');
         }
         case 'use_item': {
-          if (args.design !== 'classic' && !w.owned.has(`${args.kind}:${args.design}`))
+          if (!OWNERS && args.design !== 'classic' && !w.owned.has(`${args.kind}:${args.design}`))
             return send(response, 200, false);
           w.loadout[args.kind] = args.design;
           return send(response, 200, true);

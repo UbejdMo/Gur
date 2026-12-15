@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import type React from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import type { Ack } from '@gur/server/protocol';
-import { useAccount } from '@/account';
+import { useAccount, useShop } from '@/account';
+import { ChatBackdrop, artOf } from '@/cosmetics/designArt';
+import { ChatBubble } from './SpeechBubble';
 import { REPORT_REASONS } from '@/account/messages';
 import type { ReportReason } from '@/account/messages';
 import type { TableLine } from '@/online/connection';
@@ -66,6 +68,8 @@ function ChatPanel({ lobby, chat, onSay, onReport }: Omit<Props, 'small'>) {
   const low = screen.height < 520;
   const { profile } = useAccount();
   const { lines, muted } = useTableChat(lobby, chat);
+  const myChat = useShop().loadout.chat;
+  const backdrop = artOf(myChat);
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -154,8 +158,7 @@ function ChatPanel({ lobby, chat, onSay, onReport }: Omit<Props, 'small'>) {
         />
       ) : (
         <>
-          <ScrollView
-            ref={list}
+          <View
             style={[
               styles.lines,
               {
@@ -164,22 +167,48 @@ function ChatPanel({ lobby, chat, onSay, onReport }: Omit<Props, 'small'>) {
                   : Math.max(90, Math.min(260, screen.height - 420)),
               },
             ]}
-            contentContainerStyle={styles.linesInner}
-            onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })}
-            testID="chat-lines"
           >
-            {lines.length === 0 && <Text style={styles.empty}>{t.chat.nothing}</Text>}
-            {lines.map((line) => (
-              <View key={line.id} style={styles.line} testID={line.from === mine ? 'chat-mine' : 'chat-theirs'}>
-                <Text style={[styles.lineName, { color: avatarColor(line.seat) }]}>
-                  {line.from === mine ? t.common.you : line.name}
-                </Text>
-                <Text style={[styles.lineText, isEmoji(line.text) && styles.lineEmoji]} selectable>
-                  {line.text}
-                </Text>
-              </View>
-            ))}
-          </ScrollView>
+            {/* the chat's background in your chat design */}
+            {backdrop && <ChatBackdrop art={backdrop} />}
+            <ScrollView
+              ref={list}
+              style={styles.linesScroll}
+              contentContainerStyle={styles.linesInner}
+              onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })}
+              testID="chat-lines"
+            >
+              {lines.length === 0 && <Text style={styles.empty}>{t.chat.nothing}</Text>}
+              {lines.map((line) => {
+                const own = line.from === mine;
+                // A line in its writer's chat bubble (yours from this device), as everyone sees it.
+                const design = own ? myChat : lobby.members[line.seat]?.look?.chat;
+                if (artOf(design)) {
+                  return (
+                    <View
+                      key={line.id}
+                      style={[styles.bubbleLine, own && styles.bubbleLineMine]}
+                      testID={own ? 'chat-mine' : 'chat-theirs'}
+                    >
+                      <Text style={[styles.lineName, { color: avatarColor(line.seat) }]}>
+                        {own ? t.common.you : line.name}
+                      </Text>
+                      <ChatBubble text={line.text} chat={design} />
+                    </View>
+                  );
+                }
+                return (
+                  <View key={line.id} style={styles.line} testID={own ? 'chat-mine' : 'chat-theirs'}>
+                    <Text style={[styles.lineName, { color: avatarColor(line.seat) }]}>
+                      {own ? t.common.you : line.name}
+                    </Text>
+                    <Text style={[styles.lineText, isEmoji(line.text) && styles.lineEmoji]} selectable>
+                      {line.text}
+                    </Text>
+                  </View>
+                );
+              })}
+            </ScrollView>
+          </View>
 
           <View style={styles.emojis} accessibilityLabel={t.chat.emojis}>
             {EMOJIS.map((emoji) => (
@@ -351,7 +380,10 @@ const styles = StyleSheet.create({
   playerName: { flex: 1, color: colors.text, fontSize: 14, fontWeight: '700' },
   small: { paddingVertical: 4, paddingHorizontal: 10, borderRadius: 12, borderWidth: 1, borderColor: colors.textMuted },
   smallText: { color: colors.text, fontSize: 12, fontWeight: '700' },
-  lines: { backgroundColor: colors.table, borderRadius: 12 },
+  lines: { backgroundColor: colors.table, borderRadius: 12, overflow: 'hidden' },
+  linesScroll: { flex: 1 },
+  bubbleLine: { alignItems: 'flex-start', gap: 2, paddingBottom: 6 },
+  bubbleLineMine: { alignItems: 'flex-end' },
   linesInner: { padding: 10, gap: 6, flexGrow: 1, justifyContent: 'flex-end' },
   empty: { color: colors.textMuted, fontSize: 13, textAlign: 'center' },
   line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: 6 },

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tileId } from '@gur/engine';
 import { cardId } from '@gur/pishpirik';
@@ -14,8 +14,9 @@ import { ChatBubble } from '@/components/SpeechBubble';
 import { Tile } from '@/components/Tile';
 import { TopBar } from '@/components/TopBar';
 import { AVATAR_IDS, avatarImages, isAvatarId } from '@/cosmetics/skins';
-import { COIN_DESIGNS, PREMIUM_DESIGNS, isThemeId } from '@/cosmetics/themes';
+import { COIN_DESIGNS, PREMIUM_DESIGNS, isPremium, isThemeId } from '@/cosmetics/themes';
 import type { ThemeId } from '@/cosmetics/themes';
+import { Showcase } from '@/cosmetics/Showcase';
 import { useT } from '@/i18n';
 import { Card } from '@/pishpirik/Card';
 import { brassButton, colors, leatherButton, leatherPanel, material, room, serif, shadow } from '@/theme';
@@ -93,6 +94,9 @@ export default function ShopScreen() {
   const [ownedOnly, setOwnedOnly] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null);
+  // A design seen up close, as on its board (also from an address: /shop?preview=kosovoDiamond).
+  const asked = useLocalSearchParams<{ preview?: string }>().preview;
+  const [preview, setPreview] = useState<ThemeId | null>(isThemeId(asked) && asked !== 'classic' ? asked : null);
   const signedIn = Boolean(profile);
   const space = Math.min(screen.width, 1000) - insets.left - insets.right - 32;
   const columns = space >= 760 ? 4 : space >= 540 ? 3 : 2;
@@ -142,193 +146,230 @@ export default function ShopScreen() {
       : null;
 
   return (
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={[
-        styles.content,
-        {
-          paddingTop: 12 + insets.top,
-          paddingBottom: 28 + insets.bottom,
-          paddingLeft: 16 + insets.left,
-          paddingRight: 16 + insets.right,
-        },
-      ]}
-    >
-      <TopBar onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
-      <View style={styles.head}>
-        <Text style={styles.title} accessibilityRole="header">
-          {t.shop.title}
-        </Text>
-        {signedIn && (
-          <View style={styles.balance} testID="shop-coins">
-            <CoinIcon size={22} />
-            <Text style={styles.balanceText}>{t.shop.coins(mine.coins)}</Text>
+    <View style={styles.screen}>
+      <ScrollView
+        style={styles.screen}
+        contentContainerStyle={[
+          styles.content,
+          {
+            paddingTop: 12 + insets.top,
+            paddingBottom: 28 + insets.bottom,
+            paddingLeft: 16 + insets.left,
+            paddingRight: 16 + insets.right,
+          },
+        ]}
+      >
+        <TopBar onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+        <View style={styles.head}>
+          <Text style={styles.title} accessibilityRole="header">
+            {t.shop.title}
+          </Text>
+          {signedIn && (
+            <View style={styles.balance} testID="shop-coins">
+              <CoinIcon size={22} />
+              <Text style={styles.balanceText}>{t.shop.coins(mine.coins)}</Text>
+            </View>
+          )}
+        </View>
+        {!signedIn && available && (
+          <View style={styles.note}>
+            <Text style={styles.noteText}>{t.shop.guest}</Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => void account.signIn(typeof window === 'undefined' ? '' : window.location.href)}
+              style={({ pressed }) => [styles.brass, pressed && styles.pressed]}
+            >
+              <Text style={styles.brassText}>{t.shop.signIn}</Text>
+            </Pressable>
           </View>
         )}
-      </View>
-      {!signedIn && available && (
-        <View style={styles.note}>
-          <Text style={styles.noteText}>{t.shop.guest}</Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => void account.signIn(typeof window === 'undefined' ? '' : window.location.href)}
-            style={({ pressed }) => [styles.brass, pressed && styles.pressed]}
-          >
-            <Text style={styles.brassText}>{t.shop.signIn}</Text>
-          </Pressable>
-        </View>
-      )}
-      {mine.owner && (
-        <Text style={styles.ownerNote} testID="owner-note">
-          #owner · {t.shop.owner}
-        </Text>
-      )}
+        {mine.owner && (
+          <Text style={styles.ownerNote} testID="owner-note">
+            #owner · {t.shop.owner}
+          </Text>
+        )}
 
-      <View style={styles.switch} accessibilityRole="tablist">
-        {[false, true].map((owned) => (
-          <Pressable
-            key={String(owned)}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: ownedOnly === owned }}
-            onPress={() => setOwnedOnly(owned)}
-            style={[styles.switchButton, ownedOnly === owned ? styles.brass : styles.leather]}
-            testID={owned ? 'shop-owned' : 'shop-all'}
-          >
-            <Text style={ownedOnly === owned ? styles.brassText : styles.leatherText}>
-              {owned ? t.shop.owned : t.shop.allItems}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-
-      <ScrollView
-        horizontal
-        style={styles.tabsBox}
-        contentContainerStyle={styles.tabs}
-        showsHorizontalScrollIndicator={false}
-      >
-        {TABS.map((k) => (
-          <Pressable
-            key={k}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: tab === k }}
-            onPress={() => setTab(k)}
-            style={[styles.tab, tab === k && styles.tabOn]}
-            testID={`shop-tab-${k}`}
-          >
-            <Text style={[styles.tabText, tab === k && styles.tabTextOn]}>{t.shop.tabs[k]}</Text>
-          </Pressable>
-        ))}
-      </ScrollView>
-
-      {ownedOnly && <Text style={styles.hint}>{t.shop.ownedHint}</Text>}
-      {notice && (
-        <Text
-          style={[styles.notice, notice.error && styles.noticeError]}
-          testID="shop-notice"
-          accessibilityLiveRegion="polite"
-        >
-          {notice.text}
-        </Text>
-      )}
-
-      <View style={styles.grid}>
-        {[...(classic ? [classic] : []), ...shown].map((item) => {
-          const mineToo = item.design === 'classic' || owns(item);
-          const used = inUse(item);
-          const premium = item.euroCents !== null;
-          const label = item.kind === 'avatar' && item.design === 'classic' ? t.shop.yourPicture : nameOf(item.design);
-          return (
-            <View
-              key={item.id}
-              style={[styles.item, { width: cardW }, premium && styles.itemPremium]}
-              testID={`shop-item-${item.id}`}
-              accessibilityLabel={t.shop.item(label, t.shop.tabs[item.kind === 'set' ? 'sets' : item.kind]!)}
+        <View style={styles.switch} accessibilityRole="tablist">
+          {[false, true].map((owned) => (
+            <Pressable
+              key={String(owned)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: ownedOnly === owned }}
+              onPress={() => setOwnedOnly(owned)}
+              style={[styles.switchButton, ownedOnly === owned ? styles.brass : styles.leather]}
+              testID={owned ? 'shop-owned' : 'shop-all'}
             >
-              {premium && (
-                <View style={styles.ribbon}>
-                  <Text style={styles.ribbonText}>{t.shop.premium}</Text>
-                </View>
-              )}
-              <Preview item={item} width={cardW - 20} />
-              <Text style={styles.itemName} numberOfLines={2}>
-                {label}
+              <Text style={ownedOnly === owned ? styles.brassText : styles.leatherText}>
+                {owned ? t.shop.owned : t.shop.allItems}
               </Text>
-              {item.kind === 'set' && (
-                <Text style={styles.itemNote} numberOfLines={2}>
-                  {item.design === 'allPremium' ? t.shop.allPremiumContents : t.shop.setContents}
-                </Text>
-              )}
-              {!mineToo && (
-                <View style={styles.price}>
-                  {item.coins !== null ? (
-                    <>
-                      <CoinIcon size={16} />
-                      <Text style={styles.priceText}>{item.coins.toLocaleString()}</Text>
-                    </>
-                  ) : (
-                    <Text style={styles.priceText}>{t.shop.euro(item.euroCents ?? 0)}</Text>
-                  )}
-                </View>
-              )}
-              {mineToo ? (
-                used ? (
-                  <View style={[styles.action, styles.inUse]}>
-                    <Text style={styles.inUseText}>{t.shop.inUse}</Text>
+            </Pressable>
+          ))}
+        </View>
+
+        <ScrollView
+          horizontal
+          style={styles.tabsBox}
+          contentContainerStyle={styles.tabs}
+          showsHorizontalScrollIndicator={false}
+        >
+          {TABS.map((k) => (
+            <Pressable
+              key={k}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: tab === k }}
+              onPress={() => setTab(k)}
+              style={[styles.tab, tab === k && styles.tabOn]}
+              testID={`shop-tab-${k}`}
+            >
+              <Text style={[styles.tabText, tab === k && styles.tabTextOn]}>{t.shop.tabs[k]}</Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+
+        <Text style={styles.hint}>{ownedOnly ? t.shop.ownedHint : t.shop.tapHint}</Text>
+        {notice && (
+          <Text
+            style={[styles.notice, notice.error && styles.noticeError]}
+            testID="shop-notice"
+            accessibilityLiveRegion="polite"
+          >
+            {notice.text}
+          </Text>
+        )}
+
+        <View style={styles.grid}>
+          {[...(classic ? [classic] : []), ...shown].map((item) => {
+            const mineToo = item.design === 'classic' || owns(item);
+            const used = inUse(item);
+            const premium = item.euroCents !== null;
+            const label =
+              item.kind === 'avatar' && item.design === 'classic' ? t.shop.yourPicture : nameOf(item.design);
+            return (
+              <View
+                key={item.id}
+                style={[styles.item, { width: cardW }, premium && styles.itemPremium]}
+                testID={`shop-item-${item.id}`}
+                accessibilityLabel={t.shop.item(label, t.shop.tabs[item.kind === 'set' ? 'sets' : item.kind]!)}
+              >
+                {premium && (
+                  <View style={styles.ribbon}>
+                    <Text style={styles.ribbonText}>{t.shop.premium}</Text>
                   </View>
-                ) : item.design === 'allPremium' ? (
-                  <View style={[styles.action, styles.inUse]}>
-                    <Text style={styles.inUseText}>{t.shop.ownedBadge}</Text>
+                )}
+                {isThemeId(item.design) && item.design !== 'classic' ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t.showcase.open(label)}
+                    onPress={() => setPreview(item.design as ThemeId)}
+                    style={({ pressed }) => pressed && styles.pressed}
+                  >
+                    <Preview item={item} width={cardW - 20} />
+                  </Pressable>
+                ) : (
+                  <Preview item={item} width={cardW - 20} />
+                )}
+                <Text style={styles.itemName} numberOfLines={2}>
+                  {label}
+                </Text>
+                {item.kind === 'set' && (
+                  <Text style={styles.itemNote} numberOfLines={2}>
+                    {item.design === 'allPremium' ? t.shop.allPremiumContents : t.shop.setContents}
+                  </Text>
+                )}
+                {!mineToo && (
+                  <View style={styles.price}>
+                    {item.coins !== null ? (
+                      <>
+                        <CoinIcon size={16} />
+                        <Text style={styles.priceText}>{item.coins.toLocaleString()}</Text>
+                      </>
+                    ) : (
+                      <Text style={styles.priceText}>{t.shop.euro(item.euroCents ?? 0)}</Text>
+                    )}
+                  </View>
+                )}
+                {mineToo ? (
+                  used ? (
+                    <View style={[styles.action, styles.inUse]}>
+                      <Text style={styles.inUseText}>{t.shop.inUse}</Text>
+                    </View>
+                  ) : item.design === 'allPremium' ? (
+                    <View style={[styles.action, styles.inUse]}>
+                      <Text style={styles.inUseText}>{t.shop.ownedBadge}</Text>
+                    </View>
+                  ) : (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`${t.shop.use}: ${label}`}
+                      disabled={busy !== null || !signedIn}
+                      onPress={() => void wear(item)}
+                      style={({ pressed }) => [styles.action, styles.brass, pressed && styles.pressed]}
+                    >
+                      <Text style={styles.brassText}>{t.shop.use}</Text>
+                    </Pressable>
+                  )
+                ) : premium ? (
+                  <View style={[styles.action, styles.leather]}>
+                    <Text style={styles.leatherText}>{t.shop.soon}</Text>
                   </View>
                 ) : (
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={`${t.shop.use}: ${label}`}
+                    accessibilityLabel={`${t.shop.buyFor(t.shop.coins(item.coins ?? 0))}: ${label}`}
                     disabled={busy !== null || !signedIn}
-                    onPress={() => void wear(item)}
-                    style={({ pressed }) => [styles.action, styles.brass, pressed && styles.pressed]}
+                    onPress={() => void buy(item)}
+                    style={({ pressed }) => [
+                      styles.action,
+                      styles.brass,
+                      (!signedIn || busy !== null) && styles.dim,
+                      pressed && styles.pressed,
+                    ]}
                   >
-                    <Text style={styles.brassText}>{t.shop.use}</Text>
+                    <Text style={styles.brassText}>
+                      {signedIn ? t.shop.buyFor((item.coins ?? 0).toLocaleString()) : t.shop.signIn}
+                    </Text>
                   </Pressable>
-                )
-              ) : premium ? (
-                <View style={[styles.action, styles.leather]}>
-                  <Text style={styles.leatherText}>{t.shop.soon}</Text>
-                </View>
-              ) : (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`${t.shop.buyFor(t.shop.coins(item.coins ?? 0))}: ${label}`}
-                  disabled={busy !== null || !signedIn}
-                  onPress={() => void buy(item)}
-                  style={({ pressed }) => [
-                    styles.action,
-                    styles.brass,
-                    (!signedIn || busy !== null) && styles.dim,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <Text style={styles.brassText}>
-                    {signedIn ? t.shop.buyFor((item.coins ?? 0).toLocaleString()) : t.shop.signIn}
-                  </Text>
-                </Pressable>
-              )}
-            </View>
-          );
-        })}
-      </View>
-      {ownedOnly && shown.length === 0 && tab === 'sets' && <Text style={styles.hint}>{t.shop.nothingOwned}</Text>}
+                )}
+              </View>
+            );
+          })}
+        </View>
+        {ownedOnly && shown.length === 0 && tab === 'sets' && <Text style={styles.hint}>{t.shop.nothingOwned}</Text>}
 
-      <View style={styles.earn}>
-        <Text style={styles.earnTitle}>{t.shop.earnTitle}</Text>
-        {t.shop.earn.map((line) => (
-          <Text key={line} style={styles.earnLine}>
-            • {line}
-          </Text>
-        ))}
-        <Text style={styles.earnLine}>{t.shop.soonMoney}</Text>
-      </View>
-    </ScrollView>
+        <View style={styles.earn}>
+          <Text style={styles.earnTitle}>{t.shop.earnTitle}</Text>
+          {t.shop.earn.map((line) => (
+            <Text key={line} style={styles.earnLine}>
+              • {line}
+            </Text>
+          ))}
+          <Text style={styles.earnLine}>{t.shop.soonMoney}</Text>
+        </View>
+      </ScrollView>
+      {preview && (
+        <View style={styles.sheetBack} testID="design-showcase">
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setPreview(null)}
+            accessibilityLabel={t.showcase.close}
+          />
+          <ScrollView style={styles.sheet} contentContainerStyle={styles.sheetContent}>
+            <Text style={styles.sheetTitle} accessibilityRole="header">
+              {nameOf(preview)}
+            </Text>
+            {isPremium(preview) && <Text style={styles.sheetPremium}>{t.shop.premium}</Text>}
+            <Showcase design={preview} width={Math.min(screen.width - 32, 640)} />
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setPreview(null)}
+              style={({ pressed }) => [styles.brass, styles.sheetClose, pressed && styles.pressed]}
+            >
+              <Text style={styles.brassText}>{t.showcase.close}</Text>
+            </Pressable>
+          </ScrollView>
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -543,6 +584,26 @@ const styles = StyleSheet.create({
   inUseText: { color: colors.accentLight, fontWeight: '800', fontSize: 14 },
   dim: { opacity: 0.6 },
   pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
+  sheetBack: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(8, 6, 4, 0.88)',
+    alignItems: 'center',
+    padding: 12,
+    zIndex: 50,
+  },
+  sheet: { width: '100%', maxWidth: 680 },
+  sheetContent: {
+    ...leatherPanel,
+    borderRadius: 20,
+    padding: 16,
+    gap: 10,
+    alignItems: 'center',
+    borderColor: 'rgba(226, 190, 106, 0.6)',
+    borderWidth: 1,
+  },
+  sheetTitle: { color: colors.accentLight, fontFamily: serif, fontSize: 26, fontWeight: '700', textAlign: 'center' },
+  sheetPremium: { color: '#E2BE6A', fontSize: 12, fontWeight: '900', letterSpacing: 2, textTransform: 'uppercase' },
+  sheetClose: { marginTop: 6, paddingHorizontal: 30 },
   earn: { ...leatherPanel, borderRadius: 16, padding: 16, gap: 6, maxWidth: 640, width: '100%', ...shadow },
   earnTitle: { color: colors.accentLight, fontSize: 18, fontWeight: '700', fontFamily: serif },
   earnLine: { color: colors.text, fontSize: 13, lineHeight: 19 },

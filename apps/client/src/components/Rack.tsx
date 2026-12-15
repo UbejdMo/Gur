@@ -11,6 +11,7 @@ import { MAX_COLS, MIN_COLS, ROWS, colsOf } from '@/game/rackLayout';
 import type { Layout, Side } from '@/game/rackLayout';
 import { colors, material } from '@/theme';
 import type { RackSkin } from '@/cosmetics/skins';
+import { RackBackdrop, RackCrest, RackTrim, artOf } from '@/cosmetics/designArt';
 import { useT } from '@/i18n';
 
 /** Padding at each end of the rack: room for the bolts. */
@@ -26,6 +27,8 @@ const PLANK_BOTTOM = 5 + 4; // padding + dark edge
 type Props = {
   /** The rack's design (yours); Classic walnut if left out. */
   skin?: RackSkin;
+  /** Its design's id, for its art (caps, gems, surface); Classic if left out. */
+  design?: string;
   layout: Layout;
   joker: Joker;
   aceHigh: boolean;
@@ -62,6 +65,7 @@ export type RackHandle = {
  */
 export function Rack({
   skin,
+  design,
   layout,
   joker,
   aceHigh,
@@ -84,6 +88,8 @@ export function Rack({
   const [pan] = useState(() => new Animated.ValueXY());
   // A sensible phone width until the real width is known.
   const [measured, setMeasured] = useState<number | null>(null);
+  const [rackHeight, setRackHeight] = useState(0);
+  const art = artOf(design);
   const rackRef = useRef<ComponentRef<typeof View>>(null);
 
   // Tiles are as big as the screen's height allows; the rack then has as many columns as fit
@@ -165,8 +171,17 @@ export function Rack({
         skin && { backgroundColor: skin.body, backgroundImage: skin.bodyImage, borderBottomColor: skin.edge },
       ]}
       testID="rack"
-      onLayout={(e: LayoutChangeEvent) => setMeasured(e.nativeEvent.layout.width)}
+      onLayout={(e: LayoutChangeEvent) => {
+        setMeasured(e.nativeEvent.layout.width);
+        setRackHeight(e.nativeEvent.layout.height);
+      }}
     >
+      {art && rackHeight > 0 && measured !== null && <RackBackdrop art={art} width={measured} height={rackHeight} />}
+      {art?.rack.crest && (
+        <View style={styles.crest} pointerEvents="none">
+          <RackCrest art={art} size={22} />
+        </View>
+      )}
       {avail > 0 &&
         rows.map((cells, r) => (
           <View
@@ -174,6 +189,8 @@ export function Rack({
             style={[
               styles.plank,
               skin && { backgroundColor: skin.plank, backgroundImage: skin.plankImage, borderBottomColor: skin.line },
+              // On a premium surface the rows are a dark glass, so the marble shows through.
+              art?.texture && styles.glassPlank,
               dragging !== null && cells.includes(dragging) && styles.liftedRow,
             ]}
             testID="rack-row"
@@ -245,6 +262,7 @@ export function Rack({
             </View>
           </View>
         ))}
+      {art && rackHeight > 0 && measured !== null && <RackTrim art={art} width={measured} height={rackHeight} />}
     </View>
   );
 }
@@ -343,4 +361,10 @@ const styles = StyleSheet.create({
   // (a browser would send one, because the tile is still under the pointer, and select it).
   dragging: { zIndex: 10, elevation: 10, opacity: 0.9, pointerEvents: 'none' },
   liftedRow: { zIndex: 10, elevation: 10 },
+  glassPlank: {
+    backgroundColor: 'rgba(0, 0, 0, 0.38)',
+    backgroundImage:
+      'linear-gradient(180deg, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0.25) 40%, rgba(0, 0, 0, 0.3) 100%)',
+  },
+  crest: { position: 'absolute', top: -20, left: 0, right: 0, alignItems: 'center', zIndex: 2 },
 });
