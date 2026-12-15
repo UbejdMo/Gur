@@ -87,6 +87,7 @@ export const en = {
     } as Record<string, string>,
     owned: 'Owned',
     allItems: 'All items',
+    tapHint: 'Tap a picture to see the whole design up close.',
     ownedHint: 'What you own. Tap one to use it.',
     nothingOwned: 'Nothing of this kind yet. Earn coins by playing, then pick something you like.',
     buyFor: (price: string) => `Buy for ${price}`,
@@ -143,6 +144,16 @@ export const en = {
     ],
     daily: (n: number, day: number) => `Daily bonus: +${n} coins (day ${day} of 7)`,
     dailyTake: 'Take it',
+  },
+
+  showcase: {
+    open: (name: string) => `See ${name} up close`,
+    cards: 'PISHPIRIK CARDS',
+    tiles: 'GUR TILES',
+    frame: 'AVATAR FRAME',
+    chat: 'CHAT BUBBLE',
+    table: 'TABLE AND RACK',
+    close: 'Close',
   },
 
   reward: {

@@ -2,9 +2,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { BUBBLE_MS, isEmoji } from '@/online/tableChat';
 import { colors } from '@/theme';
-import { Mark } from '@/cosmetics/CardBacks';
-import { chatSkins } from '@/cosmetics/skins';
-import { isThemeId } from '@/cosmetics/themes';
+import { BubbleIcon, artOf } from '@/cosmetics/designArt';
 
 type Props = {
   text: string;
@@ -37,32 +35,51 @@ export function SpeechBubble({ text, below, chat }: Props) {
   );
 }
 
-/** The bubble itself, in a chat design (Classic when left out): at a table, and in the shop. */
+/**
+ * The bubble itself, in a chat design (Classic when left out): at a table, and in the shop. A
+ * design's bubble has its colours and border, a glow, a tail, and its emblems inside, after its
+ * design board.
+ */
 export function ChatBubble({ text, chat }: { text: string; chat?: string | null }) {
   const emoji = isEmoji(text);
-  const skin = isThemeId(chat) && chat !== 'classic' ? chatSkins[chat] : null;
+  const art = artOf(chat);
+  if (!art) {
+    return (
+      <View style={[styles.bubble, emoji && styles.bubbleEmoji]}>
+        <Text style={[styles.text, emoji && styles.emoji]} numberOfLines={2}>
+          {text}
+        </Text>
+      </View>
+    );
+  }
+  const b = art.bubble;
+  const face = {
+    backgroundColor: b.fill,
+    backgroundImage: `linear-gradient(160deg, ${b.fill} 0%, ${b.fill2} 100%)`,
+    borderColor: b.border,
+  };
   return (
-    <View
-      style={[
-        styles.bubble,
-        emoji && styles.bubbleEmoji,
-        skin && {
-          backgroundColor: skin.bubble,
-          backgroundImage: skin.bubbleImage ?? undefined,
-          borderColor: skin.border,
-          boxShadow: skin.glow ? `0px 0px 12px ${skin.glow}` : undefined,
-        },
-      ]}
-      testID={skin ? `speech-${chat}` : undefined}
-    >
-      {skin?.mark && !emoji && (
-        <View style={styles.mark}>
-          <Mark mark={skin.mark.mark} size={16} color={skin.mark.color} accent={skin.mark.accent} />
-        </View>
-      )}
-      <Text style={[styles.text, emoji && styles.emoji, skin && { color: skin.text }]} numberOfLines={2}>
-        {text}
-      </Text>
+    <View style={styles.designed} testID={`speech-${chat}`}>
+      <View
+        style={[
+          styles.bubble,
+          styles.bubbleDesigned,
+          emoji && styles.bubbleEmoji,
+          face,
+          { boxShadow: b.glow ? `0px 0px 14px ${b.glow}, 0px 3px 8px rgba(0, 0, 0, 0.45)` : undefined },
+        ]}
+      >
+        {b.lead && !emoji && <BubbleIcon art={art} which={b.lead} size={18} />}
+        <Text
+          style={[styles.text, emoji && styles.emoji, { color: b.text }, b.italic && !emoji && styles.italic]}
+          numberOfLines={2}
+        >
+          {text}
+        </Text>
+        {b.end && !emoji && <BubbleIcon art={art} which={b.end} size={16} />}
+      </View>
+      {/* the tail, under the bubble's start */}
+      <View style={[face, styles.tail, { backgroundColor: b.fill2 }]} />
     </View>
   );
 }
@@ -85,7 +102,22 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 3 },
   },
   bubbleEmoji: { paddingVertical: 2, paddingHorizontal: 8 },
-  mark: { position: 'absolute', left: -8, top: -8 },
+  designed: { alignSelf: 'flex-start' },
+  bubbleDesigned: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 2, paddingHorizontal: 12 },
+  italic: { fontStyle: 'italic', fontFamily: 'Georgia, "Times New Roman", serif' },
+  tail: {
+    position: 'absolute',
+    bottom: -5,
+    left: 14,
+    width: 11,
+    height: 11,
+    borderRightWidth: 2,
+    borderBottomWidth: 2,
+    borderTopWidth: 0,
+    borderLeftWidth: 0,
+    transform: [{ rotate: '45deg' }],
+    backgroundImage: 'none',
+  },
   text: { color: '#1B1B1B', fontSize: 14, fontWeight: '700', textAlign: 'center' },
   emoji: { fontSize: 28, lineHeight: 34 },
 });

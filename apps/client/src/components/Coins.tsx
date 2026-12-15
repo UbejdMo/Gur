@@ -8,7 +8,7 @@ import { colors, leatherButton } from '@/theme';
 /** A gold coin with a star struck in it. */
 export function CoinIcon({ size = 18 }: { size?: number }) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 40 40" accessibilityElementsHidden importantForAccessibility="no">
+    <Svg width={size} height={size} viewBox="0 0 40 40" aria-hidden>
       <Circle cx={20} cy={20} r={19} fill="#B8862C" />
       <Circle cx={20} cy={19} r={17} fill="#F2CF6A" />
       <Circle cx={20} cy={19} r={13} fill="none" stroke="#C8962E" strokeWidth={2} />

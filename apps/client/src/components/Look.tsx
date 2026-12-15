@@ -1,11 +1,9 @@
 import type { ReactNode } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import type { ImageSourcePropType } from 'react-native';
-import Svg, { Polygon } from 'react-native-svg';
 import type { SeatLook } from '@gur/server/protocol';
-import { Mark } from '@/cosmetics/CardBacks';
-import { avatarImages, frameSkins, isAvatarId } from '@/cosmetics/skins';
-import { isThemeId } from '@/cosmetics/themes';
+import { FrameArt, artOf, frameRadius } from '@/cosmetics/designArt';
+import { avatarImages, isAvatarId } from '@/cosmetics/skins';
 import { useT } from '@/i18n';
 import { colors, material, serif } from '@/theme';
 
@@ -30,62 +28,31 @@ export function pictureOf(
 export function Framed({
   frame,
   size,
-  radius,
   children,
 }: {
   frame: string | null | undefined;
   size: number;
-  radius: number;
+  /** The picture's own corner (unused inside a frame: the frame decides the shape). */
+  radius?: number;
   children: ReactNode;
 }) {
-  const skin = isThemeId(frame) ? frameSkins[frame] : null;
-  if (!skin) return <>{children}</>;
-  const ring = Math.max(2, Math.round(size * 0.11));
-  const crest = Math.max(12, Math.round(size * 0.4));
+  const art = artOf(frame);
+  if (!art) return <>{children}</>;
+  const radius = frameRadius(art, size);
   return (
     <View style={{ width: size, height: size }} testID={`frame-${frame}`}>
       <View
-        style={[
-          styles.ring,
-          {
-            top: -ring,
-            left: -ring,
-            right: -ring,
-            bottom: -ring,
-            borderRadius: radius + ring,
-            backgroundImage: skin.ring,
-            borderColor: skin.edge,
-            boxShadow: skin.glow ? `0px 0px ${Math.round(size * 0.22)}px ${skin.glow}` : undefined,
-          },
-        ]}
-        pointerEvents="none"
-      />
-      <View style={{ width: size, height: size, borderRadius: radius, overflow: 'hidden' }}>{children}</View>
-      {skin.crest && (
-        <View
-          style={[styles.crest, { top: -ring - crest * 0.55, left: (size - crest) / 2, width: crest, height: crest }]}
-          pointerEvents="none"
-        >
-          {skin.crest.mark === 'gem' ? (
-            <Svg width={crest} height={crest} viewBox="-50 -50 100 100">
-              <Polygon points="0,-46 34,0 0,46 -34,0" fill={skin.crest.color} stroke="#3A2A0E" strokeWidth={5} />
-              <Polygon points="0,-46 34,0 0,-6" fill={skin.crest.accent} opacity={0.75} />
-            </Svg>
-          ) : (
-            <View
-              style={[
-                styles.crestPlate,
-                { borderRadius: crest / 2 },
-                skin.crest.plate
-                  ? { backgroundImage: 'none', backgroundColor: skin.crest.plate, borderColor: '#D9B45A' }
-                  : null,
-              ]}
-            >
-              <Mark mark={skin.crest.mark} size={crest * 0.74} color={skin.crest.color} accent={skin.crest.accent} />
-            </View>
-          )}
-        </View>
-      )}
+        style={{
+          width: size,
+          height: size,
+          borderRadius: radius,
+          overflow: 'hidden',
+          boxShadow: art.frame.glow ? `0px 0px ${Math.round(size * 0.35)}px ${art.frame.glow}` : undefined,
+        }}
+      >
+        {children}
+      </View>
+      <FrameArt art={art} size={size} />
     </View>
   );
 }
@@ -146,17 +113,6 @@ export function Picture({
 }
 
 const styles = StyleSheet.create({
-  ring: { position: 'absolute', borderWidth: 1 },
-  crest: { position: 'absolute', alignItems: 'center', justifyContent: 'center', zIndex: 2 },
-  crestPlate: {
-    width: '100%',
-    height: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundImage: material.brass,
-    borderWidth: 1,
-    borderColor: 'rgba(0, 0, 0, 0.5)',
-  },
   titleLine: { flexDirection: 'row', alignItems: 'center', gap: 4, flexWrap: 'wrap' },
   title: { color: colors.accent, fontSize: 11, fontWeight: '800', fontFamily: serif, letterSpacing: 0.3 },
   titleSmall: { fontSize: 10 },

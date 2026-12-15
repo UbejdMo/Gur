@@ -7,6 +7,8 @@ import { usePT } from './strings';
 import { ThemedBack } from '@/cosmetics/CardBacks';
 import { themes, useThemeId } from '@/cosmetics/themes';
 import type { CardPalette, ThemeId } from '@/cosmetics/themes';
+import { artOf } from '@/cosmetics/designArt';
+import { CourtFigure } from '@/cosmetics/court';
 import type { PishpirikStrings } from './strings';
 
 /**
@@ -91,9 +93,9 @@ export function Card({ id, width, selected, rotate = 0, onPress, hoverLift, disa
   });
   const body =
     id === undefined ? (
-      <CardBack width={width} palette={palette} />
+      <CardBack width={width} palette={palette} design={design} />
     ) : (
-      <CardFace id={id} width={width} height={height} ink={palette ?? cardColors} />
+      <CardFace id={id} width={width} height={height} ink={palette ?? cardColors} design={design} />
     );
   const label = id === undefined ? pt.hiddenCard : cardLabel(id, pt);
   const outer = (hovered: boolean) => [
@@ -101,6 +103,8 @@ export function Card({ id, width, selected, rotate = 0, onPress, hoverLift, disa
     box(hovered),
     id === undefined ? styles.backCard : styles.faceCard,
     palette && (id === undefined ? backOf(palette) : faceOf(palette)),
+    // A premium card wears a gold edge, front and back.
+    palette && artOf(design)?.gem && styles.premiumEdge,
     hovered && !selected && styles.hovered,
     selected && styles.selected,
     style,
@@ -213,7 +217,19 @@ const PIPS: Record<number, readonly (readonly [number, number])[]> = {
 /** Below this width a card shows one big suit instead of its pips, so it stays readable. */
 const PIP_MIN_WIDTH = 46;
 
-function CardFace({ id, width, height, ink: pal }: { id: CardId; width: number; height: number; ink: FaceInk }) {
+function CardFace({
+  id,
+  width,
+  height,
+  ink: pal,
+  design,
+}: {
+  id: CardId;
+  width: number;
+  height: number;
+  ink: FaceInk;
+  design?: string;
+}) {
   const { rank, suit } = getCard(id);
   const red = suit === 'hearts' || suit === 'diamonds';
   const ink = red ? pal.red : pal.black;
@@ -270,6 +286,9 @@ function CardFace({ id, width, height, ink: pal }: { id: CardId; width: number; 
         </Text>
       </View>
     );
+  } else if (court && artOf(design)) {
+    // A design's court card: its king, queen or jack in the design's robe, as on its board.
+    middle = <CourtFigure rank={rank} art={artOf(design)!} width={width} height={height} />;
   } else if (court) {
     middle = (
       <CourtPanel
@@ -500,8 +519,17 @@ function Crest({ rank, color, size }: { rank: number; color: string; size: numbe
  * The back: oxblood, a cream frame, a lattice of diamonds and a gold diamond in the middle; in
  * another design, that design's back (cosmetics/CardBacks.tsx).
  */
-export function CardBack({ width, palette = null }: { width: number; palette?: CardPalette | null }) {
-  if (palette) return <ThemedBack width={width} height={Math.round(width * CARD_RATIO)} palette={palette} />;
+export function CardBack({
+  width,
+  palette = null,
+  design,
+}: {
+  width: number;
+  palette?: CardPalette | null;
+  design?: string;
+}) {
+  if (palette)
+    return <ThemedBack width={width} height={Math.round(width * CARD_RATIO)} palette={palette} design={design} />;
   const inset = Math.max(2, width * 0.07);
   const d = Math.max(3, width * 0.11);
   const cols = 4;
@@ -597,6 +625,7 @@ const styles = StyleSheet.create({
     boxShadow:
       '0px 14px 26px rgba(0, 0, 0, 0.55), 0px 0px 0px 3px rgba(227, 179, 65, 0.35), 0px 0px 22px rgba(255, 214, 120, 0.45)',
   },
+  premiumEdge: { borderWidth: 1.5 },
   hovered: { boxShadow: '0px 10px 20px rgba(0, 0, 0, 0.45), 0px 0px 0px 1px rgba(227, 179, 65, 0.5)' },
   sheen: {
     ...StyleSheet.absoluteFill,

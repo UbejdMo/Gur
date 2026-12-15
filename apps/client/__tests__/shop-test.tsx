@@ -3,7 +3,7 @@ import type * as ReactModule from 'react';
 import { StyleSheet } from 'react-native';
 import { tileId } from '@gur/engine';
 import type { PlayerView } from '@gur/engine';
-import { DEFAULT_SETTINGS, createGameWithDeck } from '@gur/pishpirik';
+import { DEFAULT_SETTINGS, cardId, createGameWithDeck } from '@gur/pishpirik';
 import type { SeatLook } from '@gur/server/protocol';
 import { Account } from '@/account/account';
 import type { AuthBackend, Profile } from '@/account/account';
@@ -15,7 +15,9 @@ import { ResultsOverlay } from '@/components/ResultsOverlay';
 import { Tile } from '@/components/Tile';
 import { KosovoEmblem } from '@/cosmetics/emblems';
 import { KOSOVO_STARS } from '@/cosmetics/flagPaths';
-import { AVATAR_IDS, avatarImages, chatSkins, frameSkins, rackSkins, tableSkins } from '@/cosmetics/skins';
+import { ART, artOf } from '@/cosmetics/designArt';
+import { AVATAR_IDS, avatarImages, rackSkins, tableSkins } from '@/cosmetics/skins';
+import { textures } from '@/cosmetics/textures';
 import {
   COIN_DESIGNS,
   PREMIUM_DESIGNS,
@@ -197,9 +199,17 @@ describe('the designs', () => {
       expect(new Set(Object.values(theme.tile.ink)).size).toBe(4);
       expect(tableSkins[id].felt).toBeTruthy();
       expect(rackSkins[id].body).toBeTruthy();
-      expect(frameSkins[id]).not.toBeNull();
-      expect(chatSkins[id].bubble).toBeTruthy();
+      // each design's art, after its board: premium ones with gems and a surface, coin ones without
+      const art = artOf(id)!;
+      expect(art).toBe(ART[id as Exclude<typeof id, 'classic'>]);
+      expect(Boolean(art.gem)).toBe(isPremium(id));
+      expect(Boolean(art.texture)).toBe(isPremium(id));
+      if (art.texture) expect(textures[art.texture]).toBeTruthy();
+      expect(art.frame.shape === 'wreath' || art.frame.shape === 'gemRing' || art.frame.shape === 'thorns').toBe(
+        isPremium(id),
+      );
     }
+    expect(artOf('classic')).toBeNull();
     expect(isPremium('kosovoDiamond')).toBe(true);
     expect(isPremium('emeraldFelt')).toBe(false);
     expect(isThemeId('royalGold')).toBe(false); // the old designs are gone
@@ -222,11 +232,33 @@ describe('the designs', () => {
     walk(screen.toJSON());
     expect(paths).toHaveLength(7);
     expect(paths.slice(1)).toEqual([...KOSOVO_STARS]);
-    // every Kosovo piece draws that emblem
-    expect(themes.kosovoDiamond.card.mark).toBe('kosovo');
-    expect(tableSkins.kosovoDiamond.mark?.mark).toBe('kosovo');
-    expect(frameSkins.kosovoDiamond?.crest?.mark).toBe('kosovo');
-    expect(chatSkins.kosovoDiamond.mark?.mark).toBe('kosovo');
+    // every Kosovo piece draws that emblem: the card back, the table and rack, the frame's shield, the bubble
+    const kosovo = ART.kosovoDiamond;
+    expect(kosovo.motif).toBe('kosovo');
+    expect(kosovo.rack.emblem).toBe(true);
+    expect(kosovo.frame.crest).toBe('shield');
+    expect(kosovo.bubble.lead).toBe('kosovo');
+    await render(<Card width={90} themeId="kosovoDiamond" />);
+    const back: string[] = [];
+    const walkBack = (node: unknown): void => {
+      if (!node || typeof node !== 'object') return;
+      if (Array.isArray(node)) return node.forEach(walkBack);
+      const n = node as { props?: { d?: unknown }; children?: unknown };
+      if (typeof n.props?.d === 'string') back.push(n.props.d);
+      walkBack(n.children);
+    };
+    walkBack(screen.toJSON());
+    expect(back).toEqual(expect.arrayContaining([...KOSOVO_STARS]));
+  });
+
+  it("a design's court cards carry its king, queen and jack; Classic keeps its monograms", async () => {
+    for (const rank of [11, 12, 13]) {
+      const { unmount } = await render(<Card id={cardId('clubs', rank)} width={80} themeId="eagleDiamond" />);
+      expect(screen.getByTestId('court-figure')).toBeOnTheScreen();
+      await unmount();
+    }
+    await render(<Card id={cardId('clubs', 13)} width={80} />);
+    expect(screen.queryByTestId('court-figure')).toBeNull();
   });
 
   it('a tile keeps Classic ink unless a design is given, by prop or by the table', async () => {

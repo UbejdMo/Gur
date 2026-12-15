@@ -264,7 +264,7 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
       testID="felt"
       onLayout={onFeltLayout}
     >
-      <FeltDress skin={tableSkin} size={Math.min(140, (feltSize?.height ?? 200) * 0.5)} />
+      <FeltDress skin={tableSkin} design={loadout.table} size={Math.min(140, (feltSize?.height ?? 200) * 0.5)} />
       <Markings wide label={!short} />
       {around.left === null ? (
         emptySide
@@ -307,7 +307,7 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
       testID="felt"
       onLayout={onFeltLayout}
     >
-      <FeltDress skin={tableSkin} size={Math.min(140, (feltSize?.width ?? 200) * 0.45)} />
+      <FeltDress skin={tableSkin} design={loadout.table} size={Math.min(140, (feltSize?.width ?? 200) * 0.45)} />
       <Markings wide={false} label />
       <View style={sizes.arrangement === 'grid' ? styles.feltLine : styles.feltStack}>
         {leftFor(around.across, sizes.arrangement === 'grid' ? 'compact' : 'full')}
@@ -383,6 +383,7 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
   const rack = (
     <Rack
       skin={rackSkin}
+      design={loadout.rack}
       ref={rackRef}
       layout={p.layout}
       joker={round.joker}

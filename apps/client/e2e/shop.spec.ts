@@ -39,6 +39,15 @@ test('the shop opens from the first page; a guest looks at every kind of item', 
   // premium items can be looked at; buying them comes later
   await page.getByTestId('shop-tab-cards').click();
   await expect(page.getByTestId('shop-item-cards:infernoOnyx')).toContainText('Coming soon');
+  // a design up close, as on its board: cards, tiles, frame, chat bubble, table and rack
+  await page.getByRole('button', { name: 'See Kosovo Diamond up close' }).click();
+  const showcase = page.getByTestId('showcase-kosovoDiamond');
+  await expect(showcase).toBeVisible();
+  await expect(showcase.getByTestId('court-figure')).toBeVisible();
+  await expect(showcase.getByTestId('frame-kosovoDiamond')).toBeVisible();
+  await expect(showcase.getByTestId('speech-kosovoDiamond').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(showcase).toBeHidden();
   // the old designs screen leads here
   await page.goto('/themes?game=gur');
   await expect(page).toHaveURL(/\/shop$/);
@@ -54,6 +63,7 @@ test('in Albanian too', async ({ page }) => {
 });
 
 test('a signed-in player buys a whole design with coins, and their tables are in it', async ({ browser }, info) => {
+  test.setTimeout(60_000); // signs in, buys, then opens a game of each
   const { page } = await signedIn(browser, info.project.use);
   // the stand-in gives every new player 20,000 coins; they show in the top bar of the first page
   await page.goto('/');

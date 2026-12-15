@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import Svg, { Path, Polygon } from 'react-native-svg';
+import { BackArt, artOf } from './designArt';
 import { Eagle, KosovoEmblem } from './emblems';
 import type { BackMark, CardPalette } from './themes';
 
@@ -9,7 +10,26 @@ import type { BackMark, CardPalette } from './themes';
  * the eagle, both from the supplied flags; the others an original star, flower, snowflake, fleur
  * or flame. On a very small card the frame is left out and the mark fills it.
  */
-export function ThemedBack({ width, height, palette }: { width: number; height: number; palette: CardPalette }) {
+export function ThemedBack({
+  width,
+  height,
+  palette,
+  design,
+}: {
+  width: number;
+  height: number;
+  palette: CardPalette;
+  design?: string;
+}) {
+  const art = artOf(design);
+  if (art) {
+    return (
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        <BackArt art={art} width={width} height={height} />
+        <View style={styles.sheen} />
+      </View>
+    );
+  }
   const framed = width >= 34;
   const inset = framed ? Math.max(3, width * 0.07) : Math.max(1.5, width * 0.06);
   const innerW = width - 2 * inset;

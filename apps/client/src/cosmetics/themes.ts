@@ -73,6 +73,9 @@ export type TilePalette = {
   ink: Record<Color, string>;
   /** The star on the printed joker. */
   star: string;
+  /** How thick the edge is (a premium tile's metal rim), and the light it gives off. */
+  ring?: number;
+  glow?: string;
 };
 
 export type Theme = { card: CardPalette; tile: TilePalette };
@@ -115,7 +118,8 @@ export const themes: Record<Exclude<ThemeId, 'classic'>, Theme> = {
     tile: {
       face: '#0F3E28',
       faceImage: 'linear-gradient(180deg, #17583A 0%, #0F3E28 60%, #0A2E1D 100%)',
-      edge: '#3C8A5E',
+      edge: '#2E7A52',
+      ring: 1.5,
       gone: '#2A4A38',
       ink: onDark,
       star: '#F5C451',
@@ -142,7 +146,9 @@ export const themes: Record<Exclude<ThemeId, 'classic'>, Theme> = {
     tile: {
       face: '#F8FBFF',
       faceImage: 'linear-gradient(180deg, #FFFFFF 0%, #F0F6FC 60%, #DCE8F4 100%)',
-      edge: '#7FB0E0',
+      edge: '#8DBBEA',
+      ring: 1.5,
+      glow: 'rgba(120, 180, 255, 0.35)',
       gone: '#C9D6E3',
       ink: onLight,
       star: '#1F6FD0',
@@ -166,6 +172,7 @@ export const themes: Record<Exclude<ThemeId, 'classic'>, Theme> = {
       face: '#FFF4E6',
       faceImage: 'linear-gradient(180deg, #FFFAF2 0%, #FCEEDB 60%, #F2DCC0 100%)',
       edge: '#E07A5F',
+      ring: 1.5,
       gone: '#E6CDB4',
       ink: onLight,
       star: '#D2654F',
@@ -188,7 +195,8 @@ export const themes: Record<Exclude<ThemeId, 'classic'>, Theme> = {
     tile: {
       face: '#3E2516',
       faceImage: 'linear-gradient(180deg, #5A3720 0%, #3E2516 60%, #2C190E 100%)',
-      edge: '#B88A4A',
+      edge: '#9A6A3A',
+      ring: 1.5,
       gone: '#5C4635',
       ink: onDark,
       star: '#E8C77A',
@@ -213,7 +221,9 @@ export const themes: Record<Exclude<ThemeId, 'classic'>, Theme> = {
     tile: {
       face: '#16336F',
       faceImage: 'linear-gradient(180deg, #2350A0 0%, #16336F 60%, #0D2150 100%)',
-      edge: '#D9B45A',
+      edge: '#E2BE6A',
+      ring: 2.5,
+      glow: 'rgba(226, 190, 106, 0.45)',
       gone: '#2D4677',
       ink: { red: '#FF6B6B', yellow: '#F2C14E', blue: '#8CCBFF', black: '#FFF6E0' },
       star: '#F2C14E',
@@ -238,7 +248,9 @@ export const themes: Record<Exclude<ThemeId, 'classic'>, Theme> = {
     tile: {
       face: '#141212',
       faceImage: 'linear-gradient(180deg, #221E1E 0%, #141212 60%, #0C0B0B 100%)',
-      edge: '#D2202C',
+      edge: '#E8202E',
+      ring: 2.5,
+      glow: 'rgba(255, 40, 40, 0.55)',
       gone: '#352F30',
       ink: onDark,
       star: '#FF5A5F',
@@ -261,7 +273,9 @@ export const themes: Record<Exclude<ThemeId, 'classic'>, Theme> = {
     tile: {
       face: '#151515',
       faceImage: 'linear-gradient(180deg, #232323 0%, #151515 60%, #0B0B0B 100%)',
-      edge: '#CFA45B',
+      edge: '#D9B45A',
+      ring: 2.5,
+      glow: 'rgba(226, 190, 106, 0.35)',
       gone: '#35302A',
       ink: onDark,
       star: '#E8C77A',
@@ -283,7 +297,9 @@ export const themes: Record<Exclude<ThemeId, 'classic'>, Theme> = {
     tile: {
       face: '#FFF8E8',
       faceImage: 'linear-gradient(180deg, #FFFDF5 0%, #FBF0D6 60%, #F0DDB0 100%)',
-      edge: '#C9A04A',
+      edge: '#D4A64A',
+      ring: 2.5,
+      glow: 'rgba(255, 215, 120, 0.45)',
       gone: '#E2D2AE',
       ink: onLight,
       star: '#B8862C',
@@ -307,6 +323,8 @@ export const themes: Record<Exclude<ThemeId, 'classic'>, Theme> = {
       face: '#0C4A31',
       faceImage: 'linear-gradient(180deg, #146A46 0%, #0C4A31 60%, #073523 100%)',
       edge: '#D9B45A',
+      ring: 2.5,
+      glow: 'rgba(226, 190, 106, 0.4)',
       gone: '#2B4A3C',
       ink: onDark,
       star: '#F5C451',
@@ -331,7 +349,9 @@ export const themes: Record<Exclude<ThemeId, 'classic'>, Theme> = {
     tile: {
       face: '#161312',
       faceImage: 'linear-gradient(180deg, #241E1B 0%, #161312 60%, #0B0909 100%)',
-      edge: '#F07A24',
+      edge: '#FF7A1A',
+      ring: 2.5,
+      glow: 'rgba(255, 120, 30, 0.6)',
       gone: '#3A2E28',
       ink: { red: '#FF5A4A', yellow: '#FFC24A', blue: '#5AAEFF', black: '#F6EEDD' },
       star: '#FF8A2A',

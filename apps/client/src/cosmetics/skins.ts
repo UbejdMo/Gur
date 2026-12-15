@@ -3,9 +3,9 @@ import { colors, material } from '@/theme';
 import type { BackMark, ThemeId } from './themes';
 
 /**
- * The rest of each design: the table (rail, inlay and felt, for both games), Gur's rack, the
- * frame round a player's picture and the chat bubble. Classic is the card room as it always was.
- * Each player sees their own table and rack; the frame and the bubble are seen by everyone.
+ * The table (rail, inlay and felt, for both games) and Gur's rack in each design, and the avatars.
+ * Classic is the card room as it always was. Each player sees their own table and rack. The art on
+ * top (surfaces, emblems, gems, frames, bubbles) is in designArt.tsx.
  */
 
 export type TableSkin = {
@@ -32,26 +32,6 @@ export type RackSkin = {
   /** The fine line under each row. */
   line: string;
   bolt: string;
-};
-
-export type FrameSkin = {
-  /** The ring: a gradient of the design's metal. */
-  ring: string;
-  /** Its fine outer edge. */
-  edge: string;
-  /** A gem or mark at the top of the ring (on a plate of `plate`'s colour), or none. */
-  crest: { mark: BackMark | 'gem'; color: string; accent: string; plate?: string } | null;
-  glow: string | null;
-};
-
-export type ChatSkin = {
-  bubble: string;
-  bubbleImage: string | null;
-  border: string;
-  text: string;
-  glow: string | null;
-  /** A small mark at the bubble's side, or none. */
-  mark: { mark: BackMark; color: string; accent: string } | null;
 };
 
 const brassInlay = material.brass;
@@ -281,151 +261,6 @@ export const rackSkins: Record<ThemeId, RackSkin> = {
     plankImage: plankFrom('#050303', '#0D0A09', '#1C1514'),
     line: 'rgba(255, 138, 42, 0.8)',
     bolt: ember,
-  },
-};
-
-export const frameSkins: Record<ThemeId, FrameSkin | null> = {
-  classic: null,
-  emeraldFelt: {
-    ring: 'linear-gradient(180deg, #F2E6C2 0%, #2A8A5E 30%, #11502F 70%, #E2D2A0 100%)',
-    edge: '#0A3521',
-    crest: null,
-    glow: null,
-  },
-  arcticBlue: { ring: silver, edge: '#2466B3', crest: null, glow: 'rgba(90, 174, 255, 0.55)' },
-  sunsetCoral: { ring: copper, edge: '#7A241C', crest: null, glow: null },
-  walnutPlus: {
-    ring: 'linear-gradient(180deg, #E2BE7A 0%, #6A4024 35%, #3A2213 70%, #D9B45A 100%)',
-    edge: '#1F1007',
-    crest: null,
-    glow: null,
-  },
-  kosovoDiamond: {
-    ring: 'linear-gradient(180deg, #FBE7A8 0%, #2A5BC0 35%, #1A3F8F 65%, #D9B45A 100%)',
-    edge: '#0E2760',
-    crest: { mark: 'kosovo', color: '#d0a650', accent: '#ffffff', plate: '#244aa5' },
-    glow: 'rgba(90, 150, 255, 0.5)',
-  },
-  eagleDiamond: {
-    ring: 'linear-gradient(180deg, #FBE7A8 0%, #D2202C 35%, #8E0E16 65%, #D9B45A 100%)',
-    edge: '#3A0000',
-    crest: { mark: 'eagle', color: '#000000', accent: '#D9A93E', plate: '#E00000' },
-    glow: 'rgba(255, 60, 60, 0.45)',
-  },
-  obsidianElite: {
-    ring: 'linear-gradient(180deg, #FBE7A8 0%, #2A2A2A 35%, #0C0C0C 65%, #D9B45A 100%)',
-    edge: '#000000',
-    crest: { mark: 'gem', color: '#E2BE6A', accent: '#FFF1C4' },
-    glow: null,
-  },
-  royalGoldLuxe: {
-    ring: gold,
-    edge: '#7A5212',
-    crest: { mark: 'gem', color: '#F6F0E2', accent: '#B8913F' },
-    glow: 'rgba(255, 210, 120, 0.55)',
-  },
-  emeraldRoyal: {
-    ring: gold,
-    edge: '#053321',
-    crest: { mark: 'gem', color: '#1FB86E', accent: '#B6FFD8' },
-    glow: 'rgba(63, 208, 138, 0.45)',
-  },
-  infernoOnyx: {
-    ring: 'linear-gradient(180deg, #FFB05A 0%, #3C3431 35%, #171312 65%, #FF8A2A 100%)',
-    edge: '#2A0E04',
-    crest: { mark: 'flame', color: '#FF8A2A', accent: '#FFD27A', plate: '#1A1210' },
-    glow: 'rgba(255, 120, 30, 0.6)',
-  },
-};
-
-export const chatSkins: Record<ThemeId, ChatSkin> = {
-  classic: {
-    bubble: '#FBF6EA',
-    bubbleImage: null,
-    border: 'rgba(0, 0, 0, 0.18)',
-    text: colors.cardText,
-    glow: null,
-    mark: null,
-  },
-  emeraldFelt: {
-    bubble: '#FBF4E2',
-    bubbleImage: null,
-    border: '#1E6B45',
-    text: '#1B2A20',
-    glow: null,
-    mark: { mark: 'flower', color: '#1E6B45', accent: '#D9B45A' },
-  },
-  arcticBlue: {
-    bubble: '#F6FAFF',
-    bubbleImage: null,
-    border: '#3B82D0',
-    text: '#10284A',
-    glow: 'rgba(90, 174, 255, 0.45)',
-    mark: { mark: 'snowflake', color: '#2466B3', accent: '#9CCBFF' },
-  },
-  sunsetCoral: {
-    bubble: '#FFF5EA',
-    bubbleImage: null,
-    border: '#D2654F',
-    text: '#3A1812',
-    glow: null,
-    mark: { mark: 'flower', color: '#D2654F', accent: '#F2B35C' },
-  },
-  walnutPlus: {
-    bubble: '#F8EEDA',
-    bubbleImage: null,
-    border: '#9C7424',
-    text: '#2A1A0E',
-    glow: null,
-    mark: { mark: 'fleur', color: '#9C7424', accent: '#5A3720' },
-  },
-  kosovoDiamond: {
-    bubble: '#1A3F8F',
-    bubbleImage: 'linear-gradient(160deg, #2A5BC0 0%, #1A3F8F 60%, #0E2760 100%)',
-    border: '#D9B45A',
-    text: '#FFFFFF',
-    glow: 'rgba(90, 150, 255, 0.5)',
-    mark: { mark: 'kosovo', color: '#d0a650', accent: '#ffffff' },
-  },
-  eagleDiamond: {
-    bubble: '#151212',
-    bubbleImage: 'linear-gradient(160deg, #2A1E1E 0%, #151212 60%, #0A0808 100%)',
-    border: '#F0402C',
-    text: '#FFF4EE',
-    glow: 'rgba(255, 90, 40, 0.6)',
-    mark: { mark: 'eagle', color: '#E00000', accent: '#E00000' },
-  },
-  obsidianElite: {
-    bubble: '#141414',
-    bubbleImage: 'linear-gradient(160deg, #262626 0%, #141414 60%, #070707 100%)',
-    border: '#D9B45A',
-    text: '#F6EEDD',
-    glow: null,
-    mark: { mark: 'star', color: '#E2BE6A', accent: '#FFF1C4' },
-  },
-  royalGoldLuxe: {
-    bubble: '#FFF8E8',
-    bubbleImage: 'linear-gradient(160deg, #FFFDF6 0%, #F6EAD0 60%, #EAD7A8 100%)',
-    border: '#C9A04A',
-    text: '#3A2A0E',
-    glow: 'rgba(255, 210, 120, 0.45)',
-    mark: { mark: 'star', color: '#C08A2E', accent: '#7A5212' },
-  },
-  emeraldRoyal: {
-    bubble: '#0C4A31',
-    bubbleImage: 'linear-gradient(160deg, #157A4E 0%, #0C4A31 60%, #053321 100%)',
-    border: '#D9B45A',
-    text: '#F2FFF7',
-    glow: 'rgba(63, 208, 138, 0.4)',
-    mark: { mark: 'star', color: '#E2BE6A', accent: '#3FD08A' },
-  },
-  infernoOnyx: {
-    bubble: '#181413',
-    bubbleImage: 'linear-gradient(160deg, #2A2220 0%, #181413 60%, #0A0707 100%)',
-    border: '#FF8A2A',
-    text: '#FFF1E2',
-    glow: 'rgba(255, 120, 30, 0.6)',
-    mark: { mark: 'flame', color: '#FF8A2A', accent: '#FFD27A' },
   },
 };
 
