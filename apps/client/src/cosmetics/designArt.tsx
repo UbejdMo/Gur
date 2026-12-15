@@ -204,7 +204,7 @@ export const ART: Record<Exclude<ThemeId, 'classic'>, DesignArt> = {
     metal: 'gold',
     gem: '#E8182A',
     texture: 'eagle',
-    back: { frame: 'metal', rays: '#7A0000', glow: null, texture: 0 },
+    back: { frame: 'metal', rays: '#7A0000', glow: null, texture: 0.45 },
     frame: { shape: 'wreath', band: '#C8101E', crest: 'shield', glow: 'rgba(255, 50, 40, 0.5)' },
     bubble: {
       fill: '#1E1414',
@@ -239,7 +239,7 @@ export const ART: Record<Exclude<ThemeId, 'classic'>, DesignArt> = {
       italic: true,
     },
     rack: { caps: '#141414', capArt: 'crystal', crest: null, emblem: true },
-    court: { robe: '#1A1A1A', sash: '#E2BE6A', panel: '#F3EEE2' },
+    court: { robe: '#1A1A1A', sash: '#E2BE6A', panel: '#29251E' },
   },
   royalGoldLuxe: {
     motif: 'compass',
@@ -600,7 +600,7 @@ export function BubbleIcon({
           motif={which}
           cx={(50 * w) / size}
           cy={50}
-          size={which === 'kosovo' ? 120 : 92}
+          size={which === 'kosovo' ? 104 : 92}
           id={id}
           color={which === 'kosovo' ? '#E2B95A' : art.bubble.border}
           accent={which === 'kosovo' ? '#FFFFFF' : art.motifAccent}
@@ -627,12 +627,12 @@ export function RackBackdrop({ art, width, height }: { art: DesignArt; width: nu
       )}
       {art.rack.emblem && (
         <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
-          <G opacity={0.6}>
+          <G opacity={0.85}>
             <MotifArt
               art={art}
               cx={width * 0.8}
               cy={height / 2}
-              size={Math.min(height * 0.72, width * 0.24)}
+              size={Math.min(height * 0.78, width * 0.24)}
               id={id}
               color={motifColor}
               accent={art.motifAccent}
