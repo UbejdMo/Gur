@@ -15,9 +15,11 @@ function table(over: {
   status?: 'playing' | 'roundOver' | 'over';
   last?: Last | null;
   winners?: number[];
+  yours?: boolean;
 }): PishpirikTableModel {
   return {
     moves: over.moves ?? 0,
+    yourTurn: over.yours ?? false,
     tableWinners: null,
     view: {
       seat: 0,
@@ -50,6 +52,28 @@ afterEach(() => {
 
 const sounds = () => play.mock.calls.map((c) => c[0] as string);
 const buzzes = () => buzz.mock.calls.map((c) => c[0] as string);
+
+describe('your turn', () => {
+  it('vibrates with two short pulses when your turn comes, once per turn, and not while the sound is off', async () => {
+    const motor = jest.requireMock<{ notificationAsync: jest.Mock }>('expo-haptics').notificationAsync;
+    motor.mockClear();
+    const { rerender } = await renderHook((m: PishpirikTableModel) => useTableFeel(m), {
+      initialProps: table({ moves: 3 }),
+    });
+    expect(buzzes()).toEqual([]);
+    await rerender(table({ moves: 4, last: { seat: 1, takenCount: 0, pishpirik: null }, yours: true }));
+    expect(buzzes()).toEqual(['turn']);
+    expect(motor).toHaveBeenCalledWith('warning');
+    await rerender(table({ moves: 5, last: { seat: 0, takenCount: 0, pishpirik: null } }));
+    expect(buzzes()).toEqual(['turn', 'light']);
+    setSoundOn(false);
+    motor.mockClear();
+    await rerender(table({ moves: 6, last: { seat: 1, takenCount: 0, pishpirik: null }, yours: true }));
+    // Asked for, but the switch keeps the phone still.
+    expect(buzzes()).toEqual(['turn', 'light', 'turn']);
+    expect(motor).not.toHaveBeenCalled();
+  });
+});
 
 describe('the sounds of the table', () => {
   it('a new game deals with a sound; a game opened halfway (a reload) plays nothing', async () => {

@@ -13,8 +13,8 @@ import winSound from '../../assets/sounds/win.wav';
  * is remembered on this device.
  */
 export type Sound = 'card' | 'take' | 'pishpirik' | 'deal' | 'win';
-/** light: your card lands; medium: your side takes the pile; success: your side's pishpirik. */
-export type Buzz = 'light' | 'medium' | 'success';
+/** light: your card lands; medium: your side takes the pile; success: your side's pishpirik; turn: your turn has come. */
+export type Buzz = 'light' | 'medium' | 'success' | 'turn';
 
 const FILES: Record<Sound, number> = {
   card: cardSound,
@@ -99,9 +99,12 @@ export const feel = {
     const done =
       kind === 'success'
         ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
-        : Haptics.impactAsync(
-            kind === 'light' ? Haptics.ImpactFeedbackStyle.Light : Haptics.ImpactFeedbackStyle.Medium,
-          );
+        : kind === 'turn'
+          ? // Two short pulses, the same as Gur's: your turn, in either game.
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning)
+          : Haptics.impactAsync(
+              kind === 'light' ? Haptics.ImpactFeedbackStyle.Light : Haptics.ImpactFeedbackStyle.Medium,
+            );
     // iPhone browsers cannot vibrate: nothing happens there.
     done.catch(() => {});
   },
