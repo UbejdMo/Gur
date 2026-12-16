@@ -1,4 +1,4 @@
-import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react-native';
 import type * as ReactModule from 'react';
 import { StyleSheet } from 'react-native';
 import { tileId } from '@gur/engine';
@@ -540,6 +540,27 @@ describe('the shop screen', () => {
     expect(screen.getByTestId('shop-item-avatar:jokerSmile')).toHaveTextContent(/1,500/);
     await fireEvent.press(screen.getByTestId('shop-tab-cards'));
     expect(screen.getByTestId('shop-item-cards:kosovoDiamond')).toHaveTextContent(/Coming soon/);
+  });
+
+  it('the avatars always start with your Google picture: the only picture of your own, and the way back to it', async () => {
+    const s = service({ coins: 3000 });
+    await s.start();
+    await s.signIn();
+    await render(<ShopScreen />);
+    await fireEvent.press(screen.getByTestId('shop-tab-avatar'));
+    expect(
+      screen.getByText('Your picture is the one from your Google account, or one of these avatars.'),
+    ).toBeOnTheScreen();
+    const own = () => screen.getByTestId('shop-item-avatar:classic');
+    expect(own()).toHaveTextContent(/Your Google picture/);
+    expect(own()).toHaveTextContent(/In use/);
+    expect(within(own()).getByText('A')).toBeOnTheScreen(); // Ana's Google account has no picture: her initial
+    await fireEvent.press(screen.getByRole('button', { name: 'Buy for 1,500 coins: Joker Smile' }));
+    await waitFor(() => expect(s.shop.get().loadout.avatar).toBe('jokerSmile'));
+    // back to the Google picture, right there with the avatars (not only under Owned)
+    await fireEvent.press(screen.getByRole('button', { name: 'Use: Your Google picture' }));
+    await waitFor(() => expect(s.shop.get().loadout.avatar).toBe('classic'));
+    expect(own()).toHaveTextContent(/In use/);
   });
 
   it('signed in: buy with coins, then it is in use; Owned shows what you have, Classic first', async () => {

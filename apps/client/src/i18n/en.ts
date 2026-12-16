@@ -89,6 +89,7 @@ export const en = {
     allItems: 'All items',
     tapHint: 'Tap a picture to see the whole design up close.',
     ownedHint: 'What you own. Tap one to use it.',
+    avatarHint: 'Your picture is the one from your Google account, or one of these avatars.',
     nothingOwned: 'Nothing of this kind yet. Earn coins by playing, then pick something you like.',
     buyFor: (price: string) => `Buy for ${price}`,
     use: 'Use',
@@ -108,7 +109,7 @@ export const en = {
     allPremiumContents: 'Every premium design, all six pieces of each',
     save: (n: number) => `Save ${n.toLocaleString('en')}`,
     euro: (cents: number) => `€${(cents / 100).toFixed(2)}`,
-    yourPicture: 'Your own picture',
+    yourPicture: 'Your Google picture',
     names: {
       classic: 'Classic',
       emeraldFelt: 'Emerald Felt',

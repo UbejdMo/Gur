@@ -151,6 +151,51 @@ describe('the migrations', () => {
   });
 });
 
+describe('the picture', () => {
+  const PIC = '00000000-0000-0000-0000-0000000000a9';
+  const googleSaysNow = (meta: Record<string, string>) =>
+    db.query('update auth.users set raw_user_meta_data = $2 where id = $1', [PIC, JSON.stringify(meta)]);
+
+  beforeAll(async () => {
+    await signUp(PIC, { name: 'Pia Cela', avatar_url: 'https://lh3.googleusercontent.com/a/first' });
+  });
+
+  it('is only ever the one from Google: a player cannot put any other picture on their profile', async () => {
+    expect((await profile(PIC)).avatar_url).toBe('https://lh3.googleusercontent.com/a/first');
+    await expect(
+      as(PIC, `update public.profiles set avatar_url = 'https://example.com/anything.png' where id = $1`, [PIC]),
+    ).rejects.toThrow(/permission denied/);
+    await expect(as(PIC, `update public.profiles set avatar_url = null where id = $1`, [PIC])).rejects.toThrow(
+      /permission denied/,
+    );
+    // their name is still theirs to change
+    await as(PIC, `update public.profiles set username = 'PiaC' where id = $1`, [PIC]);
+    expect(await profile(PIC)).toMatchObject({
+      username: 'PiaC',
+      avatar_url: 'https://lh3.googleusercontent.com/a/first',
+    });
+  });
+
+  it('follows the Google account: a new picture there comes with the next sign-in; the name stays', async () => {
+    await googleSaysNow({ name: 'Pia Cela', avatar_url: 'https://lh3.googleusercontent.com/a/second' });
+    expect(await profile(PIC)).toMatchObject({
+      username: 'PiaC',
+      avatar_url: 'https://lh3.googleusercontent.com/a/second',
+    });
+    await googleSaysNow({ name: 'Pia Cela', picture: 'https://lh3.googleusercontent.com/a/third' });
+    expect((await profile(PIC)).avatar_url).toBe('https://lh3.googleusercontent.com/a/third');
+    await googleSaysNow({ name: 'Pia Cela' });
+    expect((await profile(PIC)).avatar_url).toBeNull();
+  });
+
+  it('puts the Google picture back where one had been set by hand before', async () => {
+    await googleSaysNow({ name: 'Pia Cela', avatar_url: 'https://lh3.googleusercontent.com/a/fourth' });
+    await db.query(`update public.profiles set avatar_url = 'https://example.com/by-hand.png' where id = $1`, [PIC]);
+    await db.exec(migration);
+    expect((await profile(PIC)).avatar_url).toBe('https://lh3.googleusercontent.com/a/fourth');
+  });
+});
+
 describe('deleting an account', () => {
   const CEM = '00000000-0000-0000-0000-00000000000c';
   const DEA = '00000000-0000-0000-0000-00000000000d';

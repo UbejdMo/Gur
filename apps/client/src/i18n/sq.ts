@@ -88,6 +88,7 @@ export const sq: Strings = {
     allItems: 'Të gjitha',
     tapHint: 'Prek një foto për ta parë të gjithë dizajnin nga afër.',
     ownedHint: 'Çfarë ke. Prek një për ta përdorur.',
+    avatarHint: 'Fotoja jote është ajo e llogarisë tënde Google, ose një nga këta avatarë.',
     nothingOwned: 'Asgjë e këtij lloji ende. Fito monedha duke luajtur, pastaj zgjidh diçka që të pëlqen.',
     buyFor: (price) => `Bleje për ${price}`,
     use: 'Përdore',
@@ -107,7 +108,7 @@ export const sq: Strings = {
     allPremiumContents: 'Të gjitha dizajnet premium, të gjashtë pjesët e secilit',
     save: (n) => `Kurse ${n.toLocaleString('sq')}`,
     euro: (cents) => `${(cents / 100).toFixed(2).replace('.', ',')} €`,
-    yourPicture: 'Fotoja jote',
+    yourPicture: 'Fotoja jote nga Google',
     names: {
       classic: 'Klasik',
       emeraldFelt: 'Çohë smeraldi',

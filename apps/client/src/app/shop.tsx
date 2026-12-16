@@ -7,6 +7,7 @@ import { cardId } from '@gur/pishpirik';
 import { account, shop, useAccount, useShop } from '@/account';
 import { KINDS } from '@/account/shop';
 import type { BuyStatus, Kind, ShopItem } from '@/account/shop';
+import { Avatar } from '@/components/Avatar';
 import { CoinIcon } from '@/components/Coins';
 import { FeltDress, feltStyle, rackSkinOf, tableSkinOf } from '@/components/FeltDress';
 import { Framed } from '@/components/Look';
@@ -139,9 +140,11 @@ export default function ShopScreen() {
 
   const items = itemsOf(tab, mine.catalogue);
   // Owned: what you have of this kind, Classic first (always yours: the way back to the game's own look).
+  // The avatars always start with your own picture, the one from your Google account: the only
+  // picture of your own a player can show (no uploads), and the way back to it.
   const shown = ownedOnly ? items.filter(owns) : items;
   const classic: ShopItem | null =
-    ownedOnly && tab !== 'sets'
+    (ownedOnly && tab !== 'sets') || tab === 'avatar'
       ? { id: `${tab}:classic`, kind: tab, design: 'classic', coins: null, euroCents: null, contents: null }
       : null;
 
@@ -226,7 +229,9 @@ export default function ShopScreen() {
           ))}
         </ScrollView>
 
-        <Text style={styles.hint}>{ownedOnly ? t.shop.ownedHint : t.shop.tapHint}</Text>
+        <Text style={styles.hint}>
+          {tab === 'avatar' ? t.shop.avatarHint : ownedOnly ? t.shop.ownedHint : t.shop.tapHint}
+        </Text>
         {notice && (
           <Text
             style={[styles.notice, notice.error && styles.noticeError]}
@@ -266,7 +271,7 @@ export default function ShopScreen() {
                     <Preview item={item} width={cardW - 20} />
                   </Pressable>
                 ) : (
-                  <Preview item={item} width={cardW - 20} />
+                  <Preview item={item} width={cardW - 20} me={profile} />
                 )}
                 <Text style={styles.itemName} numberOfLines={2}>
                   {label}
@@ -373,8 +378,19 @@ export default function ShopScreen() {
   );
 }
 
-/** An item drawn by the real pieces: cards, tiles, a corner of table, a rack, a frame, a bubble, an avatar. */
-function Preview({ item, width }: { item: ShopItem; width: number }) {
+/**
+ * An item drawn by the real pieces: cards, tiles, a corner of table, a rack, a frame, a bubble, an
+ * avatar; your own picture as it is (`me`: the picture from your Google account, or your initial).
+ */
+function Preview({
+  item,
+  width,
+  me,
+}: {
+  item: ShopItem;
+  width: number;
+  me?: { username: string; avatarUrl: string | null } | null;
+}) {
   const t = useT();
   const design: ThemeId = isThemeId(item.design) ? item.design : 'classic';
   const height = Math.min(124, Math.round(width * 0.62));
@@ -472,6 +488,10 @@ function Preview({ item, width }: { item: ShopItem; width: number }) {
         <View style={box}>
           {isAvatarId(item.design) ? (
             <Image source={avatarImages[item.design]} style={{ width: size, height: size, borderRadius: size / 2 }} />
+          ) : me ? (
+            <View style={{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden' }}>
+              <Avatar name={me.username} url={me.avatarUrl} size={size} testID="shop-your-picture" />
+            </View>
           ) : (
             <View style={[styles.blankFace, { width: size, height: size, borderRadius: size / 2 }]}>
               <Text style={[styles.blankInitial, { fontSize: size * 0.42 }]}>G</Text>
