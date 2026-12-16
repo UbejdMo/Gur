@@ -1,6 +1,8 @@
 import { createClient } from '@supabase/supabase-js';
 import type { AuthBackend, Profile } from './account';
 import type { AddStatus, FriendsBackend, Person } from './friends';
+import { toBoard } from './leaderboard';
+import type { LeaderboardBackend } from './leaderboard';
 import type { Blocked, Chat, Line, MessagesBackend, ReportStatus, SendStatus } from './messages';
 import { cleanLoadout } from './shop';
 import type { BuyStatus, GameStats, Kind, PlayerCard, ShopBackend, ShopItem } from './shop';
@@ -72,11 +74,29 @@ export function toCard(raw: unknown): PlayerCard | null {
 export function supabaseBackend(
   url: string,
   key: string,
-): AuthBackend & { friends: FriendsBackend; messages: MessagesBackend; shop: ShopBackend } {
+): AuthBackend & {
+  friends: FriendsBackend;
+  messages: MessagesBackend;
+  shop: ShopBackend;
+  leaderboard: LeaderboardBackend;
+} {
   const client = createClient(url, key, {
     auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true, autoRefreshToken: true },
   });
   return {
+    // The leaderboards (supabase/migrations/0011_leaderboards.sql): anyone may look at everyone's;
+    // the friends' board is the caller's own.
+    leaderboard: {
+      board: async (game, period, scope) => {
+        const { data, error } = await client.rpc('leaderboard', {
+          board_game: game,
+          board_period: period,
+          board_scope: scope,
+        });
+        if (error) throw new Error(error.message);
+        return toBoard(data);
+      },
+    },
     // The shop (supabase/migrations/0009_shop.sql): the functions only ever act for the caller.
     shop: {
       catalogue: async () => {

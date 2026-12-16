@@ -43,6 +43,9 @@ const walletOf = (id) => {
   return wallets.get(id);
 };
 
+/** Wins on the leaderboards (0011_leaderboards.sql), the same this week and of all time: "Taken" has a few. */
+const boardWins = new Map([['00000000-0000-4000-8000-000000000001', { gur: 3, pishpirik: 1 }]]);
+
 // A name that is always taken, for the "somebody already has that name" case.
 profiles.set('00000000-0000-4000-8000-000000000001', {
   id: '00000000-0000-4000-8000-000000000001',
@@ -400,6 +403,43 @@ const server = createServer((request, response) => {
     // A player deletes their own account: the profile goes, and their sign-ins stop working.
     // The shop, as in supabase/migrations/0009_shop.sql, in short. Every new player starts with
     // 20,000 coins here, so the tests can buy; the catalogue is left to the app's own prices.
+    // The leaderboards, as in supabase/migrations/0011_leaderboards.sql, in short.
+    if (call === 'leaderboard') {
+      const args = await bodyOf(request);
+      const me = userOf(request);
+      const { board_game: game, board_period: period, board_scope: scope } = args;
+      if (
+        !['gur', 'pishpirik'].includes(game) ||
+        !['week', 'all'].includes(period) ||
+        !['everyone', 'friends'].includes(scope)
+      )
+        return send(response, 400, { code: '22023', message: 'Unknown leaderboard' });
+      if (scope === 'friends' && !me) return send(response, 401, { code: '28000', message: 'Sign in first' });
+      const winsOf = (id) => boardWins.get(id)?.[game] ?? 0;
+      const who =
+        scope === 'friends'
+          ? [me, ...[...profiles.keys()].filter((id) => id !== me && friendsWith(me, id))]
+          : [...profiles.keys()].filter((id) => winsOf(id) > 0);
+      const ranked = who
+        .map((id) => profiles.get(id))
+        .filter(Boolean)
+        .sort((a, b) => winsOf(b.id) - winsOf(a.id) || a.username.localeCompare(b.username));
+      const rowOf = (p) => ({
+        rank: 1 + ranked.filter((q) => winsOf(q.id) > winsOf(p.id)).length,
+        publicId: p.public_id,
+        username: p.username,
+        avatarUrl: p.avatar_url,
+        avatar: walletOf(p.id).loadout.avatar ?? 'classic',
+        frame: walletOf(p.id).loadout.frame ?? 'classic',
+        owner: OWNERS,
+        wins: winsOf(p.id),
+        played: winsOf(p.id),
+        you: p.id === me,
+      });
+      const mine = ranked.find((p) => p.id === me);
+      return send(response, 200, { rows: ranked.slice(0, 50).map(rowOf), you: mine ? rowOf(mine) : null });
+    }
+
     const shopCalls = [
       'shop_catalogue',
       'my_shop',

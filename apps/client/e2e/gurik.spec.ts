@@ -6,7 +6,7 @@ import { expect, test } from '@playwright/test';
 test('the two games side by side, whole on screen, Pishpirik on the left', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Gurik' })).toBeVisible();
-  const pishpirik = page.getByRole('button', { name: 'Pishpirik' });
+  const pishpirik = page.getByRole('button', { name: 'Pishpirik', exact: true });
   const gur = page.getByRole('button', { name: 'Gur', exact: true });
   await expect(pishpirik).toBeInViewport({ ratio: 1 });
   await expect(gur).toBeInViewport({ ratio: 1 });
@@ -19,13 +19,13 @@ test('the two games side by side, whole on screen, Pishpirik on the left', async
 
 test('Pishpirik opens its three ways to play, and the top bar comes home', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Pishpirik' }).click();
+  await page.getByRole('button', { name: 'Pishpirik', exact: true }).click();
   await expect(page).toHaveURL(/\/pishpirik$/);
   for (const name of ['Play against bots', 'Play with friends', 'Play online']) {
     await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
   }
   await page.getByRole('button', { name: 'Back to the games' }).click();
-  await expect(page.getByRole('button', { name: 'Pishpirik' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Pishpirik', exact: true })).toBeVisible();
 });
 
 test('Gur opens its three ways to play, and the top bar comes home', async ({ page }) => {
@@ -44,7 +44,7 @@ test('in Albanian', async ({ browser }, testInfo) => {
   const page = await context.newPage();
   await page.goto('/');
   await expect(page.getByText('Letra e gurë, si në Kosovë')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Pishpirik' })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: 'Pishpirik', exact: true })).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole('button', { name: 'Gur', exact: true })).toBeInViewport({ ratio: 1 });
   await context.close();
 });
