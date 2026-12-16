@@ -3,7 +3,9 @@ import { Image, ScrollView, StyleSheet, Text, View, useWindowDimensions } from '
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import logo from '../../assets/logo.png';
+import { useAccount } from '@/account';
 import { GameDoor } from '@/components/GameDoor';
+import { RankingsButton } from '@/components/RankingsButton';
 import { ShopDoor } from '@/components/ShopDoor';
 import { PageLink } from '@/components/PageLink';
 import { TopBar } from '@/components/TopBar';
@@ -14,7 +16,7 @@ import { useT } from '@/i18n';
 
 /**
  * Gurik's first page: the two games side by side, Pishpirik on the left and Gur on the right,
- * each drawn in its own look, and the shop under them, as wide as both. Your account, friends and messages are at the top right, the same
+ * each drawn in its own look with its rankings under it, and the shop under them, as wide as both. Your account, friends and messages are at the top right, the same
  * for both games.
  */
 export default function Gurik() {
@@ -24,6 +26,8 @@ export default function Gurik() {
   const screen = useWindowDimensions();
   const fullscreen = useFullscreen();
   const [cramped] = useState(inPhoneBrowser);
+  // Rankings only where there are accounts to rank.
+  const { available } = useAccount();
 
   // Always side by side, as wide as fits: up to 340 each on a big screen, half the width on a phone.
   const short = screen.height < 520;
@@ -68,24 +72,39 @@ export default function Gurik() {
       </View>
 
       <View style={[styles.doors, { gap }]} accessibilityLabel={t.chooser.pick} role="group">
-        <GameDoor
-          game="pishpirik"
-          title={pt.title}
-          hint={t.chooser.pishpirikHint}
-          play={t.chooser.play}
-          width={width}
-          short={short}
-          onPress={() => router.push('/pishpirik')}
-        />
-        <GameDoor
-          game="gur"
-          title="Gur"
-          hint={t.chooser.gurHint}
-          play={t.chooser.play}
-          width={width}
-          short={short}
-          onPress={() => router.push('/gur')}
-        />
+        <View style={[styles.column, short && styles.columnShort]}>
+          <GameDoor
+            game="pishpirik"
+            title={pt.title}
+            hint={t.chooser.pishpirikHint}
+            play={t.chooser.play}
+            width={width}
+            short={short}
+            onPress={() => router.push('/pishpirik')}
+          />
+          {available && (
+            <RankingsButton
+              name={pt.title}
+              width={width}
+              short={short}
+              onPress={() => router.push('/rankings?game=pishpirik')}
+            />
+          )}
+        </View>
+        <View style={[styles.column, short && styles.columnShort]}>
+          <GameDoor
+            game="gur"
+            title="Gur"
+            hint={t.chooser.gurHint}
+            play={t.chooser.play}
+            width={width}
+            short={short}
+            onPress={() => router.push('/gur')}
+          />
+          {available && (
+            <RankingsButton name="Gur" width={width} short={short} onPress={() => router.push('/rankings?game=gur')} />
+          )}
+        </View>
       </View>
       <ShopDoor width={2 * width + gap} short={short} onPress={() => router.push('/shop')} />
 
@@ -137,6 +156,9 @@ const styles = StyleSheet.create({
   titleNarrow: { fontSize: 54 },
   subtitle: { fontSize: 16, color: colors.textMuted, fontStyle: 'italic', fontFamily: serif },
   doors: { flexDirection: 'row', justifyContent: 'center', alignItems: 'stretch', paddingVertical: 8 },
+  // A door with its rankings under it.
+  column: { gap: 10 },
+  columnShort: { gap: 6 },
   note: { fontSize: 13, color: colors.textMuted, textAlign: 'center', maxWidth: 340 },
   footer: { alignItems: 'center', gap: 6, marginTop: 'auto', maxWidth: 380 },
   about: { fontSize: 13, color: colors.textMuted, textAlign: 'center' },

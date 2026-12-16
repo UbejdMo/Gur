@@ -13,7 +13,7 @@ test('the first page says what Gurik is and links to the privacy policy and the 
 
   // and back to the game
   await page.getByRole('link', { name: '← Gurik' }).click();
-  await expect(page.getByRole('button', { name: 'Pishpirik' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Pishpirik', exact: true })).toBeVisible();
 
   await page.getByRole('link', { name: 'Terms of service' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Terms of service' })).toBeVisible();

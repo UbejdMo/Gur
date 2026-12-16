@@ -3,6 +3,7 @@ import { Account } from './account';
 import type { AccountSnapshot } from './account';
 import { accountsConfig } from './config';
 import { Friends } from './friends';
+import type { LeaderboardBackend } from './leaderboard';
 import type { FriendsSnapshot } from './friends';
 import { Messages } from './messages';
 import type { MessagesSnapshot } from './messages';
@@ -25,6 +26,9 @@ export const friends = new Friends(backend?.friends ?? null);
 
 /** The signed-in player's messages, and the players they blocked. */
 export const messages = new Messages(backend?.messages ?? null);
+
+/** The leaderboards of both games; null when the game has no accounts (then there are none). */
+export const leaderboards: LeaderboardBackend | null = backend?.leaderboard ?? null;
 
 /** Your account as it is right now. */
 export function useAccount(): AccountSnapshot {
