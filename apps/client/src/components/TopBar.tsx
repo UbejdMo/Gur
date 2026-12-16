@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { account, friends, shop, useAccount, useFriends, useMessages, useShop } from '@/account';
+import { account, friends, useAccount, useFriends, useMessages, useShop } from '@/account';
 import { Avatar } from './Avatar';
 import { FriendsPanel } from './FriendsPanel';
 import { FullscreenButton } from './FullscreenButton';
@@ -13,7 +13,6 @@ import { Popover } from './Popover';
 import { ProfilePanel } from './ProfilePanel';
 import { brassButton, colors, leatherButton } from '@/theme';
 import { CoinsButton } from './Coins';
-import { tellReward } from '@/online/rewardNews';
 import { useT } from '@/i18n';
 
 /** Where the player comes back to after signing in with Google: this page, without its query. */
@@ -159,20 +158,6 @@ export function TopBar({
           {notice.text}
         </Text>
       )}
-      {profile && mine.status === 'ready' && mine.dailyWaiting && mine.dailyNext > 0 && (
-        <View style={styles.daily} testID="daily-bonus">
-          <Text style={styles.dailyText}>{t.shop.daily(mine.dailyNext, mine.dailyDay)}</Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() =>
-              void shop.claimDaily().then((coins) => tellReward({ game: 'gur', coins, title: null, achievements: [] }))
-            }
-            style={({ pressed }) => [styles.dailyTake, pressed && styles.pressed]}
-          >
-            <Text style={styles.dailyTakeText}>{t.shop.dailyTake}</Text>
-          </Pressable>
-        </View>
-      )}
 
       {profile && (
         <>
@@ -251,20 +236,6 @@ const styles = StyleSheet.create({
   signInText: { fontSize: 14, fontWeight: '900', color: colors.cardText },
   notice: { color: colors.textMuted, fontSize: 13, textAlign: 'right' },
   noticeError: { color: colors.danger },
-  daily: {
-    alignSelf: 'flex-end',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 6,
-    paddingLeft: 12,
-    paddingRight: 6,
-    borderRadius: 18,
-    ...leatherButton,
-  },
-  dailyText: { color: colors.accentLight, fontSize: 13, fontWeight: '700', flexShrink: 1 },
-  dailyTake: { ...brassButton, paddingVertical: 6, paddingHorizontal: 14, borderRadius: 14 },
-  dailyTakeText: { color: colors.cardText, fontWeight: '800', fontSize: 13 },
   dim: { opacity: 0.5 },
   pressed: { opacity: 0.7 },
   back: { paddingVertical: 5, paddingRight: 6 },

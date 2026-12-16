@@ -98,6 +98,8 @@ function service(answer: (game: BoardGame, period: BoardPeriod, scope: BoardScop
     claimDaily: async () => 0,
     claimPractice: async () => 0,
     card: async () => null,
+    missions: async () => [],
+    claimMission: async () => 0,
   };
   const board = jest.fn(answer);
   mockHolder.account = new Account(auth);

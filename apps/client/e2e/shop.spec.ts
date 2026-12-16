@@ -72,7 +72,10 @@ test('a signed-in player buys a whole design with coins, and their tables are in
   // the stand-in gives every new player 20,000 coins; they show in the top bar of the first page
   await page.goto('/');
   await expect(page.getByTestId('coins')).toContainText('20,000');
+  // the coins open the missions, and the shop is one tap from there
   await page.getByTestId('coins').click();
+  await expect(page).toHaveURL(/\/missions$/);
+  await page.getByRole('button', { name: 'Open the shop ›' }).click();
   await expect(page).toHaveURL(/\/shop$/);
   await page.getByRole('button', { name: 'Buy for 16,000 coins: Emerald Felt' }).click();
   await expect(page.getByTestId('shop-notice')).toHaveText('Emerald Felt is yours, and in use now.');

@@ -60,6 +60,38 @@ export type PlayerCard = {
 
 export type BuyStatus = 'ok' | 'owned' | 'notEnough' | 'notForCoins' | 'unknown' | 'failed';
 
+/** One of today's missions (`my_missions`, 0012_missions.sql): how far you are, and whether its coins are claimed. */
+export type Mission = {
+  id: string;
+  goal: number;
+  /** At most the goal. */
+  progress: number;
+  reward: number;
+  claimed: boolean;
+};
+
+/** Today's missions, as `my_missions` answers them. */
+export function toMissions(raw: unknown): Mission[] {
+  const list = (raw as { missions?: unknown } | null)?.missions;
+  if (!Array.isArray(list)) return [];
+  return list.flatMap((m): Mission[] => {
+    if (!m || typeof m !== 'object' || typeof (m as { id?: unknown }).id !== 'string') return [];
+    const r = m as Record<string, unknown>;
+    return [
+      {
+        id: r.id as string,
+        goal: Number(r.goal ?? 1),
+        progress: Number(r.progress ?? 0),
+        reward: Number(r.reward ?? 0),
+        claimed: r.claimed === true,
+      },
+    ];
+  });
+}
+
+/** The daily bonus by day of the streak, as `claim_daily` pays it (0009_shop.sql). */
+export const DAILY_COINS = [10, 15, 20, 25, 30, 40, 50] as const;
+
 export type Mine = {
   coins: number;
   owner: boolean;
@@ -86,6 +118,8 @@ export type ShopSnapshot = {
   catalogue: readonly ShopItem[];
   /** Your own public card: titles, stats and achievements (null until fetched, or signed out). */
   card: PlayerCard | null;
+  /** Today's three missions (null until fetched, or signed out). */
+  missions: readonly Mission[] | null;
 };
 
 /** What the shop needs from the service behind it (Supabase). Tests put a stand-in here. Each call may fail. */
@@ -97,6 +131,9 @@ export interface ShopBackend {
   claimDaily: () => Promise<number>;
   claimPractice: () => Promise<number>;
   card: (publicId: string) => Promise<PlayerCard | null>;
+  missions: () => Promise<Mission[]>;
+  /** The coins added: 0 when the mission is not done, not today's, or claimed already. */
+  claimMission: (id: string) => Promise<number>;
 }
 
 const KEY = 'gur.loadout';
@@ -132,6 +169,7 @@ const EMPTY: ShopSnapshot = {
   dailyNext: 0,
   catalogue: [],
   card: null,
+  missions: null,
 };
 
 export class Shop {
@@ -202,9 +240,10 @@ export class Shop {
     if (this.snapshot.status !== 'ready') this.set({ ...this.snapshot, status: 'loading' });
     try {
       const backend = this.backend;
-      const [got, card] = await Promise.all([
+      const [got, card, missions] = await Promise.all([
         backend.mine(),
         this.publicId ? backend.card(this.publicId).catch(() => null) : Promise.resolve(null),
+        backend.missions().catch(() => null),
       ]);
       if (mine !== this.asked || who !== this.who) return;
       this.set({
@@ -219,6 +258,7 @@ export class Shop {
         dailyDay: got.dailyDay,
         dailyNext: got.dailyNext,
         card: card ?? this.snapshot.card,
+        missions: missions ?? this.snapshot.missions,
       });
     } catch {
       if (mine === this.asked && this.snapshot.status !== 'ready') this.set({ ...this.snapshot, status: 'failed' });
@@ -281,6 +321,19 @@ export class Shop {
     return coins;
   }
 
+  /** Claims one of today's missions once it is done: the coins added (0 when it cannot be claimed). */
+  async claimMission(id: string): Promise<number> {
+    if (!this.backend || !this.who) return 0;
+    let coins: number;
+    try {
+      coins = await this.backend.claimMission(id);
+    } catch {
+      return 0;
+    }
+    await this.refresh();
+    return coins;
+  }
+
   /** A game against bots played to the end: a few coins, a few times a day. */
   async claimPractice(): Promise<number> {
     if (!this.backend || !this.who) return 0;
@@ -322,6 +375,13 @@ export class Shop {
     }
     for (const listener of [...this.listeners]) listener();
   }
+}
+
+/** How many things wait to be claimed: today's bonus, and the missions done but not yet claimed. */
+export function waitingToClaim(snapshot: ShopSnapshot): number {
+  if (snapshot.status !== 'ready') return 0;
+  const daily = snapshot.dailyWaiting && snapshot.dailyNext > 0 ? 1 : 0;
+  return daily + (snapshot.missions ?? []).filter((m) => !m.claimed && m.progress >= m.goal).length;
 }
 
 /** How you look at a table against bots (online, the game server says it): your avatar, frame, title. */

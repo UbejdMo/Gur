@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-na
 import { router } from 'expo-router';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useShop } from '@/account';
+import { waitingToClaim } from '@/account/shop';
 import { useT } from '@/i18n';
 import { colors, leatherButton } from '@/theme';
 
@@ -21,27 +22,29 @@ export function CoinIcon({ size = 18 }: { size?: number }) {
 }
 
 /**
- * Your coins, in the top bar: a tap opens the shop. Only while you are signed in, and not on a
- * phone's screens that also carry the way back (the bar has no room there; the shop's door and
- * the shop show them).
+ * Your coins, in the top bar: a tap opens the missions (the daily bonus, today's missions, and the
+ * way to the shop), with a red dot while something waits to be claimed. Only while you are signed
+ * in, and not on a phone's screens that also carry the way back (the bar has no room there).
  */
 export function CoinsButton({ crowded }: { crowded?: boolean }) {
   const t = useT();
-  const { status, coins } = useShop();
+  const mine = useShop();
   const { width } = useWindowDimensions();
-  if (status === 'idle' || (crowded && width < 480)) return null;
+  if (mine.status === 'idle' || (crowded && width < 480)) return null;
+  const waiting = waitingToClaim(mine);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={t.shop.coinsLabel(coins)}
-      onPress={() => router.push('/shop')}
+      accessibilityLabel={t.missions.coinsLabel(mine.coins, waiting)}
+      onPress={() => router.push('/missions')}
       style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
       testID="coins"
     >
       <CoinIcon size={18} />
       <View>
-        <Text style={styles.text}>{coins.toLocaleString()}</Text>
+        <Text style={styles.text}>{mine.coins.toLocaleString()}</Text>
       </View>
+      {waiting > 0 && <View style={styles.dot} testID="coins-waiting" />}
     </Pressable>
   );
 }
@@ -57,5 +60,17 @@ const styles = StyleSheet.create({
     ...leatherButton,
   },
   text: { color: colors.accentLight, fontWeight: '800', fontSize: 14 },
+  // Something to claim: a small red dot on the pill's corner.
+  dot: {
+    position: 'absolute',
+    top: -2,
+    right: -2,
+    width: 11,
+    height: 11,
+    borderRadius: 6,
+    backgroundColor: '#D9412F',
+    borderWidth: 2,
+    borderColor: colors.backdrop,
+  },
   pressed: { opacity: 0.85 },
 });

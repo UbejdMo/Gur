@@ -56,6 +56,7 @@ jest.mock('@/account', () => ({
       dailyNext: 0,
       catalogue: [],
       card: null,
+      missions: null,
     },
   shop: { claimDaily: jest.fn(async () => 10), onLoadout: () => () => undefined },
   useMessages: () => ({ status: 'ready', chats: [], unread: mockHolder.unread, threads: {}, blocked: [] }),
@@ -369,11 +370,19 @@ describe('the top bar of the first screen', () => {
         games: { gur: stats(40, 31, 'skilled', { closes: 12, mosaics: 1 }), pishpirik: stats(8, 7, 'amateur') },
         achievements: ['gur:firstClose', 'gur:mosaic', 'pishpirik:first'],
       },
+      // one mission done and waiting, one claimed, one not done yet
+      missions: [
+        { id: 'play3', goal: 3, progress: 3, reward: 30, claimed: false },
+        { id: 'win1', goal: 1, progress: 1, reward: 40, claimed: true },
+        { id: 'closes2', goal: 2, progress: 1, reward: 40, claimed: false },
+      ],
     };
     await render(<TopBar />);
-    // the coins and today's bonus are in the top bar
-    expect(screen.getByRole('button', { name: '4,250 coins. Open the shop' })).toBeOnTheScreen();
-    expect(screen.getByTestId('daily-bonus')).toHaveTextContent(/Daily bonus: \+20 coins \(day 3 of 7\)/);
+    // the coins are in the top bar, the way to the missions: today's bonus and a mission wait
+    expect(screen.getByRole('button', { name: '4,250 coins. Missions, 2 to claim' })).toBeOnTheScreen();
+    expect(screen.getByTestId('coins-waiting')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId('coins'));
+    expect(router.push).toHaveBeenLastCalledWith('/missions');
     expect(screen.getAllByTestId('frame-royalGoldLuxe')).toHaveLength(1); // your picture in the bar, in its frame
     await fireEvent.press(screen.getByRole('button', { name: 'Your profile' }));
     expect(screen.getAllByTestId('frame-royalGoldLuxe')).toHaveLength(2); // and in the profile

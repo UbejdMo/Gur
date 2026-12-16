@@ -43,6 +43,14 @@ const walletOf = (id) => {
   return wallets.get(id);
 };
 
+/** Today's missions for a wallet, as my_missions answers them. */
+const missionsOf = (w) =>
+  [
+    { id: 'bots3', goal: 3, progress: Math.min(3, w.practice ?? 0), reward: 20 },
+    { id: 'win1', goal: 1, progress: 0, reward: 40 },
+    { id: 'closes2', goal: 2, progress: 0, reward: 40 },
+  ].map((m) => ({ ...m, claimed: (w.claimed ?? []).includes(m.id) }));
+
 /** Wins on the leaderboards (0011_leaderboards.sql), the same this week and of all time: "Taken" has a few. */
 const boardWins = new Map([['00000000-0000-4000-8000-000000000001', { gur: 3, pishpirik: 1 }]]);
 
@@ -448,6 +456,8 @@ const server = createServer((request, response) => {
       'claim_daily',
       'claim_practice',
       'player_card',
+      'my_missions',
+      'claim_mission',
     ];
     if (shopCalls.includes(call)) {
       const args = await bodyOf(request);
@@ -528,7 +538,19 @@ const server = createServer((request, response) => {
           return send(response, 200, 10);
         case 'claim_practice':
           w.coins += 5;
+          w.practice = (w.practice ?? 0) + 1;
           return send(response, 200, 5);
+        // The missions (0012_missions.sql), in short: always these three; the bots one counts the
+        // games against bots the app was paid for, the others stay at nothing.
+        case 'my_missions':
+          return send(response, 200, { day: new Date().toISOString().slice(0, 10), missions: missionsOf(w) });
+        case 'claim_mission': {
+          const m = missionsOf(w).find((x) => x.id === args.mission);
+          if (!m || m.claimed || m.progress < m.goal) return send(response, 200, 0);
+          w.claimed = [...(w.claimed ?? []), m.id];
+          w.coins += m.reward;
+          return send(response, 200, m.reward);
+        }
       }
     }
 
