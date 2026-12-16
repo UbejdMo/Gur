@@ -245,7 +245,7 @@ export const en = {
   },
 
   guided: {
-    offerTitle: 'New to Gur?',
+    offerTitle: (game: string) => `New to ${game}?`,
     offerText: 'Learn as you play: a short guided game against one bot, about two minutes.',
     start: 'Start the guided game',
     skip: 'Skip',
@@ -275,6 +275,26 @@ export const en = {
       arrangeFirst: (tile: string) => `First drag the ${tile} next to its run.`,
       closeWith: (tile: string) => `Close with the ${tile}: drag it up off your rack, or press Close.`,
       wait: 'Wait for your turn.',
+    },
+    pishpirik: {
+      welcome:
+        'Welcome to Pishpirik! This short game against one bot teaches you the rules as you play. Your cards are at the bottom.',
+      table:
+        'In the middle lie three cards face down and one face up on them, the 7 of hearts. You and the bot get four cards each; when they are all played, four more are dealt.',
+      capture:
+        'A card of the same rank as the top card takes the whole pile. Your 7 matches the 7: play it (tap it twice, or drag it to the middle). The first take of a round also gets the three face-down cards.',
+      bot: 'Bot 1 plays a card. When the table is empty, a card can only be left there.',
+      pishpirik:
+        'The table holds a single 9, and you have a 9: take it! Taking a lone card with the same rank is a pishpirik, worth 10 points.',
+      leave: 'Nothing in your hand matches the card on top, so leave a card there: play your 5. Keep the jack.',
+      jack: 'A jack takes the whole pile, whatever is on top: play your jack!',
+      done: 'That is Pishpirik! The round goes on with new cards until the deck runs out. Then the cards you took count: every ace, king, queen, jack and 10 is a point (the 10 of diamonds two), and so is the 2 of clubs; the most cards is worth 3 more, and every pishpirik 10. The first to 121 points wins.',
+      refused: {
+        capture: 'Play your 7: it matches the 7 on top.',
+        pishpirik: 'Play your 9: it takes the lone 9.',
+        leave: 'Keep your jack for now: play your 5.',
+        other: 'Wait for your turn.',
+      },
     },
   },
 

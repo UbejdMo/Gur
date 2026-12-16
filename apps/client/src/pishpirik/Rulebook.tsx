@@ -2,7 +2,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } fr
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cardId, SUITS, type CardId } from '@gur/pishpirik';
 import { Card } from './Card';
-import { ink, leatherButton, material, serif } from './look';
+import { brassButton, ink, leatherButton, material, serif } from './look';
+import { useT } from '@/i18n';
 import { useRulebookText, type SceneId, type Verdict } from './rulebookText';
 
 /** "7H" → the 7 of hearts. Only for the pictures below. */
@@ -29,7 +30,8 @@ const SCENES: Record<SceneId, { pile: string[]; hidden?: number; play?: string; 
  * pishpiriks, points, winning, the options and how to play well, with pictures drawn from the
  * game's own cards, so they look exactly like the table.
  */
-export function PishpirikRulebook({ onBack }: { onBack: () => void }) {
+export function PishpirikRulebook({ onBack, onGuided }: { onBack: () => void; onGuided?: () => void }) {
+  const t = useT();
   const r = useRulebookText();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -60,6 +62,15 @@ export function PishpirikRulebook({ onBack }: { onBack: () => void }) {
         {r.title}
       </Text>
       <Text style={styles.intro}>{r.intro}</Text>
+      {onGuided && (
+        <Pressable
+          style={({ pressed }) => [styles.guided, brassButton, pressed && { opacity: 0.85 }]}
+          onPress={onGuided}
+          accessibilityRole="button"
+        >
+          <Text style={styles.guidedText}>{t.guided.replay}</Text>
+        </Pressable>
+      )}
 
       <Section {...s.goal} />
       <Section {...s.round}>{scene('start')}</Section>
@@ -190,6 +201,8 @@ const styles = StyleSheet.create({
   backText: { color: ink.ivory, fontWeight: '700', fontSize: 15 },
   title: { color: ink.brassLight, fontFamily: serif, fontSize: 30, fontWeight: '700', textAlign: 'center' },
   intro: { color: ink.ivoryMuted, fontSize: 15, lineHeight: 22, textAlign: 'center', marginTop: -8 },
+  guided: { alignSelf: 'center', borderRadius: 14, paddingHorizontal: 18, paddingVertical: 9 },
+  guidedText: { color: '#2A1A08', fontWeight: '800', fontSize: 14 },
   section: {
     backgroundImage: material.panel,
     backgroundColor: '#1E1712',

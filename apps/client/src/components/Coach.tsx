@@ -14,6 +14,8 @@ type Props = {
   /** A step that is only words has Next; a step the game moves on has none. */
   onNext?: () => void;
   onSkip: () => void;
+  /** The last step's ways on, in place of Next and Skip (the first is the main one). */
+  actions?: readonly { label: string; onPress: () => void }[];
 };
 
 /**
@@ -22,7 +24,7 @@ type Props = {
  * the felt's left side, which a two-player table leaves empty, clear of the middle. The table
  * under it stays playable. Skip is always there.
  */
-export function Coach({ step, total, text, note, onNext, onSkip }: Props) {
+export function Coach({ step, total, text, note, onNext, onSkip, actions }: Props) {
   const t = useT();
   const insets = useSafeAreaInsets();
   const screen = useWindowDimensions();
@@ -39,15 +41,17 @@ export function Coach({ step, total, text, note, onNext, onSkip }: Props) {
       <View style={styles.plaque} testID="coach" accessibilityLiveRegion="polite">
         <View style={styles.head}>
           <Text style={styles.count}>{t.guided.step(step, total)}</Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t.guided.skipLabel}
-            onPress={onSkip}
-            style={({ pressed }) => [styles.skip, pressed && styles.pressed]}
-            testID="coach-skip"
-          >
-            <Text style={styles.skipText}>{t.guided.skip}</Text>
-          </Pressable>
+          {!actions && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t.guided.skipLabel}
+              onPress={onSkip}
+              style={({ pressed }) => [styles.skip, pressed && styles.pressed]}
+              testID="coach-skip"
+            >
+              <Text style={styles.skipText}>{t.guided.skip}</Text>
+            </Pressable>
+          )}
         </View>
         <Text style={styles.text} testID="coach-text">
           {text}
@@ -57,7 +61,7 @@ export function Coach({ step, total, text, note, onNext, onSkip }: Props) {
             {note}
           </Text>
         ) : null}
-        {onNext && (
+        {onNext && !actions && (
           <Pressable
             accessibilityRole="button"
             onPress={onNext}
@@ -66,6 +70,20 @@ export function Coach({ step, total, text, note, onNext, onSkip }: Props) {
           >
             <Text style={styles.nextText}>{t.guided.next}</Text>
           </Pressable>
+        )}
+        {actions && (
+          <View style={styles.actions}>
+            {actions.map((a, i) => (
+              <Pressable
+                key={a.label}
+                accessibilityRole="button"
+                onPress={a.onPress}
+                style={({ pressed }) => [i === 0 ? styles.next : styles.skip, styles.action, pressed && styles.pressed]}
+              >
+                <Text style={i === 0 ? styles.nextText : styles.skipText}>{a.label}</Text>
+              </Pressable>
+            ))}
+          </View>
         )}
       </View>
     </View>
@@ -95,5 +113,7 @@ const styles = StyleSheet.create({
   note: { color: colors.danger, fontSize: 13, fontWeight: '700' },
   next: { ...brassButton, alignSelf: 'flex-end', paddingVertical: 7, paddingHorizontal: 22, borderRadius: 12 },
   nextText: { color: colors.cardText, fontWeight: '800', fontSize: 14 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'flex-end' },
+  action: { alignSelf: 'auto', paddingVertical: 8, paddingHorizontal: 16 },
   pressed: { opacity: 0.85 },
 });

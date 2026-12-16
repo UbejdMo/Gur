@@ -3,8 +3,11 @@ import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } fr
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { CardId } from '@gur/pishpirik';
+import { GuidedOffer } from '@/components/GuidedOffer';
 import { PlayCard } from '@/components/PlayCard';
 import { TopBar } from '@/components/TopBar';
+import { guidedDone, useOfferGuided } from '@/hooks/guided';
+import { useT } from '@/i18n';
 import { pishpirikOnline } from '@/online/connection';
 import { Card } from './Card';
 import { brassButton, ink, material, serif } from './look';
@@ -25,6 +28,7 @@ export function PishpirikHome({
   onBack,
   onRejoin,
   onRules,
+  onLearn,
 }: {
   onBots: () => void;
   onFriends: () => void;
@@ -32,8 +36,12 @@ export function PishpirikHome({
   onBack: () => void;
   onRejoin: () => void;
   onRules: () => void;
+  /** The guided first game, offered above the three ways to play until it is played or skipped. */
+  onLearn?: () => void;
 }) {
+  const t = useT();
   const pt = usePT();
+  const guided = useOfferGuided('pishpirik');
   const rules = useRulebookText();
   const insets = useSafeAreaInsets();
   const screen = useWindowDimensions();
@@ -82,6 +90,15 @@ export function PishpirikHome({
         >
           <Text style={styles.rejoinText}>{pt.goBack}</Text>
         </Pressable>
+      )}
+
+      {guided && onLearn && (
+        <GuidedOffer
+          title={t.guided.offerTitle(pt.title)}
+          text={t.guided.offerText}
+          onStart={onLearn}
+          onSkip={() => guidedDone('pishpirik')}
+        />
       )}
 
       <View style={[styles.cards, perRow === 1 && styles.cardsStacked, perRow === 2 && styles.cardsTwo]}>

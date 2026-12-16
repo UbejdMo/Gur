@@ -12,6 +12,7 @@ export default function PishpirikFirstScreen() {
       onOnline={() => router.push('/pishpirik/online')}
       onRejoin={() => router.push('/pishpirik/lobby')}
       onRules={() => router.push('/pishpirik/rules')}
+      onLearn={() => router.push('/pishpirik/learn')}
       onBack={() => router.replace('/')}
     />
   );
