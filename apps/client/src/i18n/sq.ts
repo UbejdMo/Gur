@@ -244,7 +244,7 @@ export const sq: Strings = {
   },
 
   guided: {
-    offerTitle: 'Për herë të parë në Gur?',
+    offerTitle: (game) => `Për herë të parë në ${game}?`,
     offerText: 'Mëso duke luajtur: një lojë e shkurtër me udhëzime kundër një kompjuteri, rreth dy minuta.',
     start: 'Fillo lojën me udhëzime',
     skip: 'Kalo',
@@ -273,6 +273,27 @@ export const sq: Strings = {
       arrangeFirst: (tile) => `Së pari vëre gurin ${tile} pranë serisë së tij.`,
       closeWith: (tile) => `Mbyll me gurin e mbetur (${tile}): tërhiqe lart nga rafti, ose shtyp Mbyll.`,
       wait: 'Prit radhën tënde.',
+    },
+    pishpirik: {
+      welcome:
+        'Mirë se erdhe në Pishpirik! Kjo lojë e shkurtër kundër një kompjuteri t’i mëson rregullat duke luajtur. Letrat e tua janë poshtë.',
+      table:
+        'Në tavolinë janë 3 letra përmbys dhe 1 e kthyer sipër tyre: 7 kupa. Ti dhe kompjuteri merrni nga 4 letra; kur hidhen të gjitha, ndahen edhe 4.',
+      capture:
+        'E njëjta letër me atë sipër i merr të gjitha letrat në tavolinë. 7-shi yt përputhet me 7-shin: hidhe (preke dy herë, ose tërhiqe në mes). Marrja e parë e raundit merr edhe 3 letrat e fshehura.',
+      bot: 'Bot 1 hedh një letër. Kur tavolina është bosh, letra vetëm mbetet atje.',
+      pishpirik:
+        'Në tavolinë është vetëm një 9, dhe ti ke një 9: merre! Kur e merr një letër të vetme me të njëjtën letër, kjo është pishpirik: 10 pikë.',
+      leave:
+        'Asnjë letër në dorë nuk përputhet me atë sipër, prandaj lër një letër atje: hidh 5-shin. Mbaje xhandarin.',
+      jack: 'Xhandari i merr të gjitha letrat në tavolinë, çfarëdo që të jetë sipër: hidhe xhandarin!',
+      done: 'Ky është Pishpiriku! Raundi vazhdon me letra të reja derisa të mbarojë pakoja. Pastaj numërohen letrat që more: çdo as, mbret, mbretëreshë, xhandar dhe 10 vlen një pikë (10 karo dy), po ashtu 2 spathi; më shumë letra vlejnë edhe 3, dhe çdo pishpirik 10. Fiton ai që arrin i pari 121 pikë.',
+      refused: {
+        capture: 'Hidh 7-shin: përputhet me 7-shin sipër.',
+        pishpirik: 'Hidh 9-shin: e merr 9-shin e vetëm.',
+        leave: 'Mbaje xhandarin për më vonë: hidh 5-shin.',
+        other: 'Prit radhën tënde.',
+      },
     },
   },
 

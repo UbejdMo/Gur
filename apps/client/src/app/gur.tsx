@@ -80,7 +80,7 @@ export default function GurHome() {
 
       {guided && (
         <GuidedOffer
-          title={t.guided.offerTitle}
+          title={t.guided.offerTitle('Gur')}
           text={t.guided.offerText}
           onStart={() => router.push('/gur-learn')}
           onSkip={() => guidedDone('gur')}
