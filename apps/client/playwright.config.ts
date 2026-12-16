@@ -20,6 +20,20 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}`,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
+    // Every browser here has done the guided first games, so they are not offered on the games'
+    // first screens; e2e/guided.spec.ts starts from a browser that has not.
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: `http://localhost:${PORT}`,
+          localStorage: [
+            { name: 'gur.guided', value: 'done' },
+            { name: 'pishpirik.guided', value: 'done' },
+          ],
+        },
+      ],
+    },
   },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },

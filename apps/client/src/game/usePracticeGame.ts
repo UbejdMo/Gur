@@ -3,7 +3,7 @@ import { createGame, handOf, playerView, turnSeconds } from '@gur/engine';
 import type { Game, TileId } from '@gur/engine';
 import { YOU, closingTiles, initialState, practiceReducer } from './practiceReducer';
 import type { Place } from './practiceReducer';
-import type { Side } from './rackLayout';
+import type { Layout, Side } from './rackLayout';
 import { useT } from '@/i18n';
 import { useShop } from '@/account';
 import { ownLook } from '@/account/shop';
@@ -24,6 +24,8 @@ export type PracticeOptions = {
   timer?: boolean;
   /** Starts a round; tests pass a fixed deal. */
   newGame?: (aceHigh: boolean) => Game;
+  /** Your rack as the first round starts, when it is not as dealt (the guided game lays it out in groups). */
+  layout?: Layout;
 };
 
 /** Each bot takes 4 to 10 seconds over its turn. */
@@ -37,9 +39,12 @@ export function usePracticeGame({
   botDelayMs = SLOW_BOTS,
   timer = true,
   newGame = defaultNewGame,
+  layout: startLayout,
 }: PracticeOptions) {
   const t = useT();
-  const [state, dispatch] = useReducer(practiceReducer, undefined, () => initialState(newGame(aceHigh)));
+  const [state, dispatch] = useReducer(practiceReducer, undefined, () =>
+    initialState(newGame(aceHigh), undefined, startLayout),
+  );
   const [tick, setTick] = useState<{ turn: string; left: number } | null>(null);
   const { game, layout, selected, message, log } = state;
   const { round, status } = game;

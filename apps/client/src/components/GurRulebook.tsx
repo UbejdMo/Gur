@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PRINTED_JOKER_IDS, tileId } from '@gur/engine';
 import type { Color, TileId } from '@gur/engine';
 import { Tile } from './Tile';
-import { colors, leatherButton, leatherPanel, material, room, serif } from '@/theme';
+import { brassButton, colors, leatherButton, leatherPanel, material, room, serif } from '@/theme';
 import { useT } from '@/i18n';
 import type { Strings } from '@/i18n';
 
@@ -91,7 +91,7 @@ const SCENES: Record<SceneId, { groups: Group[]; verdict?: Verdict }> = {
  * a turn, closing, points, a match and how to play well, with pictures drawn from the game's own
  * tiles, so they look exactly like the rack. It follows the engine (`@gur/engine`).
  */
-export function GurRulebook({ onBack }: { onBack: () => void }) {
+export function GurRulebook({ onBack, onGuided }: { onBack: () => void; onGuided?: () => void }) {
   const t = useT();
   const r = t.rulebook;
   const insets = useSafeAreaInsets();
@@ -122,6 +122,15 @@ export function GurRulebook({ onBack }: { onBack: () => void }) {
         {r.title}
       </Text>
       <Text style={styles.intro}>{r.intro}</Text>
+      {onGuided && (
+        <Pressable
+          style={({ pressed }) => [styles.guided, brassButton, pressed && styles.pressed]}
+          onPress={onGuided}
+          accessibilityRole="button"
+        >
+          <Text style={styles.guidedText}>{t.guided.replay}</Text>
+        </Pressable>
+      )}
 
       <Section {...r.goal} />
       <Section {...r.tiles}>{scene('joker')}</Section>
@@ -225,6 +234,9 @@ const styles = StyleSheet.create({
   backText: { color: colors.text, fontWeight: '700', fontSize: 15 },
   title: { color: colors.accentLight, fontFamily: serif, fontSize: 30, fontWeight: '700', textAlign: 'center' },
   intro: { color: colors.textMuted, fontSize: 15, lineHeight: 22, textAlign: 'center', marginTop: -8 },
+  guided: { alignSelf: 'center', borderRadius: 14, paddingHorizontal: 18, paddingVertical: 9 },
+  guidedText: { color: colors.cardText, fontWeight: '800', fontSize: 14 },
+  pressed: { opacity: 0.85 },
   section: { borderRadius: 18, padding: 16, gap: 10 },
   heading: { color: colors.accentLight, fontFamily: serif, fontSize: 21, fontWeight: '700' },
   text: { color: colors.text, fontSize: 15, lineHeight: 22, flexShrink: 1 },

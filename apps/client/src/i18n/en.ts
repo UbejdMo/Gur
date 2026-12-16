@@ -244,6 +244,40 @@ export const en = {
     backLabel: 'Back to the games',
   },
 
+  guided: {
+    offerTitle: 'New to Gur?',
+    offerText: 'Learn as you play: a short guided game against one bot, about two minutes.',
+    start: 'Start the guided game',
+    skip: 'Skip',
+    skipLabel: 'Skip the guided game',
+    next: 'Next',
+    finish: 'Finish',
+    replay: 'Play the guided game',
+    step: (n: number, total: number) => `${n} of ${total}`,
+    gur: {
+      welcome:
+        'Welcome to Gur! This short game against one bot teaches you the rules as you play. Your tiles are on the rack at the bottom.',
+      groups:
+        'Tiles side by side on your rack make a group: a run (numbers in a row in one colour, like your yellow 3 4 5) or a set (one number in three or four colours, like your 11s). To close, every tile but one must be in a group.',
+      joker: (indicator: string, joker: string) =>
+        `The tile by the middle is the indicator, the ${indicator}. The joker is the next number in its colour: the ${joker}. Both ${joker}s are wild: yours stands in for the yellow 6 in your yellow run.`,
+      discard: (tile: string, other: string) =>
+        `You have 15 tiles, so you start by discarding one. The ${tile} and the ${other} fit in no group: drag the ${tile} up off your rack.`,
+      bot: 'Bot 1 is playing: it takes a tile, from the middle or the one you just discarded, then discards one. The tile it discards is left in front of you.',
+      draw: 'Your turn: draw a tile from the middle. Tap it, or drag it onto your rack.',
+      arrange: (tile: string, a: string, b: string) =>
+        `You drew the ${tile}. Drag it next to your ${a} and ${b}: together they make a run.`,
+      close: (tile: string) =>
+        `Every tile but the ${tile} is in a group: you can close! Drag the ${tile} up off your rack, or press Close.`,
+      done: 'You closed and won the round: -10 points for you. Bot 1 counts the tiles it could not connect against itself. A game has several rounds, and the fewest points wins. Now you know how to play!',
+      keep: 'Keep that tile: it belongs to a group. Discard a tile that fits nowhere.',
+      middle: 'In the guided game, draw from the middle.',
+      arrangeFirst: (tile: string) => `First drag the ${tile} next to its run.`,
+      closeWith: (tile: string) => `Close with the ${tile}: drag it up off your rack, or press Close.`,
+      wait: 'Wait for your turn.',
+    },
+  },
+
   missions: {
     title: 'Missions',
     coinsLabel: (n: number, waiting: number) =>
