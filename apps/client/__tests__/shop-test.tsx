@@ -156,6 +156,8 @@ function service(start: { coins?: number; owned?: string[]; owner?: boolean; dow
       return 5;
     },
     card: async (publicId) => (publicId === ANA.publicId ? anaCard({ owner: state.owner }) : null),
+    missions: async () => [],
+    claimMission: async () => 0,
   };
   const account = new Account(auth);
   const shop = new Shop(account, backend);

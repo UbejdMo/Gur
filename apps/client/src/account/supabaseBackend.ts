@@ -4,7 +4,7 @@ import type { AddStatus, FriendsBackend, Person } from './friends';
 import { toBoard } from './leaderboard';
 import type { LeaderboardBackend } from './leaderboard';
 import type { Blocked, Chat, Line, MessagesBackend, ReportStatus, SendStatus } from './messages';
-import { cleanLoadout } from './shop';
+import { cleanLoadout, toMissions } from './shop';
 import type { BuyStatus, GameStats, Kind, PlayerCard, ShopBackend, ShopItem } from './shop';
 import { strings } from '@/i18n';
 
@@ -149,6 +149,17 @@ export function supabaseBackend(
         const { data, error } = await client.rpc('player_card', { player_public_id: publicId });
         if (error) throw new Error(error.message);
         return toCard(data);
+      },
+      // The daily missions (supabase/migrations/0012_missions.sql).
+      missions: async () => {
+        const { data, error } = await client.rpc('my_missions');
+        if (error) throw new Error(error.message);
+        return toMissions(data);
+      },
+      claimMission: async (id) => {
+        const { data, error } = await client.rpc('claim_mission', { mission: id });
+        if (error) throw new Error(error.message);
+        return Number(data ?? 0);
       },
     },
     session: async () => {

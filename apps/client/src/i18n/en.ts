@@ -143,8 +143,6 @@ export const en = {
       'A daily bonus, growing to 50 on the 7th day in a row',
       'Online games with two real players or more; a game against bots pays 5',
     ],
-    daily: (n: number, day: number) => `Daily bonus: +${n} coins (day ${day} of 7)`,
-    dailyTake: 'Take it',
   },
 
   showcase: {
@@ -244,6 +242,43 @@ export const en = {
     about: 'Two free Kosovo games. Play against bots, or with friends. One account for both.',
     back: 'Gurik',
     backLabel: 'Back to the games',
+  },
+
+  missions: {
+    title: 'Missions',
+    coinsLabel: (n: number, waiting: number) =>
+      `${n.toLocaleString('en')} coins. Missions${waiting > 0 ? `, ${waiting} to claim` : ''}`,
+    dailyTitle: 'Daily bonus',
+    dailyDay: (day: number) => `Day ${day} of 7`,
+    dailyHint: 'Come back every day: the bonus grows to 50 coins on the 7th day in a row.',
+    claim: (coins: number) => `Claim +${coins}`,
+    claimLabel: (what: string, coins: number) => `Claim ${coins} coins: ${what}`,
+    claimed: 'Claimed',
+    tomorrow: (coins: number) => `Tomorrow: +${coins}`,
+    todayTitle: "Today's missions",
+    newIn: (hours: number) => (hours <= 1 ? 'New missions within the hour' : `New missions in ${hours} hours`),
+    name: (id: string) =>
+      ({
+        play3: 'Play 3 games with other players',
+        gur2: 'Play 2 games of Gur with other players',
+        pishpirik2: 'Play 2 games of Pishpirik with other players',
+        bots3: 'Finish 3 games against the bots',
+        both: 'Play a game of Gur and a game of Pishpirik with other players',
+        win1: 'Win a game against other players',
+        win2: 'Win 2 games against other players',
+        closes2: 'Close 2 rounds of Gur against other players',
+        pishpiriks1: 'Make a pishpirik against other players',
+        majority1: 'Take the majority of cards in a round of Pishpirik against other players',
+      })[id] ?? 'A mission',
+    progress: (n: number, goal: number) => `${n} of ${goal}`,
+    adsTitle: 'Watch an ad',
+    adsText: 'Soon: watch a short ad for coins, only when you choose to.',
+    soon: 'Coming soon',
+    shop: 'Open the shop',
+    signIn: 'Sign in to get the daily bonus and the missions: your coins are kept with your account.',
+    loading: 'Loading…',
+    failed: 'The missions could not be loaded.',
+    retry: 'Try again',
   },
 
   rankings: {

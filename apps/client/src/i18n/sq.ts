@@ -142,8 +142,6 @@ export const sq: Strings = {
       'Një bonus ditor, që rritet deri në 50 ditën e 7-të radhazi',
       'Lojërat online me dy lojtarë të vërtetë ose më shumë; një lojë kundër kompjuterit paguan 5',
     ],
-    daily: (n, day) => `Bonusi ditor: +${n} monedha (dita ${day} nga 7)`,
-    dailyTake: 'Merre',
   },
 
   showcase: {
@@ -243,6 +241,43 @@ export const sq: Strings = {
     about: 'Dy lojëra falas nga Kosova. Luaj kundër kompjuterit ose me shokë. Një llogari për të dyja.',
     back: 'Gurik',
     backLabel: 'Kthehu te lojërat',
+  },
+
+  missions: {
+    title: 'Misionet',
+    coinsLabel: (n, waiting) =>
+      `${n.toLocaleString('sq')} monedha. Misionet${waiting > 0 ? `, ${waiting} për t’u marrë` : ''}`,
+    dailyTitle: 'Bonusi ditor',
+    dailyDay: (day) => `Dita ${day} nga 7`,
+    dailyHint: 'Eja çdo ditë: bonusi rritet deri në 50 monedha ditën e 7-të radhazi.',
+    claim: (coins) => `Merr +${coins}`,
+    claimLabel: (what, coins) => `Merr ${coins} monedha: ${what}`,
+    claimed: 'U mor',
+    tomorrow: (coins) => `Nesër: +${coins}`,
+    todayTitle: 'Misionet e sotme',
+    newIn: (hours) => (hours <= 1 ? 'Misione të reja brenda një ore' : `Misione të reja pas ${hours} orësh`),
+    name: (id) =>
+      ({
+        play3: 'Luaj 3 lojëra me lojtarë të tjerë',
+        gur2: 'Luaj 2 lojëra Gur me lojtarë të tjerë',
+        pishpirik2: 'Luaj 2 lojëra Pishpirik me lojtarë të tjerë',
+        bots3: 'Përfundo 3 lojëra kundër kompjuterit',
+        both: 'Luaj një lojë Gur dhe një lojë Pishpirik me lojtarë të tjerë',
+        win1: 'Fito një lojë kundër lojtarëve të tjerë',
+        win2: 'Fito 2 lojëra kundër lojtarëve të tjerë',
+        closes2: 'Mbyll 2 raunde Gur kundër lojtarëve të tjerë',
+        pishpiriks1: 'Bëj një pishpirik kundër lojtarëve të tjerë',
+        majority1: 'Merr shumicën e letrave në një raund Pishpirik kundër lojtarëve të tjerë',
+      })[id] ?? 'Një mision',
+    progress: (n, goal) => `${n} nga ${goal}`,
+    adsTitle: 'Shiko një reklamë',
+    adsText: 'Së shpejti: shiko një reklamë të shkurtër për monedha, vetëm kur të duash ti.',
+    soon: 'Së shpejti',
+    shop: 'Hap dyqanin',
+    signIn: 'Hyr për të marrë bonusin ditor dhe misionet: monedhat ruhen me llogarinë tënde.',
+    loading: 'Duke u ngarkuar…',
+    failed: 'Misionet nuk u ngarkuan.',
+    retry: 'Provo përsëri',
   },
 
   rankings: {
