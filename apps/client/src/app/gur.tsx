@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tileId } from '@gur/engine';
 import { useAccount } from '@/account';
 import { BotsSetup } from '@/components/BotsSetup';
+import { GuidedOffer } from '@/components/GuidedOffer';
 import { OnlineSetup } from '@/components/OnlineSetup';
 import { PageLink } from '@/components/PageLink';
 import { PlayCard } from '@/components/PlayCard';
@@ -12,6 +13,7 @@ import { RulebookBox } from '@/components/RulebookBox';
 import { Popover } from '@/components/Popover';
 import { TopBar } from '@/components/TopBar';
 import { loadBotSettings, playAddress, saveBotSettings } from '@/game/botSettings';
+import { guidedDone, useOfferGuided } from '@/hooks/guided';
 import { inPhoneBrowser, useFullscreen } from '@/hooks/useFullscreen';
 import { online } from '@/online/connection';
 import { loadOnlineAceHigh, saveOnlineAceHigh } from '@/online/onlineSettings';
@@ -40,6 +42,8 @@ export default function GurHome() {
   const [onlineOpen, setOnlineOpen] = useState(false);
   const [onlineAceHigh] = useState(loadOnlineAceHigh);
   const { profile } = useAccount();
+  // The guided first game, offered until it is played or skipped (never to someone who has played here).
+  const guided = useOfferGuided('gur');
 
   // Three in a row where they fit; two and one below on an upright phone; one under the other
   // on a very narrow screen.
@@ -73,6 +77,15 @@ export default function GurHome() {
         </Text>
         <Text style={styles.subtitle}>{t.home.tagline}</Text>
       </View>
+
+      {guided && (
+        <GuidedOffer
+          title={t.guided.offerTitle}
+          text={t.guided.offerText}
+          onStart={() => router.push('/gur-learn')}
+          onSkip={() => guidedDone('gur')}
+        />
+      )}
 
       <View style={[styles.cards, perRow === 1 && styles.cardsStacked, perRow === 2 && styles.cardsTwo]}>
         <PlayCard

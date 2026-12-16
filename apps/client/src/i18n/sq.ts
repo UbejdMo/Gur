@@ -243,6 +243,39 @@ export const sq: Strings = {
     backLabel: 'Kthehu te lojërat',
   },
 
+  guided: {
+    offerTitle: 'Për herë të parë në Gur?',
+    offerText: 'Mëso duke luajtur: një lojë e shkurtër me udhëzime kundër një kompjuteri, rreth dy minuta.',
+    start: 'Fillo lojën me udhëzime',
+    skip: 'Kalo',
+    skipLabel: 'Kalo lojën me udhëzime',
+    next: 'Vazhdo',
+    finish: 'Përfundo',
+    replay: 'Luaj lojën me udhëzime',
+    step: (n, total) => `${n} nga ${total}`,
+    gur: {
+      welcome:
+        'Mirë se erdhe në Gur! Kjo lojë e shkurtër kundër një kompjuteri t’i mëson rregullat duke luajtur. Gurët e tu janë në raftin poshtë.',
+      groups:
+        'Gurët njëri pranë tjetrit në raft bëjnë një grup: seri (numra me radhë me një ngjyrë, si 3 4 5 të verdhë që ke) ose grup i njëjtë (një numër me tre ose katër ngjyra, si 11-shat e tu). Për të mbyllur, të gjithë gurët përveç njërit duhet të jenë në grupe.',
+      joker: (indicator, joker) =>
+        `Guri pranë mesit është treguesi: ${indicator}. Xhokeri është numri pasardhës me të njëjtën ngjyrë: ${joker}. Të dy ata gurë janë të lirë: i yti zë vendin e 6 të verdhë në serinë tënde të verdhë.`,
+      discard: (tile, other) =>
+        `Ke 15 gurë, prandaj fillon duke hedhur një. Dy gurë nuk hyjnë në asnjë grup: ${tile} dhe ${other}. Tërhiq njërin lart nga rafti, për shembull ${tile}.`,
+      bot: 'Bot 1 po luan: merr një gur, nga mesi ose atë që sapo hodhe ti, pastaj hedh një. Guri që hedh mbetet para teje.',
+      draw: 'Radha jote: merr një gur nga mesi. Preke, ose tërhiqe në raft.',
+      arrange: (tile, a, b) => `More gurin ${tile}. Tërhiqe pranë gurëve ${a} dhe ${b}: bashkë bëjnë një seri.`,
+      close: (tile) =>
+        `Të gjithë gurët përveç njërit janë në grupe: mund të mbyllësh! Tërhiq lart nga rafti gurin e mbetur (${tile}), ose shtyp Mbyll.`,
+      done: 'Mbylle dhe e fitove raundin: -10 pikë për ty. Bot 1 numëron kundër vetes gurët që s’i lidhi dot. Një lojë ka disa raunde, dhe fiton ai me më pak pikë. Tani di të luash!',
+      keep: 'Mbaje atë gur: është pjesë e një grupi. Hidh një gur që s’hyn në asnjë grup.',
+      middle: 'Në lojën me udhëzime, merr nga mesi.',
+      arrangeFirst: (tile) => `Së pari vëre gurin ${tile} pranë serisë së tij.`,
+      closeWith: (tile) => `Mbyll me gurin e mbetur (${tile}): tërhiqe lart nga rafti, ose shtyp Mbyll.`,
+      wait: 'Prit radhën tënde.',
+    },
+  },
+
   missions: {
     title: 'Misionet',
     coinsLabel: (n, waiting) =>

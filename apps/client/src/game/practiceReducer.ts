@@ -35,10 +35,11 @@ export type PracticeAction =
   | { type: 'timeout' }
   | { type: 'newGame'; game: Game };
 
-export function initialState(game: Game, cols?: number): PracticeState {
+/** A new game's state: your rack as dealt, or laid out as `layout` says (the guided game). */
+export function initialState(game: Game, cols?: number, layout?: Layout): PracticeState {
   return withRack(
     { game, layout: [], selected: null, message: null, log: null },
-    initialLayout(handOf(game.players[YOU]!), cols),
+    layout ?? initialLayout(handOf(game.players[YOU]!), cols),
   );
 }
 
