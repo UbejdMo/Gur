@@ -12,8 +12,11 @@ import { PlayerPanel } from './PlayerPanel';
 import { RACK_PAD, Rack } from './Rack';
 import type { RackHandle } from './Rack';
 import { Tile } from './Tile';
+import { VibrateButton } from './VibrateButton';
 import { SIDEWAYS_RACK_COLS, discardRowWidth, feltLayout, sidewaysRack } from '@/game/feltLayout';
 import { seatsAround } from '@/game/tableModel';
+import { vibration } from '@/game/vibration';
+import { useTurnBuzz } from '@/hooks/useTurnBuzz';
 import type { TableModel } from '@/game/tableModel';
 import { brassButton, colors, leatherButton, leatherPanel, material, room, serif, shadow } from '@/theme';
 import { tileName, translateRefusal, useT } from '@/i18n';
@@ -72,6 +75,8 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
   const YOU = view.seat;
   const playing = view.status === 'playing';
   const around = seatsAround(YOU, view.players.length);
+  // The phone buzzes when your turn comes (the button at the table turns it off).
+  useTurnBuzz(p.yourTurn, vibration.yourTurn);
   // Your table and your rack, in the designs you use (Classic until you choose).
   const { loadout } = useShop();
   const tableSkin = tableSkinOf(loadout.table);
@@ -434,15 +439,14 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
               <View style={[styles.rackSideFill, styles.rackSideEnd]}>{controls}</View>
             </View>
           </View>
-          {/* In the empty corners of the felt: leaving, and full screen for browsers that can. */}
-          {(leaveButton || chatButton) && (
-            <View
-              style={[styles.corner, styles.cornerRow, { top: pad + (tight ? 8 : 16), left: pad + (tight ? 8 : 16) }]}
-            >
-              {leaveButton}
-              {chatButton}
-            </View>
-          )}
+          {/* In the empty corners of the felt: leaving, the chat and the vibration, and full screen for browsers that can. */}
+          <View
+            style={[styles.corner, styles.cornerRow, { top: pad + (tight ? 8 : 16), left: pad + (tight ? 8 : 16) }]}
+          >
+            {leaveButton}
+            {chatButton}
+            <VibrateButton tight={tight} />
+          </View>
           <View style={[styles.corner, { top: pad + (tight ? 8 : 16), right: pad + (tight ? 8 : 16) }]}>
             <FullscreenButton compact />
           </View>
@@ -450,12 +454,11 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
       ) : (
         <View style={styles.narrowContent}>
           <View style={styles.panelRow}>
-            {(leaveButton || chatButton) && (
-              <View style={styles.cornerColumn}>
-                {leaveButton}
-                {chatButton}
-              </View>
-            )}
+            <View style={styles.cornerColumn}>
+              {leaveButton}
+              {chatButton}
+              <VibrateButton tight />
+            </View>
             {panel(around.left, true)}
             {panel(around.across, true)}
             {panel(around.right, true)}

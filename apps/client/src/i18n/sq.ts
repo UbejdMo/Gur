@@ -339,6 +339,7 @@ export const sq: Strings = {
     joker: 'XHOKER',
     jokerIs: (name: string) => `Xhokeri: ${name}`,
     leaveGame: 'Dil nga loja',
+    vibrate: 'Vibrimi kur të vjen radha',
     leaveAsk: 'Të dalësh nga loja?',
     keepPlaying: 'Vazhdo lojën',
     leaveNote: 'Loja vazhdon pa ty: radhët e tua luhen për ty. Nuk mund të kthehesh në këtë lojë.',

@@ -340,6 +340,7 @@ export const en = {
     joker: 'JOKER',
     jokerIs: (name: string) => `Joker: ${name}`,
     leaveGame: 'Leave the game',
+    vibrate: 'Vibrate when your turn comes',
     leaveAsk: 'Leave the game?',
     keepPlaying: 'Keep playing',
     leaveNote: 'The game goes on without you: your turns are played for you. You cannot come back to this game.',
