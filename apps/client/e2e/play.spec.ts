@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
+import { longBuzzes, watchVibration } from './helpers';
 
 // The web build is a single-page app: open it from the home page, the way players arrive.
 // The tests let the bots take 1 second a turn, the shortest there is.
@@ -186,6 +187,22 @@ test('a full turn: drag a tile up to discard it, the bots play, and it is your t
     timeout: 15_000,
   });
   expect(errors).toEqual([]);
+});
+
+test('your turn buzzes the phone once, for half a second; the switch beside the leave button stops it', async ({
+  page,
+}) => {
+  await watchVibration(page);
+  await startGame(page);
+  const status = page.getByTestId('status');
+  await expect(status.filter({ hasText: /^Your turn|^Drag a tile|^You can close/ })).toBeVisible({ timeout: 15_000 });
+  await expect.poll(() => longBuzzes(page)).toBe(1);
+  const phone = page.getByRole('switch', { name: 'Vibrate when your turn comes' });
+  await phone.click();
+  await expect(phone).toHaveAttribute('aria-checked', 'false');
+  // A whole turn of the bots, and yours comes again: the phone stays still.
+  if (await readyToDiscard(page)) await nextDraw(page);
+  expect(await longBuzzes(page)).toBe(1);
 });
 
 test('drag a tile into an empty slot', async ({ page }) => {

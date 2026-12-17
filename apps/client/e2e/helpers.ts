@@ -44,3 +44,25 @@ export async function becomeFriends(asker: Player, other: Player) {
   await expect(other.page.getByTestId('friends-list')).toContainText(asker.name);
   await other.page.getByRole('button', { name: 'Close friends' }).click();
 }
+
+/**
+ * Lets a test count the page's vibrations: the browser's own `navigator.vibrate` is replaced
+ * before the page loads, and every pattern it is asked for is kept, in order.
+ */
+export async function watchVibration(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const kept: unknown[] = [];
+    Object.assign(window, { __vibrations: kept });
+    navigator.vibrate = (pattern: VibratePattern) => {
+      kept.push(pattern);
+      return true;
+    };
+  });
+}
+
+/** How many times the long buzz of a turn (half a second) was asked for since the page loaded. */
+export function longBuzzes(page: Page): Promise<number> {
+  return page.evaluate(
+    () => (window as unknown as { __vibrations: unknown[] }).__vibrations.filter((pattern) => pattern === 500).length,
+  );
+}

@@ -15,7 +15,7 @@ import { Tile } from './Tile';
 import { VibrateButton } from './VibrateButton';
 import { SIDEWAYS_RACK_COLS, discardRowWidth, feltLayout, sidewaysRack } from '@/game/feltLayout';
 import { seatsAround } from '@/game/tableModel';
-import { vibration } from '@/game/vibration';
+import { vibration } from '@/hooks/vibration';
 import { useTurnBuzz } from '@/hooks/useTurnBuzz';
 import type { TableModel } from '@/game/tableModel';
 import { brassButton, colors, leatherButton, leatherPanel, material, room, serif, shadow } from '@/theme';

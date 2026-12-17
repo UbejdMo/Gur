@@ -1,10 +1,12 @@
 import { Pressable, StyleSheet } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { VibrateIcon } from '@/components/VibrateButton';
+import { setVibrationOn, useVibrationOn } from '@/hooks/vibration';
 import { setSoundOn, useSoundOn } from './feel';
 import { ink, leatherButton } from './look';
 import { usePT } from './strings';
 
-/** The speaker at the table: turns the sounds and the vibration on or off, remembered on this device. */
+/** The speaker at the table: turns the sounds on or off, remembered on this device. */
 export function SoundButton({ style }: { style?: object }) {
   const pt = usePT();
   const on = useSoundOn();
@@ -32,6 +34,28 @@ export function SoundButton({ style }: { style?: object }) {
           <Path d="M16 9l5 6M21 9l-5 6" stroke={ink.ivory} strokeWidth={2} strokeLinecap="round" fill="none" />
         )}
       </Svg>
+    </Pressable>
+  );
+}
+
+/**
+ * The phone beside the speaker: turns the vibration on or off (the long buzz when your turn comes
+ * and the taps for your plays). The same setting as the switch at Gur's table, remembered on this device.
+ */
+export function VibrationButton({ style }: { style?: object }) {
+  const pt = usePT();
+  const on = useVibrationOn();
+  return (
+    <Pressable
+      style={[styles.button, style]}
+      onPress={() => setVibrationOn(!on)}
+      accessibilityRole="switch"
+      accessibilityLabel={pt.vibration}
+      accessibilityState={{ checked: on }}
+      aria-checked={on}
+      testID="vibrate"
+    >
+      <VibrateIcon on={on} size={18} color={ink.ivory} />
     </Pressable>
   );
 }
