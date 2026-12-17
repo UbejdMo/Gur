@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useTurnBuzz } from '@/hooks/useTurnBuzz';
+import { vibration } from '@/hooks/vibration';
 import { feel } from './feel';
 import type { PishpirikTableModel } from './model';
 
@@ -11,12 +12,13 @@ const AFTER_PLAY_MS = 380;
 /**
  * Sounds and vibration for what happens at the table, for the bots game and online alike:
  * a card thrown, a pile taken, a pishpirik, a deal, a game won. Your own moves (and your
- * partner's captures) also vibrate the phone, and so does your turn coming. Nothing plays for
+ * partner's captures) also vibrate the phone, and your turn coming gives the long buzz, the same
+ * as Gur's (even with the sound off: only the vibration switch stops it). Nothing plays for
  * what was already on the table when it opened (a reload, coming back to a game).
  */
 export function useTableFeel(model: PishpirikTableModel): void {
   const { view, moves } = model;
-  useTurnBuzz(model.yourTurn, () => feel.buzz('turn'));
+  useTurnBuzz(model.yourTurn, vibration.yourTurn);
   const over = view.status === 'over' || !!model.tableWinners;
   const seen = useRef<{ moves: number; stock: number; round: number; over: boolean } | null>(null);
   // Sounds still to come are only dropped when the table closes: the next move must not cut off a deal.

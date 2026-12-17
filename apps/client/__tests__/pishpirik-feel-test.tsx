@@ -1,7 +1,10 @@
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native';
+import { Vibration } from 'react-native';
+import { VibrateButton } from '@/components/VibrateButton';
+import { setVibrationOn, vibrationOn } from '@/hooks/vibration';
 import { feel, setSoundOn, soundOn } from '@/pishpirik/feel';
 import type { PishpirikTableModel } from '@/pishpirik/model';
-import { SoundButton } from '@/pishpirik/SoundButton';
+import { SoundButton, VibrationButton } from '@/pishpirik/SoundButton';
 import { useTableFeel } from '@/pishpirik/useTableFeel';
 import { setLanguage } from '@/i18n';
 
@@ -41,6 +44,7 @@ beforeEach(() => {
   jest.useFakeTimers();
   localStorage.clear();
   setSoundOn(true);
+  setVibrationOn(true);
   setLanguage('en');
   play = jest.spyOn(feel, 'play');
   buzz = jest.spyOn(feel, 'buzz');
@@ -54,24 +58,26 @@ const sounds = () => play.mock.calls.map((c) => c[0] as string);
 const buzzes = () => buzz.mock.calls.map((c) => c[0] as string);
 
 describe('your turn', () => {
-  it('vibrates with two short pulses when your turn comes, once per turn, and not while the sound is off', async () => {
-    const motor = jest.requireMock<{ notificationAsync: jest.Mock }>('expo-haptics').notificationAsync;
+  it('gives the long buzz when your turn comes, once per turn, even with the sound off; only the vibration switch stops it', async () => {
+    const motor = Vibration.vibrate as jest.Mock;
     motor.mockClear();
     const { rerender } = await renderHook((m: PishpirikTableModel) => useTableFeel(m), {
       initialProps: table({ moves: 3 }),
     });
-    expect(buzzes()).toEqual([]);
-    await rerender(table({ moves: 4, last: { seat: 1, takenCount: 0, pishpirik: null }, yours: true }));
-    expect(buzzes()).toEqual(['turn']);
-    expect(motor).toHaveBeenCalledWith('warning');
-    await rerender(table({ moves: 5, last: { seat: 0, takenCount: 0, pishpirik: null } }));
-    expect(buzzes()).toEqual(['turn', 'light']);
-    setSoundOn(false);
-    motor.mockClear();
-    await rerender(table({ moves: 6, last: { seat: 1, takenCount: 0, pishpirik: null }, yours: true }));
-    // Asked for, but the switch keeps the phone still.
-    expect(buzzes()).toEqual(['turn', 'light', 'turn']);
     expect(motor).not.toHaveBeenCalled();
+    await rerender(table({ moves: 4, last: { seat: 1, takenCount: 0, pishpirik: null }, yours: true }));
+    // The same buzz as Gur's (on an iPhone, the phone's own vibration).
+    expect(motor).toHaveBeenCalledTimes(1);
+    await rerender(table({ moves: 5, last: { seat: 0, takenCount: 0, pishpirik: null } }));
+    expect(buzzes()).toEqual(['light']);
+    // A muted table, like a phone on silent: it still buzzes.
+    setSoundOn(false);
+    await rerender(table({ moves: 6, last: { seat: 1, takenCount: 0, pishpirik: null }, yours: true }));
+    expect(motor).toHaveBeenCalledTimes(2);
+    await rerender(table({ moves: 7, last: { seat: 0, takenCount: 0, pishpirik: null } }));
+    setVibrationOn(false);
+    await rerender(table({ moves: 8, last: { seat: 1, takenCount: 0, pishpirik: null }, yours: true }));
+    expect(motor).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -152,10 +158,10 @@ describe('the sounds of the table', () => {
   });
 });
 
-describe('the speaker button', () => {
-  it('turns sound and vibration off and on, remembered on this device', async () => {
+describe('the speaker and the phone at the table', () => {
+  it('the speaker turns the sounds off and on, remembered on this device', async () => {
     await render(<SoundButton />);
-    const speaker = screen.getByRole('switch', { name: 'Sound and vibration' });
+    const speaker = screen.getByRole('switch', { name: 'Sound' });
     expect(speaker).toBeChecked();
     await fireEvent.press(speaker);
     expect(speaker).not.toBeChecked();
@@ -165,15 +171,36 @@ describe('the speaker button', () => {
     expect(soundOn()).toBe(true);
   });
 
-  it('with sound off, nothing plays and nothing vibrates', () => {
+  it('with the sound off nothing plays, but the phone still taps; with the vibration off it does not', () => {
     jest.restoreAllMocks();
-    const motor = jest.requireMock<{ notificationAsync: jest.Mock }>('expo-haptics').notificationAsync;
-    motor.mockClear();
-    feel.buzz('success');
-    expect(motor).toHaveBeenCalledTimes(1);
+    const tap = jest.requireMock<{ notificationAsync: jest.Mock }>('expo-haptics').notificationAsync;
+    tap.mockClear();
     setSoundOn(false);
-    feel.buzz('success');
     feel.play('card');
-    expect(motor).toHaveBeenCalledTimes(1);
+    feel.buzz('success');
+    expect(tap).toHaveBeenCalledTimes(1);
+    setVibrationOn(false);
+    feel.buzz('success');
+    expect(tap).toHaveBeenCalledTimes(1);
+  });
+
+  it("the phone turns the vibration off and on: one setting with Gur's switch, remembered on this device", async () => {
+    await render(
+      <>
+        <VibrationButton />
+        <VibrateButton />
+      </>,
+    );
+    const phone = screen.getByRole('switch', { name: 'Vibration' });
+    expect(phone).toBeChecked();
+    await fireEvent.press(phone);
+    expect(phone).not.toBeChecked();
+    expect(vibrationOn()).toBe(false);
+    expect(localStorage.getItem('gur.vibrate')).toBe('off');
+    // Gur's switch shows the same.
+    expect(screen.getByRole('switch', { name: 'Vibrate when your turn comes' })).not.toBeChecked();
+    await fireEvent.press(phone);
+    expect(vibrationOn()).toBe(true);
+    expect(screen.getByRole('switch', { name: 'Vibrate when your turn comes' })).toBeChecked();
   });
 });

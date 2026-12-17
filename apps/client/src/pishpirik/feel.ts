@@ -1,6 +1,7 @@
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 import { useSyncExternalStore } from 'react';
+import { vibrationOn } from '@/hooks/vibration';
 import cardSound from '../../assets/sounds/card.wav';
 import dealSound from '../../assets/sounds/deal.wav';
 import pishpirikSound from '../../assets/sounds/pishpirik.wav';
@@ -8,13 +9,14 @@ import takeSound from '../../assets/sounds/take.wav';
 import winSound from '../../assets/sounds/win.wav';
 
 /**
- * The table's sounds and the phone's vibration. The sounds are made by `scripts/make-sounds.py`
- * (no recordings). Players can turn both off with the speaker button at the table; the choice
- * is remembered on this device.
+ * The table's sounds and the phone's taps. The sounds are made by `scripts/make-sounds.py`
+ * (no recordings). Each has its own switch at the table, remembered on this device: the speaker
+ * for the sounds, and the phone for the vibration (the same setting as Gur's, `src/hooks/vibration.ts`,
+ * which also gives the long buzz when your turn comes). Like a phone on silent, a muted table still vibrates.
  */
 export type Sound = 'card' | 'take' | 'pishpirik' | 'deal' | 'win';
-/** light: your card lands; medium: your side takes the pile; success: your side's pishpirik; turn: your turn has come. */
-export type Buzz = 'light' | 'medium' | 'success' | 'turn';
+/** light: your card lands; medium: your side takes the pile; success: your side's pishpirik. */
+export type Buzz = 'light' | 'medium' | 'success';
 
 const FILES: Record<Sound, number> = {
   card: cardSound,
@@ -37,7 +39,7 @@ function loadOn(): boolean {
 let on = loadOn();
 const listeners = new Set<() => void>();
 
-/** Whether sounds and vibration are on (they are, until the player turns them off). */
+/** Whether the sounds are on (they are, until the player turns them off). */
 export function soundOn(): boolean {
   return on;
 }
@@ -82,7 +84,7 @@ function player(sound: Sound): AudioPlayer {
   return p;
 }
 
-/** The sounds and vibration, in one object so tests can watch them. */
+/** The sounds and the taps, in one object so tests can watch them. */
 export const feel = {
   play(sound: Sound): void {
     if (!on) return;
@@ -95,16 +97,13 @@ export const feel = {
     }
   },
   buzz(kind: Buzz): void {
-    if (!on) return;
+    if (!vibrationOn()) return;
     const done =
       kind === 'success'
         ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
-        : kind === 'turn'
-          ? // Two short pulses, the same as Gur's: your turn, in either game.
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning)
-          : Haptics.impactAsync(
-              kind === 'light' ? Haptics.ImpactFeedbackStyle.Light : Haptics.ImpactFeedbackStyle.Medium,
-            );
+        : Haptics.impactAsync(
+            kind === 'light' ? Haptics.ImpactFeedbackStyle.Light : Haptics.ImpactFeedbackStyle.Medium,
+          );
     // iPhone browsers cannot vibrate: nothing happens there.
     done.catch(() => {});
   },

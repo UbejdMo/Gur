@@ -16,7 +16,7 @@ import { brassButton, ink, leatherButton, material, medallion, serif, shadow, ta
 import { seatsAround } from './model';
 import type { PishpirikTableModel } from './model';
 import { DealIn, Flash, Halo, Pop, SWEEP_MS, Sparks, Sweep, Thrown, pileSeat, seatDirection, useShake } from './Motion';
-import { SoundButton } from './SoundButton';
+import { SoundButton, VibrationButton } from './SoundButton';
 import {
   CajGlass,
   DealingContext,
@@ -293,6 +293,7 @@ function TableInRoundDesign({ model, onLeave }: Props) {
           <Text style={styles.leaveText}>✕</Text>
         </Pressable>
         <SoundButton style={styles.sound} />
+        <VibrationButton style={styles.vibration} />
         {model.chat && (
           <View style={styles.chatButton}>
             <TableChat
@@ -1347,6 +1348,7 @@ const styles = StyleSheet.create({
   },
   leaveText: { color: ink.ivory, fontSize: 15, fontWeight: '800' },
   sound: { position: 'absolute', top: 56, left: 12 },
+  vibration: { position: 'absolute', top: 100, left: 12 },
   chatButton: { position: 'absolute', top: 12, right: 12 },
   notice: {
     position: 'absolute',

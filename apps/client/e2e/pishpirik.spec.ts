@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { longBuzzes, watchVibration } from './helpers';
 
 /** Pishpirik against bots, on the three screen sizes. */
 async function open(page: Page, address: string): Promise<void> {
@@ -70,6 +71,50 @@ test("leaving asks first, then goes back to Pishpirik's first screen", async ({ 
   await expect(page.getByText('Leave this game?')).toBeVisible();
   await page.getByRole('button', { name: 'Leave', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Play against bots' })).toBeVisible();
+});
+
+test('your turn gives one long buzz, also with the sound off; the phone under the speaker stops it, in Gur too', async ({
+  page,
+}) => {
+  await watchVibration(page);
+  await open(page, '/pishpirik/play?mode=1v1&bots=fast&timer=0&cut=0');
+  const yourTurn = page.getByTestId('status').filter({ hasText: /Your turn/ });
+  const hand = page.getByTestId('hand-card');
+  /** Plays your first card and waits until the bot has answered and it is your turn again. */
+  async function playOnce() {
+    const held = await hand.count();
+    const card = hand.first();
+    await card.click();
+    await card.click();
+    // Your card is down (or the next deal is in): then the bot plays, and the turn comes back.
+    await expect(hand).toHaveCount(held > 1 ? held - 1 : 4);
+    await expect(yourTurn).toBeVisible({ timeout: 15_000 });
+  }
+
+  await expect(yourTurn).toBeVisible({ timeout: 15_000 });
+  await expect.poll(() => longBuzzes(page)).toBe(1);
+  // A muted table still vibrates, like a phone on silent.
+  const speaker = page.getByRole('switch', { name: 'Sound', exact: true });
+  await speaker.click();
+  await expect(speaker).toHaveAttribute('aria-checked', 'false');
+  await playOnce();
+  await expect.poll(() => longBuzzes(page)).toBe(2);
+
+  const phone = page.getByRole('switch', { name: 'Vibration', exact: true });
+  await expect(phone).toBeInViewport({ ratio: 1 });
+  await phone.click();
+  await expect(phone).toHaveAttribute('aria-checked', 'false');
+  await playOnce();
+  expect(await longBuzzes(page)).toBe(2);
+
+  // One setting for both games: Gur's switch is off too.
+  await page.goto('/gur');
+  await page.getByRole('button', { name: 'Play against bots' }).click();
+  await page.getByRole('button', { name: 'Start the game' }).click();
+  await expect(page.getByRole('switch', { name: 'Vibrate when your turn comes' })).toHaveAttribute(
+    'aria-checked',
+    'false',
+  );
 });
 
 /** Picks a card up with the mouse and lets it go at a point, in small steps like a hand would. */

@@ -1,7 +1,8 @@
 import { fireEvent, render, renderHook, screen } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
+import { Platform, Vibration } from 'react-native';
 import { VibrateButton } from '@/components/VibrateButton';
-import { setVibrationOn, vibration, vibrationOn } from '@/game/vibration';
+import { ANDROID_STILL_MS, setVibrationOn, TURN_BUZZ_MS, vibration, vibrationOn } from '@/hooks/vibration';
 import { useTurnBuzz } from '@/hooks/useTurnBuzz';
 import { setLanguage } from '@/i18n';
 
@@ -10,6 +11,9 @@ beforeEach(() => {
   setVibrationOn(true);
   setLanguage('en');
   jest.clearAllMocks();
+});
+afterEach(() => {
+  jest.restoreAllMocks();
 });
 
 describe('the buzz when your turn comes', () => {
@@ -37,16 +41,56 @@ describe('the buzz when your turn comes', () => {
   });
 });
 
-describe("Gur's vibration switch", () => {
-  it('vibrates with two short pulses while on, and not at all once turned off', () => {
+describe('one long buzz, like a call', () => {
+  it("on an iPhone: the phone's own vibration, the one a call makes", () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
     vibration.yourTurn();
-    expect(Haptics.notificationAsync).toHaveBeenCalledWith(Haptics.NotificationFeedbackType.Warning);
-    jest.clearAllMocks();
-    setVibrationOn(false);
-    vibration.yourTurn();
-    expect(Haptics.notificationAsync).not.toHaveBeenCalled();
+    expect(Vibration.vibrate).toHaveBeenCalledTimes(1);
+    expect(Vibration.vibrate).toHaveBeenCalledWith();
   });
 
+  it('on Android: half a second, then a still moment so that it is never taken for a touch tap', () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    vibration.yourTurn();
+    expect(Vibration.vibrate).toHaveBeenCalledWith([0, TURN_BUZZ_MS, ANDROID_STILL_MS]);
+    expect(TURN_BUZZ_MS).toBe(500);
+    // More than a second in all: Android would count anything shorter as a tap.
+    expect(TURN_BUZZ_MS + ANDROID_STILL_MS).toBeGreaterThan(1000);
+  });
+
+  it("in a browser that can vibrate (Android's): half a second", () => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+    const vibrate = jest.fn(() => true);
+    Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true });
+    try {
+      vibration.yourTurn();
+      expect(vibrate).toHaveBeenCalledWith(500);
+      expect(Vibration.vibrate).not.toHaveBeenCalled();
+    } finally {
+      delete (navigator as { vibrate?: unknown }).vibrate;
+    }
+  });
+
+  it("in an iPhone's browser, which lets no website vibrate: the most it allows, the tick of a switch", () => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+    expect('vibrate' in navigator).toBe(false);
+    vibration.yourTurn();
+    expect(Haptics.notificationAsync).toHaveBeenCalledWith(Haptics.NotificationFeedbackType.Warning);
+    expect(Vibration.vibrate).not.toHaveBeenCalled();
+  });
+
+  it('nothing at all once the switch is off', () => {
+    for (const os of ['ios', 'android', 'web'] as const) {
+      jest.replaceProperty(Platform, 'OS', os);
+      setVibrationOn(false);
+      vibration.yourTurn();
+    }
+    expect(Vibration.vibrate).not.toHaveBeenCalled();
+    expect(Haptics.notificationAsync).not.toHaveBeenCalled();
+  });
+});
+
+describe("Gur's vibration switch", () => {
   it('the button at the table turns it off and on, and the choice is remembered on this device', async () => {
     await render(<VibrateButton />);
     const button = screen.getByRole('switch', { name: 'Vibrate when your turn comes' });
