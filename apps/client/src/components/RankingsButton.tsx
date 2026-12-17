@@ -20,26 +20,14 @@ function TrophyIcon({ size = 16 }: { size?: number }) {
 }
 
 /**
- * Under a game's door on Gurik's first page: that game's leaderboard. A leather plaque as wide as
- * the door, so the page still shows only the two games and the shop.
+ * On Gurik's first page, under the two games and as wide as both: the leaderboards. One way in for
+ * both games; the game is chosen on the rankings page.
  */
-export function RankingsButton({
-  name,
-  width,
-  short,
-  onPress,
-}: {
-  /** The game's name, for screen readers ("Gur rankings"). */
-  name: string;
-  width: number;
-  short: boolean;
-  onPress: () => void;
-}) {
+export function RankingsButton({ width, short, onPress }: { width: number; short: boolean; onPress: () => void }) {
   const t = useT();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={t.rankings.open(name)}
       onPress={onPress}
       style={({ pressed }) => [styles.button, short && styles.short, { width }, pressed && styles.pressed]}
     >

@@ -122,6 +122,7 @@ const TOP: Board = {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  localStorage.clear();
   setLanguage('en');
   delete mockParams.game;
 });
@@ -147,21 +148,35 @@ describe('the rankings', () => {
     expect(screen.getByText('Wins since Monday. Only games against other players count.')).toBeOnTheScreen();
   });
 
-  it('asks again for each game, period and scope, and remembers the game in the address', async () => {
+  it('opens on the first game, Pishpirik, and asks again for each game, period and scope', async () => {
     const { router } = jest.requireMock('expo-router') as { router: { setParams: jest.Mock } };
     const { board, signIn } = service(async () => TOP);
     await signIn();
     await render(<Rankings />);
     await screen.findByRole('button', { name: '1. Dea, 5 wins' });
-    expect(board).toHaveBeenLastCalledWith('gur', 'week', 'everyone');
-    await fireEvent.press(screen.getByRole('tab', { name: 'Pishpirik' }));
-    expect(router.setParams).toHaveBeenLastCalledWith({ game: 'pishpirik' });
-    await waitFor(() => expect(board).toHaveBeenLastCalledWith('pishpirik', 'week', 'everyone'));
+    expect(screen.getByRole('tab', { name: 'Pishpirik' })).toBeSelected();
+    expect(board).toHaveBeenLastCalledWith('pishpirik', 'week', 'everyone');
+    await fireEvent.press(screen.getByRole('tab', { name: 'Gur' }));
+    expect(router.setParams).toHaveBeenLastCalledWith({ game: 'gur' });
+    await waitFor(() => expect(board).toHaveBeenLastCalledWith('gur', 'week', 'everyone'));
     await fireEvent.press(screen.getByRole('tab', { name: 'All time' }));
-    await waitFor(() => expect(board).toHaveBeenLastCalledWith('pishpirik', 'all', 'everyone'));
+    await waitFor(() => expect(board).toHaveBeenLastCalledWith('gur', 'all', 'everyone'));
     expect(screen.getByText('Every win. Only games against other players count.')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('tab', { name: 'Friends' }));
-    await waitFor(() => expect(board).toHaveBeenLastCalledWith('pishpirik', 'all', 'friends'));
+    await waitFor(() => expect(board).toHaveBeenLastCalledWith('gur', 'all', 'friends'));
+  });
+
+  it('opens next time on the game looked at last', async () => {
+    const { board } = service(async () => TOP);
+    const first = await render(<Rankings />);
+    await screen.findByRole('button', { name: '1. Dea, 5 wins' });
+    await fireEvent.press(screen.getByRole('tab', { name: 'Gur' }));
+    await first.unmount();
+    board.mockClear();
+    await render(<Rankings />);
+    await screen.findByRole('button', { name: '1. Dea, 5 wins' });
+    expect(screen.getByRole('tab', { name: 'Gur' })).toBeSelected();
+    expect(board).toHaveBeenLastCalledWith('gur', 'week', 'everyone');
   });
 
   it("the friends' board asks you to sign in first", async () => {
@@ -170,7 +185,7 @@ describe('the rankings', () => {
     await screen.findByRole('button', { name: '1. Dea, 5 wins' });
     await fireEvent.press(screen.getByRole('tab', { name: 'Friends' }));
     expect(screen.getByText('Sign in to see how you rank among your friends.')).toBeOnTheScreen();
-    expect(board).not.toHaveBeenCalledWith('gur', 'week', 'friends');
+    expect(board).not.toHaveBeenCalledWith('pishpirik', 'week', 'friends');
     const signIns = screen.getAllByRole('button', { name: 'Sign in with Google' });
     await fireEvent.press(signIns[signIns.length - 1]!);
     expect(auth.signInWithGoogle).toHaveBeenCalled();
@@ -205,7 +220,7 @@ describe('the rankings', () => {
     await render(<Rankings />);
     await fireEvent.press(await screen.findByRole('button', { name: '3. Fan, 2 wins' }));
     expect(screen.getByTestId('player-card')).toHaveTextContent(/Fan/);
-    expect(screen.getByTestId('player-card')).toHaveTextContent(/Gur/);
+    expect(screen.getByTestId('player-card')).toHaveTextContent(/Pishpirik/);
   });
 
   it('in Albanian', async () => {
@@ -237,14 +252,13 @@ describe('the rankings', () => {
 });
 
 describe('the rankings on the first page', () => {
-  it('sit under each game, and open that game’s board', async () => {
+  it('are one button under both games, opening the rankings', async () => {
     const { router } = jest.requireMock('expo-router') as { router: { push: jest.Mock } };
     service(async () => TOP);
     await render(<Gurik />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Pishpirik rankings' }));
-    expect(router.push).toHaveBeenLastCalledWith('/rankings?game=pishpirik');
-    await fireEvent.press(screen.getByRole('button', { name: 'Gur rankings' }));
-    expect(router.push).toHaveBeenLastCalledWith('/rankings?game=gur');
+    expect(screen.getAllByRole('button', { name: 'Rankings' })).toHaveLength(1);
+    await fireEvent.press(screen.getByRole('button', { name: 'Rankings' }));
+    expect(router.push).toHaveBeenLastCalledWith('/rankings');
   });
 
   it('are not there when the game has no accounts', async () => {
@@ -253,6 +267,6 @@ describe('the rankings on the first page', () => {
     mockHolder.boards = null;
     await render(<Gurik />);
     expect(screen.getByRole('button', { name: 'Gur' })).toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: 'Gur rankings' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Rankings' })).toBeNull();
   });
 });

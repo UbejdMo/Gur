@@ -336,7 +336,6 @@ export const sq: Strings = {
 
   rankings: {
     button: 'Renditja',
-    open: (game) => `Renditja: ${game}`,
     title: 'Renditja',
     week: 'Këtë javë',
     all: 'Gjithsej',

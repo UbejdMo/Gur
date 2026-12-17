@@ -18,6 +18,20 @@ const SCOPES: readonly BoardScope[] = ['everyone', 'friends'];
 
 type Fetched = { key: string; board: Board | null; failed: boolean };
 
+const LAST_GAME = 'gurik.rankings';
+
+/** The game the page opens on: the one asked for, else the one looked at last here, else the first. */
+function firstGame(asked: string | undefined): BoardGame {
+  if (asked === 'gur' || asked === 'pishpirik') return asked;
+  try {
+    const last = globalThis.localStorage?.getItem(LAST_GAME);
+    if (last === 'gur' || last === 'pishpirik') return last;
+  } catch {
+    // Nothing remembered: the first game.
+  }
+  return GAMES[0]!;
+}
+
 /** Where Google sends you back after signing in: this page (as the top bar does, without the query). */
 function returnAddress(): string {
   if (typeof window === 'undefined' || !window.location) return '';
@@ -47,16 +61,17 @@ function useBoard(game: BoardGame, period: BoardPeriod, scope: BoardScope, signe
 }
 
 /**
- * The leaderboards, reached from under each game's door on Gurik's first page
- * (`/rankings?game=gur`): Pishpirik's and Gur's, wins this week or of all time, among everyone or
- * among you and your friends. A tap on a player opens their stats.
+ * The leaderboards, reached from the Rankings plaque on Gurik's first page (`/rankings`, or
+ * `/rankings?game=gur` for one game): Pishpirik's and Gur's, chosen here, of wins this week or of
+ * all time, among everyone or among you and your friends. The game looked at last is remembered on
+ * the device. A tap on a player opens their stats.
  */
 export default function Rankings() {
   const t = useT();
   const pt = usePT();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ game?: string }>();
-  const [game, setGame] = useState<BoardGame>(params.game === 'pishpirik' ? 'pishpirik' : 'gur');
+  const [game, setGame] = useState<BoardGame>(() => firstGame(params.game));
   const [period, setPeriod] = useState<BoardPeriod>('week');
   const [scope, setScope] = useState<BoardScope>('everyone');
   const [again, setAgain] = useState(0);
@@ -71,6 +86,11 @@ export default function Rankings() {
   const pick = (next: BoardGame) => {
     setGame(next);
     router.setParams({ game: next });
+    try {
+      globalThis.localStorage?.setItem(LAST_GAME, next);
+    } catch {
+      // Not remembered this time.
+    }
   };
 
   const tabs = <K extends string>(keys: readonly K[], value: K, set: (k: K) => void, label: (k: K) => string) => (
