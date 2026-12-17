@@ -337,7 +337,6 @@ export const en = {
 
   rankings: {
     button: 'Rankings',
-    open: (game: string) => `${game} rankings`,
     title: 'Rankings',
     week: 'This week',
     all: 'All time',

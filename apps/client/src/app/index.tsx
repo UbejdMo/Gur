@@ -16,7 +16,7 @@ import { useT } from '@/i18n';
 
 /**
  * Gurik's first page: the two games side by side, Pishpirik on the left and Gur on the right,
- * each drawn in its own look with its rankings under it, and the shop under them, as wide as both. Your account, friends and messages are at the top right, the same
+ * each drawn in its own look; under them the rankings of both, and the shop, each as wide as both. Your account, friends and messages are at the top right, the same
  * for both games.
  */
 export default function Gurik() {
@@ -72,40 +72,26 @@ export default function Gurik() {
       </View>
 
       <View style={[styles.doors, { gap }]} accessibilityLabel={t.chooser.pick} role="group">
-        <View style={[styles.column, short && styles.columnShort]}>
-          <GameDoor
-            game="pishpirik"
-            title={pt.title}
-            hint={t.chooser.pishpirikHint}
-            play={t.chooser.play}
-            width={width}
-            short={short}
-            onPress={() => router.push('/pishpirik')}
-          />
-          {available && (
-            <RankingsButton
-              name={pt.title}
-              width={width}
-              short={short}
-              onPress={() => router.push('/rankings?game=pishpirik')}
-            />
-          )}
-        </View>
-        <View style={[styles.column, short && styles.columnShort]}>
-          <GameDoor
-            game="gur"
-            title="Gur"
-            hint={t.chooser.gurHint}
-            play={t.chooser.play}
-            width={width}
-            short={short}
-            onPress={() => router.push('/gur')}
-          />
-          {available && (
-            <RankingsButton name="Gur" width={width} short={short} onPress={() => router.push('/rankings?game=gur')} />
-          )}
-        </View>
+        <GameDoor
+          game="pishpirik"
+          title={pt.title}
+          hint={t.chooser.pishpirikHint}
+          play={t.chooser.play}
+          width={width}
+          short={short}
+          onPress={() => router.push('/pishpirik')}
+        />
+        <GameDoor
+          game="gur"
+          title="Gur"
+          hint={t.chooser.gurHint}
+          play={t.chooser.play}
+          width={width}
+          short={short}
+          onPress={() => router.push('/gur')}
+        />
       </View>
+      {available && <RankingsButton width={2 * width + gap} short={short} onPress={() => router.push('/rankings')} />}
       <ShopDoor width={2 * width + gap} short={short} onPress={() => router.push('/shop')} />
 
       {cramped && !fullscreen.active && (
@@ -156,9 +142,6 @@ const styles = StyleSheet.create({
   titleNarrow: { fontSize: 54 },
   subtitle: { fontSize: 16, color: colors.textMuted, fontStyle: 'italic', fontFamily: serif },
   doors: { flexDirection: 'row', justifyContent: 'center', alignItems: 'stretch', paddingVertical: 8 },
-  // A door with its rankings under it.
-  column: { gap: 10 },
-  columnShort: { gap: 6 },
   note: { fontSize: 13, color: colors.textMuted, textAlign: 'center', maxWidth: 340 },
   footer: { alignItems: 'center', gap: 6, marginTop: 'auto', maxWidth: 380 },
   about: { fontSize: 13, color: colors.textMuted, textAlign: 'center' },
