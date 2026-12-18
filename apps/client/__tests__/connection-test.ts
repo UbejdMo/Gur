@@ -1,6 +1,7 @@
 import type { Ack, LobbyState } from '@gur/server/protocol';
-import { Connection } from '@/online/connection';
+import { ANSWER_TIMEOUT_MS, Connection } from '@/online/connection';
 import type { SessionStore, SocketLike } from '@/online/connection';
+import { wakeServer } from '@/online/config';
 
 /** A stand-in for the socket: records what is sent and lets the test answer as the server. */
 class FakeSocket implements SocketLike {
@@ -282,13 +283,18 @@ describe('the connection to the game server', () => {
     expect(socket.connected).toBe(false);
   });
 
-  it('answers for a server that never does', async () => {
+  it('waits for a server slow to wake (two minutes), and answers for one that never does after three', async () => {
     jest.useFakeTimers();
     try {
       const { connection } = setup();
+      let settled = false;
       const asked = connection.start();
-      jest.advanceTimersByTime(90_000);
+      void asked.then(() => (settled = true));
+      await jest.advanceTimersByTimeAsync(120_000);
+      expect(settled).toBe(false);
+      await jest.advanceTimersByTimeAsync(ANSWER_TIMEOUT_MS - 120_000);
       expect(await asked).toEqual({ ok: false, error: expect.stringMatching(/did not answer/) });
+      expect(ANSWER_TIMEOUT_MS).toBe(180_000);
     } finally {
       jest.useRealTimers();
     }
@@ -381,5 +387,20 @@ describe('being reachable for friends', () => {
     socket.fire('connect');
     await settle();
     expect(socket.sent.filter((s) => s.event === 'hello')).toHaveLength(0);
+  });
+});
+
+describe('waking the server early', () => {
+  it('knocks on the server once as Gurik opens, without reading the answer, and never throws', () => {
+    const knock = jest.fn(() => Promise.reject(new Error('asleep')));
+    const before = globalThis.fetch;
+    globalThis.fetch = knock as unknown as typeof fetch;
+    try {
+      wakeServer();
+      expect(knock).toHaveBeenCalledTimes(1);
+      expect(knock).toHaveBeenCalledWith('https://gur-server.onrender.com/health', { mode: 'no-cors' });
+    } finally {
+      globalThis.fetch = before;
+    }
   });
 });

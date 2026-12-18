@@ -23,7 +23,7 @@ export const sq: Strings = {
     allowAceHigh: 'Lejo 12-13-1',
     aceHighHint: 'Në disa vende 12, 13, 1 llogaritet si radhë. 13-1-2 nuk llogaritet kurrë.',
     startGame: 'Fillo lojën',
-    waking: 'Po zgjohet serveri i lojës. Kjo mund të zgjasë deri në një minutë kur askush nuk ka luajtur për një kohë.',
+    waking: 'Po zgjohet serveri i lojës. Kur askush nuk ka luajtur për një kohë, kjo mund të zgjasë një a dy minuta.',
     oneMoment: 'Një moment…',
     cancel: 'Anulo',
     close: 'Mbyll',

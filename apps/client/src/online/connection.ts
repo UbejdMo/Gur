@@ -95,8 +95,11 @@ export const defaultStore: SessionStore = {
 
 const SESSION_KEY = 'gur.session';
 const NAME_KEY = 'gur.name';
-/** A sleeping server takes about a minute to wake, so requests wait longer than that. */
-const ANSWER_TIMEOUT_MS = 90_000;
+/**
+ * A sleeping server (Render's free plan sleeps after 15 quiet minutes) takes about a minute to
+ * wake, sometimes two, so a request waits up to three before it gives up.
+ */
+export const ANSWER_TIMEOUT_MS = 180_000;
 
 export class Connection {
   private socket: SocketLike | null = null;

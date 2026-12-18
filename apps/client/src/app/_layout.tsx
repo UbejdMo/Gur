@@ -1,7 +1,9 @@
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 import { Invites } from '@/components/Invites';
 import { RewardToast } from '@/components/RewardToast';
+import { wakeServer } from '@/online/config';
 import { colors } from '@/theme';
 
 /**
@@ -15,6 +17,8 @@ const roomTheme = {
 };
 
 export default function RootLayout() {
+  // The game server may be asleep: start waking it now, before anyone taps to play online.
+  useEffect(wakeServer, []);
   return (
     <ThemeProvider value={roomTheme}>
       <Stack screenOptions={{ headerShown: false }} />
