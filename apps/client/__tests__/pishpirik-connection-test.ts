@@ -239,7 +239,7 @@ describe("the app's line to Pishpirik", () => {
     jest.useFakeTimers();
     const { connection } = make();
     const answer = connection.start();
-    jest.advanceTimersByTime(90_000);
+    jest.advanceTimersByTime(180_000);
     expect(await answer).toEqual({ ok: false, error: expect.any(String) });
     jest.useRealTimers();
   });

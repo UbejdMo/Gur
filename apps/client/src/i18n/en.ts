@@ -24,7 +24,7 @@ export const en = {
     allowAceHigh: 'Allow 12-13-1',
     aceHighHint: 'Some areas count 12, 13, 1 as a run. 13-1-2 never counts.',
     startGame: 'Start the game',
-    waking: 'Waking up the game server. This can take up to a minute when nobody has played for a while.',
+    waking: 'Waking up the game server. When nobody has played for a while, this can take a minute or two.',
     oneMoment: 'One moment…',
     cancel: 'Cancel',
     close: 'Close',

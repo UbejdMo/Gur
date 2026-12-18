@@ -121,3 +121,17 @@ test('a player alone never starts a game; when somebody comes, the wait starts t
   await expect(cem.getByTestId('online-setup').getByRole('switch', { name: 'Allow 12-13-1' })).not.toBeChecked();
   await cem.context().close();
 });
+
+test('opening Gurik starts waking the game server at once, before anyone taps to play online', async ({
+  browser,
+}, testInfo) => {
+  const context = await browser.newContext(testInfo.project.use);
+  await context.addInitScript((address) => {
+    Object.assign(window, { __GUR_SERVER__: address, __GUR_ACCOUNTS__: null });
+  }, url);
+  const page = await context.newPage();
+  const knock = page.waitForRequest(`${url}/health`);
+  await page.goto('/');
+  await knock;
+  await context.close();
+});
