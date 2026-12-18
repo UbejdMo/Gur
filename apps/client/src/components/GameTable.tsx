@@ -572,7 +572,9 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   ornament: { color: 'rgba(243, 218, 156, 0.14)', fontSize: 8 },
-  screen: { flex: 1, ...room },
+  // Nothing reaches past the screen's edges: the table leaning back is a little wider at its front,
+  // which on a wide screen would make the page a pixel or two wider than the window.
+  screen: { flex: 1, overflow: 'hidden', ...room },
   wideContent: { flex: 1, gap: 12, width: '100%', maxWidth: 1280, alignSelf: 'center' },
   wideShort: { gap: 6 },
   corner: { position: 'absolute' },

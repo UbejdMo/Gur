@@ -30,8 +30,12 @@ export function Popover({ title, open, onClose, children, place = 'topRight', te
     place === 'topRight'
       ? insets.top + (screen.height < 520 ? 12 : 64)
       : Math.max(insets.top + 24, screen.height * 0.12);
+  // Closed, it is gone at once: no fading out. A screen left in the same moment (Start the game,
+  // Find a table) keeps whatever it was doing until it is shown again, and a panel still fading
+  // out would then flash over it on the way back.
+  if (!open) return null;
   return (
-    <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
       <Pressable
         style={styles.backdrop}
         onPress={onClose}
