@@ -58,8 +58,20 @@ test('the two pages answer by their own address and say what they must', async (
 
 test('without JavaScript the address still says what Gur is and where its policies are', async ({ request }) => {
   const html = await (await request.get('/')).text();
-  const fallback = html.slice(html.indexOf('<noscript>'), html.indexOf('</noscript>'));
+  const body = html.slice(html.indexOf('<body>'));
+  const fallback = body.slice(body.indexOf('<noscript>'), body.indexOf('</noscript>'));
   expect(fallback).toContain('tile rummy game');
   expect(fallback).toContain('href="privacy.html"');
   expect(fallback).toContain('href="terms.html"');
+});
+
+test('without JavaScript there is no loading screen, nothing being on its way: only the words', async ({
+  browser,
+}, testInfo) => {
+  const context = await browser.newContext({ ...testInfo.project.use, javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto('/');
+  await expect(page.getByText(/tile rummy game/)).toBeVisible();
+  await expect(page.getByTestId('loading')).toBeHidden();
+  await context.close();
 });
