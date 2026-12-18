@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { ACCOUNTS_KEY, ACCOUNTS_PORT } from '../playwright.config';
 
 // Gurik's first page: the two games side by side, Pishpirik on the left and Gur on the right,
 // whole on every screen size, each opening its own game, and each game finding its way back.
@@ -37,6 +38,56 @@ test('Gur opens its three ways to play, and the top bar comes home', async ({ pa
   }
   await page.getByRole('button', { name: 'Back to the games' }).click();
   await expect(page.getByRole('button', { name: 'Gur', exact: true })).toBeVisible();
+});
+
+test('a tap opens the next screen at once: its code came with the first page, nothing is downloaded on the way', async ({
+  page,
+}) => {
+  // With accounts, so that the Rankings button is there too.
+  await page.addInitScript((accounts) => Object.assign(window, { __GUR_ACCOUNTS__: accounts }), {
+    url: `http://localhost:${ACCOUNTS_PORT}`,
+    key: ACCOUNTS_KEY,
+  });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Gurik' })).toBeVisible();
+  const downloads: string[] = [];
+  page.on('request', (request) => {
+    if (request.resourceType() === 'script') downloads.push(request.url());
+  });
+
+  await page.getByRole('button', { name: 'Pishpirik', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Play against bots' })).toBeVisible();
+  await page.getByRole('button', { name: 'Back to the games' }).click();
+  await page.getByRole('button', { name: 'Gur', exact: true }).click();
+  await page.getByRole('button', { name: /How to play/ }).click();
+  await expect(page.getByRole('heading', { name: 'How to play Gur' })).toBeVisible();
+  await page.getByRole('button', { name: '‹ Gur' }).click();
+  await page.getByRole('button', { name: 'Back to the games' }).click();
+  await page.getByRole('button', { name: 'Shop', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Shop' })).toBeVisible();
+  await page.goBack();
+  await page.getByRole('button', { name: 'Rankings' }).click();
+  await expect(page).toHaveURL(/\/rankings/);
+  await expect(page.getByRole('tab', { name: 'Pishpirik' })).toBeVisible();
+
+  expect(downloads).toEqual([]);
+});
+
+test('while the game downloads on a first visit, the room and its name show, never an empty page', async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/_expo\/static\/js\//, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto('/', { waitUntil: 'commit' });
+  const loading = page.getByTestId('loading');
+  await expect(loading).toBeVisible();
+  await expect(loading).toContainText('Gurik');
+  release();
+  // The game takes its place.
+  await expect(page.getByRole('heading', { name: 'Gurik' })).toBeVisible();
+  await expect(loading).toHaveCount(0);
 });
 
 test('in Albanian', async ({ browser }, testInfo) => {

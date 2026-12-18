@@ -23,7 +23,7 @@
       "favicon": "./assets/favicon.png",
       "output": "single"
     },
-    "plugins": ["expo-router"],
+    "plugins": [["expo-router", { "asyncRoutes": { "web": false } }]],
     "experiments": {
       "typedRoutes": true
     }

@@ -15,7 +15,7 @@
       address bar. The paths are relative, so they also work under /Gur on GitHub Pages.
     -->
     <link rel="manifest" href="manifest.json" />
-    <meta name="theme-color" content="#1C1F1E" />
+    <meta name="theme-color" content="#0E0C0A" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -34,7 +34,8 @@
         overflow: hidden;
         /* Dragging a tile must never pull the page down to refresh it, or bounce it. */
         overscroll-behavior: none;
-        background-color: #1c1f1e;
+        /* The room's own dark (theme.ts colors.backdrop), behind everything. */
+        background-color: #0e0c0a;
         -webkit-touch-callout: none;
         -webkit-tap-highlight-color: transparent;
       }
@@ -44,7 +45,77 @@
         height: 100%;
         flex: 1;
       }
+      /*
+        What a first visit shows while the game's code downloads (a few seconds on a phone): the
+        room with its lamp and the name, instead of an empty page. It lives inside #root, so the
+        game takes its place the moment it starts. The colours are theme.ts's.
+      */
+      .boot {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 22px;
+        background-color: #0e0c0a;
+        background-image: radial-gradient(
+          ellipse at 50% 30%,
+          rgba(255, 205, 140, 0.16) 0%,
+          rgba(255, 180, 110, 0.06) 38%,
+          rgba(0, 0, 0, 0) 70%
+        );
+      }
+      .boot-name {
+        font-family: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
+        font-size: 54px;
+        font-weight: 700;
+        letter-spacing: 2px;
+        color: #f3da9c;
+        text-shadow: 0 0 18px rgba(243, 218, 156, 0.35);
+      }
+      /* A brass bar with a light running along it: something is on its way. */
+      .boot-bar {
+        position: relative;
+        width: 140px;
+        height: 3px;
+        overflow: hidden;
+        border-radius: 2px;
+        background: rgba(212, 174, 98, 0.2);
+      }
+      .boot-bar::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        width: 45%;
+        border-radius: 2px;
+        background: linear-gradient(90deg, rgba(226, 190, 106, 0), #e2be6a, rgba(226, 190, 106, 0));
+        animation: boot-run 1.2s ease-in-out infinite;
+      }
+      @keyframes boot-run {
+        from {
+          transform: translateX(-100%);
+        }
+        to {
+          transform: translateX(225%);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .boot-bar::after {
+          animation: none;
+          width: 100%;
+        }
+      }
     </style>
+    <!-- Without JavaScript nothing is on its way: the words in <noscript> say why. -->
+    <noscript>
+      <style>
+        .boot {
+          display: none;
+        }
+      </style>
+    </noscript>
   </head>
 
   <body>
@@ -65,7 +136,12 @@
         </p>
       </div>
     </noscript>
-    <!-- The root element for your Expo app. -->
-    <div id="root"></div>
+    <!-- The root element for your Expo app. Until the game starts, it holds the loading screen. -->
+    <div id="root">
+      <div class="boot" data-testid="loading" aria-hidden="true">
+        <div class="boot-name">Gurik</div>
+        <div class="boot-bar"></div>
+      </div>
+    </div>
   </body>
 </html>
