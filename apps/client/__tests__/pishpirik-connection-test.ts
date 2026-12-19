@@ -199,6 +199,8 @@ describe("the app's line to Pishpirik", () => {
     ]);
     socket.fire('chat', {});
     expect(connection.get().chat).toHaveLength(3);
+    // Answered, so its wait for an answer ends with the test (left waiting, Jest could not end for three minutes).
+    socket.last('start').reply({ ok: true });
   });
 
   it('after a dropped connection takes the seat again; if the seat is gone, says so', async () => {

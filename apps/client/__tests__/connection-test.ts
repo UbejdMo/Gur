@@ -131,6 +131,8 @@ describe('the connection to the game server', () => {
     void broken.connection.join('ABCDE', 'Ben');
     await settle();
     expect(broken.socket.last('join').payload).toEqual({ code: 'ABCDE', name: 'Ben', theme: 'classic' });
+    // Answered, so no request is left waiting after the test (Jest could not end for three minutes).
+    for (const sent of [...signedIn.socket.sent, ...broken.socket.sent]) sent.reply({ ok: false, error: 'Not now' });
   });
 
   it('sends lobby and game requests as they are', async () => {
@@ -222,6 +224,8 @@ describe('the connection to the game server', () => {
       alsoBlock: true,
       token: 'token-1',
     });
+    socket.last('say').reply({ ok: true });
+    socket.last('report').reply({ ok: true });
 
     const left = connection.leave();
     socket.last('leave').reply({ ok: true });

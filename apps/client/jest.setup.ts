@@ -30,6 +30,23 @@ class MemoryStorage {
 }
 Object.defineProperty(globalThis, 'localStorage', { value: new MemoryStorage(), configurable: true });
 
+// The game server: unit tests never reach it (the browser tests play against a real one). A line
+// that refuses every request at once stands in, so a screen that asks the server something in a
+// test is answered straight away and leaves nothing open: a real line kept Jest from ending, and
+// CI waited half an hour. Tests that need particular answers give the screen a connection of their own.
+jest.mock('socket.io-client', () => ({
+  io: () => ({
+    connected: false,
+    on: () => {},
+    emit: (...args: unknown[]) => {
+      const reply = args[args.length - 1];
+      if (typeof reply === 'function')
+        void Promise.resolve().then(() => reply({ ok: false, error: 'No game server in unit tests' }));
+    },
+    disconnect: () => {},
+  }),
+}));
+
 // Sounds and vibration (Pishpirik's table): the tests have no speaker and no motor, so these
 // stand-ins do nothing. Tests that check which sound plays watch `feel` in `src/pishpirik/feel.ts`.
 jest.mock('expo-audio', () => ({
