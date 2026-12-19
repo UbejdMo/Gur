@@ -2,7 +2,7 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { io } from 'socket.io-client';
 import type { Socket } from 'socket.io-client';
-import { createGameServer } from '../src/server';
+import { createGameServer, PING_INTERVAL_MS, PING_TIMEOUT_MS } from '../src/server';
 import type { GameServer } from '../src/server';
 import type { Ack, ClientToServerEvents, LobbyState, ServerToClientEvents } from '../src/protocol';
 
@@ -52,6 +52,19 @@ describe('the game server', () => {
     const url = await startServer();
     expect(await (await fetch(`${url}/health`)).text()).toBe('Gurik game server: ok (guests only)\n');
     expect((await fetch(`${url}/nothing-here`)).status).toBe(404);
+  });
+
+  it('notices an app that went quiet within 15 seconds: it asks every 10, and waits 5 for the answer', async () => {
+    const url = await startServer();
+    // Engine.IO's first message to a new connection ("0" and its settings), which every app follows.
+    const line = new WebSocket(`${url.replace('http', 'ws')}/socket.io/?EIO=4&transport=websocket`);
+    const opened = await new Promise<string>((resolve) =>
+      line.addEventListener('message', (event) => resolve(String(event.data)), { once: true }),
+    );
+    line.close();
+    expect(opened[0]).toBe('0');
+    expect(JSON.parse(opened.slice(1))).toMatchObject({ pingInterval: 10_000, pingTimeout: 5_000 });
+    expect(PING_INTERVAL_MS + PING_TIMEOUT_MS).toBeLessThanOrEqual(15_000);
   });
 
   it('two friends meet in a lobby by code, start, and each sees only their own tiles', async () => {

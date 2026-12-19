@@ -104,6 +104,7 @@ export const ANSWER_TIMEOUT_MS = 180_000;
 export class Connection {
   private socket: SocketLike | null = null;
   private session: Session | null = null;
+  private resuming: Promise<boolean> | null = null;
   private snapshot: OnlineSnapshot = { status: 'idle', lobby: null, clockOffset: 0, notice: null, chat: [] };
   private readonly listeners = new Set<() => void>();
   private readonly inviteListeners = new Set<(invite: Invite) => void>();
@@ -182,13 +183,24 @@ export class Connection {
     return answer;
   }
 
-  /** Goes back into the lobby from an earlier visit, if it is still there. */
-  async resume(): Promise<boolean> {
+  /**
+   * Goes back into the lobby from an earlier visit, if it is still there. Asked again before the
+   * server has answered (the app opening and the table's screen both ask), it asks only once.
+   */
+  resume(): Promise<boolean> {
+    this.resuming ??= this.rejoinSaved().finally(() => {
+      this.resuming = null;
+    });
+    return this.resuming;
+  }
+
+  private async rejoinSaved(): Promise<boolean> {
     const session = this.readSession();
     if (!session) return false;
     this.session = session;
     const answer = await this.request('rejoin', { ...session, theme: 'classic' });
-    if (!answer.ok) this.forget(null);
+    // Only the seat that was asked for is forgotten: a new table may have been joined meanwhile.
+    if (!answer.ok && this.session === session) this.forget(null);
     return answer.ok;
   }
 
@@ -417,6 +429,7 @@ const PISHPIRIK_SESSION_KEY = 'gur.pishpirik.session';
 export class PishpirikConnection {
   private socket: SocketLike | null = null;
   private session: Session | null = null;
+  private resuming: Promise<boolean> | null = null;
   private snapshot: PishpirikSnapshot = { status: 'idle', lobby: null, clockOffset: 0, notice: null, chat: [] };
   private readonly listeners = new Set<() => void>();
 
@@ -481,13 +494,24 @@ export class PishpirikConnection {
     return answer;
   }
 
-  /** Goes back into the lobby from an earlier visit, if it is still there. */
-  async resume(): Promise<boolean> {
+  /**
+   * Goes back into the lobby from an earlier visit, if it is still there. Asked again before the
+   * server has answered (the app opening and the table's screen both ask), it asks only once.
+   */
+  resume(): Promise<boolean> {
+    this.resuming ??= this.rejoinSaved().finally(() => {
+      this.resuming = null;
+    });
+    return this.resuming;
+  }
+
+  private async rejoinSaved(): Promise<boolean> {
     const session = this.readSession();
     if (!session) return false;
     this.session = session;
     const answer = await this.request('rejoin', { ...session, theme: 'classic' });
-    if (!answer.ok) this.forget(null);
+    // Only the seat that was asked for is forgotten: a new table may have been joined meanwhile.
+    if (!answer.ok && this.session === session) this.forget(null);
     return answer.ok;
   }
 

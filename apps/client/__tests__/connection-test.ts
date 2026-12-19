@@ -267,6 +267,39 @@ describe('the connection to the game server', () => {
     }
   });
 
+  it('asked to go back twice before the server answers (the app opening, the table screen), it asks once', async () => {
+    const saved = { 'gur.session': JSON.stringify({ code: 'ABCDE', memberId: 'key-9' }) };
+    const { socket, connection } = setup(saved);
+    const first = connection.resume();
+    const second = connection.resume();
+    socket.fire('connect');
+    expect(socket.sent.filter((s) => s.event === 'rejoin')).toHaveLength(1);
+    socket.last('rejoin').reply({ ok: true });
+    expect(await first).toBe(true);
+    expect(await second).toBe(true);
+    // once answered, asking again asks the server again
+    const later = connection.resume();
+    expect(socket.sent.filter((s) => s.event === 'rejoin')).toHaveLength(2);
+    socket.last('rejoin').reply({ ok: true });
+    expect(await later).toBe(true);
+  });
+
+  it('an old seat that is gone does not take away a lobby joined meanwhile', async () => {
+    const saved = { 'gur.session': JSON.stringify({ code: 'OLDER', memberId: 'key-9' }) };
+    const { socket, store, connection } = setup(saved);
+    const tried = connection.resume();
+    const created = connection.create('Ana');
+    socket.fire('connect');
+    await settle();
+    socket.last('create').reply({ ok: true, code: 'NEWER', memberId: 'key-1' });
+    await created;
+    socket.fire('state', lobbyState({ code: 'NEWER' }));
+    socket.last('rejoin').reply({ ok: false, error: 'You are no longer in that lobby' });
+    expect(await tried).toBe(false);
+    expect(JSON.parse(store.data.get('gur.session')!)).toEqual({ code: 'NEWER', memberId: 'key-1' });
+    expect(connection.get().lobby?.code).toBe('NEWER');
+  });
+
   it('leaving tells the server, forgets the lobby and hangs up', async () => {
     const { socket, store, connection } = setup();
     const asked = connection.create('Ana');
