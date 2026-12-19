@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { Rng } from '@gur/engine';
 import { Lobby, LobbyError, MAX_PLAYERS, realScheduler } from './lobby';
 import type { LobbyConfig, Scheduler } from './lobby';
+import type { LobbySettings } from './protocol';
 import type { GameReport } from './rewards';
 
 /** Letters and digits that are hard to mix up when read aloud or typed: no O/0, no I/1/L. */
@@ -48,7 +49,7 @@ export class Lobbies {
   }
 
   /** A new lobby; with `open`, a public table for players who made that 12-13-1 choice. */
-  create(open?: { aceHigh: boolean }): Lobby {
+  create(open?: { aceHigh: boolean; rounds?: LobbySettings['rounds'] }): Lobby {
     this.sweep();
     if (this.byCode.size >= this.maxLobbies)
       throw new LobbyError('The server is full right now. Please try again later');
@@ -74,14 +75,15 @@ export class Lobbies {
   }
 
   /**
-   * A public table for a player who chose this about 12-13-1: the one where this account is
-   * already waiting (from another device), or the one with the most players waiting (the oldest
-   * of those), or null when no table is waiting. A table where nobody is connected is skipped.
+   * A public table for a player who chose this about 12-13-1 and the rounds (1 when not said):
+   * the one where this account is already waiting (from another device), or the one with the
+   * most players waiting (the oldest of those), or null when no table is waiting. A table where
+   * nobody is connected is skipped.
    */
-  findOpen(aceHigh: boolean, userId?: string): Lobby | null {
+  findOpen(aceHigh: boolean, userId?: string, rounds = 1): Lobby | null {
     let best: Lobby | null = null;
     for (const lobby of this.byCode.values()) {
-      if (!lobby.isOpen || !lobby.waiting || lobby.aceHigh !== aceHigh) continue;
+      if (!lobby.isOpen || !lobby.waiting || lobby.aceHigh !== aceHigh || lobby.rounds !== rounds) continue;
       if (userId && lobby.seatOfAccount(userId)) return lobby;
       if (lobby.size >= MAX_PLAYERS || lobby.here === 0) continue;
       if (!best || lobby.here > best.here) best = lobby;

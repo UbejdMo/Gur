@@ -152,16 +152,37 @@ describe('the connection to the game server', () => {
     expect(await Promise.all(requests)).toEqual([{ ok: true }, { ok: true }, { ok: true }, { ok: true }]);
   });
 
-  it('finds a public table: sends the name and the 12-13-1 choice (and a token), and keeps the seat', async () => {
+  it('finds a public table: sends the name, the 12-13-1 choice and the rounds (and a token), and keeps the seat', async () => {
     const { socket, connection } = setup({}, () => Promise.resolve('token-1'));
     const found = connection.find('Ana', false);
     socket.fire('connect');
     await settle();
-    expect(socket.last('find').payload).toEqual({ name: 'Ana', aceHigh: false, token: 'token-1', theme: 'classic' });
+    expect(socket.last('find').payload).toEqual({
+      name: 'Ana',
+      aceHigh: false,
+      rounds: 1,
+      token: 'token-1',
+      theme: 'classic',
+    });
     socket.last('find').reply({ ok: true, code: 'QWERT', memberId: 'key-9' });
     expect(await found).toMatchObject({ ok: true, code: 'QWERT' });
     expect(connection.hasSavedSession()).toBe(true);
     expect(connection.savedName()).toBe('Ana');
+    // three rounds, as chosen
+    const again = connection.find('Ana', true, 3);
+    await settle();
+    expect(socket.last('find').payload).toMatchObject({ aceHigh: true, rounds: 3 });
+    socket.last('find').reply({ ok: true, code: 'ASDFG', memberId: 'key-10' });
+    expect(await again).toMatchObject({ ok: true, code: 'ASDFG' });
+  });
+
+  it('asks for a rematch once a friends match is over', async () => {
+    const { socket, connection } = setup();
+    const asked = connection.rematch();
+    socket.fire('connect');
+    await settle();
+    socket.last('rematch').reply({ ok: true });
+    expect(await asked).toEqual({ ok: true });
   });
 
   it('keeps the chat at the table: history on (re)joining, new lines as they come, and none after leaving', async () => {

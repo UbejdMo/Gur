@@ -69,8 +69,11 @@ export interface LobbyConfig {
   awayGraceMs?: number;
   /** How long the results stay up before the next round starts by itself. */
   nextRoundDelayMs?: number;
-  /** A public table ("Play online") for players who chose this about 12-13-1. Without it, a friends' lobby. */
-  open?: { aceHigh: boolean };
+  /**
+   * A public table ("Play online") for players who chose this about 12-13-1 and how many rounds
+   * (1 when not said, as older apps). Without it, a friends' lobby.
+   */
+  open?: { aceHigh: boolean; rounds?: LobbySettings['rounds'] };
   /** How long a public table waits, once two players are there, for a third and fourth before it starts. */
   matchWaitMs?: number;
 }
@@ -143,6 +146,8 @@ export class Lobby {
   private waitTimer: unknown = null;
   /** A public table that is waiting: who asked to start now (member ids). */
   private readonly startVotes = new Set<string>();
+  /** A friends lobby whose match is over: who asked for a rematch (member ids). */
+  private readonly rematchVotes = new Set<string>();
 
   /** The clocks of players whose app went away during the game, by their id. */
   private graceTimers = new Map<string, unknown>();
@@ -169,7 +174,7 @@ export class Lobby {
     this.isOpen = config.open !== undefined;
     if (config.open) {
       // No bots online: only people play at a public table.
-      this.settings = { aceHigh: config.open.aceHigh, rounds: 1, fillWithBots: false };
+      this.settings = { aceHigh: config.open.aceHigh, rounds: config.open.rounds ?? 1, fillWithBots: false };
     }
   }
 
@@ -210,6 +215,11 @@ export class Lobby {
     return this.settings.aceHigh;
   }
 
+  /** How many rounds the match has. */
+  get rounds(): number {
+    return this.settings.rounds;
+  }
+
   /** How many seats are taken. */
   get size(): number {
     return this.members.length;
@@ -238,7 +248,26 @@ export class Lobby {
         this.startsAt = null;
       }
     }
+    if (this.rematchIfAgreed()) return;
     this.changed();
+  }
+
+  /**
+   * A friends lobby whose match is over, and everyone still here asked for a rematch: a new
+   * match with the same options (12-13-1, the rounds, bots for empty seats), with the players
+   * who are here. Anyone not here (gone, or their app closed) is left out of it.
+   */
+  private rematchIfAgreed(): boolean {
+    if (this.isOpen || this.game?.status !== 'matchOver') return false;
+    const here = this.humans().filter((m) => m.connected);
+    if (here.length === 0 || !here.every((m) => this.rematchVotes.has(m.id))) return false;
+    if (here.length < 2 && !this.settings.fillWithBots) return false;
+    this.members = here.map((m) => ({ ...m, left: false, awayUntil: null }));
+    if (!here.some((m) => m.id === this.hostId)) this.hostId = here[0]!.id;
+    this.game = null;
+    this.leftBy = null;
+    this.begin();
+    return true;
   }
 
   /** Everyone here at a waiting public table (two at least) asked to start now. */
@@ -326,6 +355,7 @@ export class Lobby {
     }
     if (this.hostId === memberId) this.hostId = this.humans()[0]?.id ?? null;
     this.startVotes.delete(memberId);
+    this.rematchVotes.delete(memberId);
     this.settle();
   }
 
@@ -388,6 +418,7 @@ export class Lobby {
     this.clearWaitTimer();
     this.startsAt = null;
     this.startVotes.clear();
+    this.rematchVotes.clear();
     if (this.isOpen) this.members = this.members.filter((m) => m.connected);
     const seats = [...this.members];
     if (this.settings.fillWithBots) {
@@ -447,10 +478,27 @@ export class Lobby {
     if (this.game.status === 'roundOver') {
       this.game = nextRound(this.game, this.config.rng);
     } else {
+      // The leader takes everyone back to the lobby (to change the options): no rematch now.
       this.game = null;
       this.members = this.humans().map((m) => ({ ...m, left: false }));
+      this.rematchVotes.clear();
     }
     this.changed();
+  }
+
+  /**
+   * A friends lobby whose match is over: the player would play again, with the same options.
+   * Once everyone still here has asked, a new match starts (see `rematchIfAgreed`).
+   */
+  rematch(memberId: string): void {
+    this.member(memberId);
+    if (this.isOpen) throw new LobbyError('At a public table, play again at a new table');
+    if (this.game?.status !== 'matchOver') throw new LobbyError('The match is not over yet');
+    if (this.here < 2 && !this.settings.fillWithBots) {
+      throw new LobbyError('You need at least 2 players. Invite a friend, or turn on bots');
+    }
+    this.rematchVotes.add(memberId);
+    this.settle();
   }
 
   // ---------- a player whose app went away (away.ts) ----------
@@ -635,6 +683,7 @@ export class Lobby {
       kind: this.isOpen ? 'public' : 'friends',
       startsAt: this.startsAt,
       startVotes: this.isOpen ? this.members.filter((m) => this.startVotes.has(m.id)).map((m) => m.chatId) : undefined,
+      rematch: this.isOpen ? undefined : this.members.filter((m) => this.rematchVotes.has(m.id)).map((m) => m.chatId),
       you,
       members: this.members.map((m) => ({
         name: m.name,

@@ -16,7 +16,7 @@ import { loadBotSettings, playAddress, saveBotSettings } from '@/game/botSetting
 import { guidedDone, useOfferGuided } from '@/hooks/guided';
 import { inPhoneBrowser, useFullscreen } from '@/hooks/useFullscreen';
 import { online } from '@/online/connection';
-import { loadOnlineAceHigh, saveOnlineAceHigh } from '@/online/onlineSettings';
+import { loadOnlineChoice, saveOnlineChoice } from '@/online/onlineSettings';
 import { colors, room, serif } from '@/theme';
 import { useT } from '@/i18n';
 
@@ -40,7 +40,7 @@ export default function GurHome() {
   const [botsOpen, setBotsOpen] = useState(false);
   const [botSettings] = useState(loadBotSettings);
   const [onlineOpen, setOnlineOpen] = useState(false);
-  const [onlineAceHigh] = useState(loadOnlineAceHigh);
+  const [onlineChoice] = useState(loadOnlineChoice);
   const { profile } = useAccount();
   // The guided first game, offered until it is played or skipped (never to someone who has played here).
   const guided = useOfferGuided('gur');
@@ -143,10 +143,10 @@ export default function GurHome() {
         <OnlineSetup
           username={profile?.username ?? null}
           initialName={online.savedName()}
-          initialAceHigh={onlineAceHigh}
-          onFind={async (name, aceHigh) => {
-            saveOnlineAceHigh(aceHigh);
-            const answer = await online.find(name, aceHigh);
+          initial={onlineChoice}
+          onFind={async (name, choice) => {
+            saveOnlineChoice(choice);
+            const answer = await online.find(name, choice.aceHigh, choice.rounds);
             if (answer.ok) {
               setOnlineOpen(false);
               router.push('/lobby');

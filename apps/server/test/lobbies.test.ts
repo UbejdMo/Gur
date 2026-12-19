@@ -130,6 +130,23 @@ describe('matching players for Play online', () => {
     expect(lobbies.findOpen(true)).toBeNull();
   });
 
+  it('seats players who chose the same number of rounds together: 1, 3 or 5 (1 when an older app says nothing)', () => {
+    const { lobbies } = makeLobbies();
+    const one = lobbies.create({ aceHigh: true });
+    one.join('Ana');
+    const three = lobbies.create({ aceHigh: true, rounds: 3 });
+    three.join('Ben');
+    expect(lobbies.findOpen(true)).toBe(one);
+    expect(lobbies.findOpen(true, undefined, 1)).toBe(one);
+    expect(lobbies.findOpen(true, undefined, 3)).toBe(three);
+    expect(lobbies.findOpen(true, undefined, 5)).toBeNull();
+    expect(three.stateFor(three.memberIds()[0]!).settings).toMatchObject({
+      rounds: 3,
+      aceHigh: true,
+      fillWithBots: false,
+    });
+  });
+
   it('sends a signed-in player back to the table where they already wait', () => {
     const { lobbies } = makeLobbies();
     const busy = lobbies.create({ aceHigh: true });

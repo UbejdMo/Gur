@@ -373,7 +373,7 @@ export const en = {
   },
 
   onlineSetup: {
-    hint: 'You sit at a table with up to three other players, and only people play: no bots. The game starts with at least two players. One round.',
+    hint: 'You sit at a table with up to three other players, and only people play: no bots. The game starts with at least two players.',
     sameChoice: 'You only meet players who chose the same.',
     find: 'Find players',
     finding: 'Finding a table…',
@@ -504,6 +504,8 @@ export const en = {
     waitingHost: (name: string | null) => `Waiting for ${name ?? 'the host'} to go back to the lobby`,
     nextNow: 'Next round now',
     backToLobby: 'Back to the lobby',
+    rematch: (asked: number, here: number) => (asked > 0 ? `Rematch · ${asked}/${here}` : 'Rematch'),
+    rematchAsked: (asked: number, here: number) => `Waiting for the others · ${asked}/${here}`,
   },
 
   // what just happened at the table

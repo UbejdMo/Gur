@@ -176,11 +176,12 @@ export class Connection {
    * Play online: a seat at a public table with players who made the same 12-13-1 choice (or a
    * new table others will join). Leaves the table you were at.
    */
-  async find(name: string, aceHigh: boolean): Promise<Ack<{ code: string }>> {
+  /** Play online: a public table with players who made the same choices (12-13-1, and 1, 3 or 5 rounds). */
+  async find(name: string, aceHigh: boolean, rounds: 1 | 3 | 5 = 1): Promise<Ack<{ code: string }>> {
     this.store.set(NAME_KEY, name.trim());
     const answer = await this.request<{ code: string; memberId: string }>(
       'find',
-      await this.signed({ name, aceHigh, theme: 'classic' }),
+      await this.signed({ name, aceHigh, rounds, theme: 'classic' }),
     );
     if (answer.ok) this.keep({ code: answer.code, memberId: answer.memberId });
     return answer;
@@ -279,6 +280,11 @@ export class Connection {
   async poke(to: string): Promise<Ack> {
     if (!this.present) return { ok: false, error: strings().common.signInFirst };
     return this.request('poke', await this.signed({ to }));
+  }
+
+  /** A friends match that is over: asks for a rematch with the same options (it starts once everyone here asked). */
+  async rematch(): Promise<Ack> {
+    return this.request('rematch');
   }
 
   /** Invites a friend (their account id) into your lobby: anyone in a friends lobby can, before the game. */

@@ -120,6 +120,12 @@ export interface LobbyState {
    * Missing for a friends lobby, and from an older server.
    */
   startVotes?: string[];
+  /**
+   * A friends lobby: the `chatId`s of the players who asked for a rematch once the match is over
+   * (empty before). Once everyone still here has asked, a new match starts with the same
+   * options. Missing for a public table, and from an older server.
+   */
+  rematch?: string[];
   /** Your place in `members`. In a game it is also your seat. */
   you: number;
   members: MemberView[];
@@ -168,11 +174,12 @@ export interface ClientToServerEvents {
     reply: Reply<{ code: string; memberId: string }>,
   ) => void;
   /**
-   * Play online: sits you at a public table with players who made the same 12-13-1 choice,
-   * or at a new one where others will join you. Leaves the lobby you were in.
+   * Play online: sits you at a public table with players who made the same choices (12-13-1,
+   * and 1, 3 or 5 rounds; one when not said), or at a new one where others will join you.
+   * Leaves the lobby you were in.
    */
   find: (
-    request: { name: string; aceHigh: boolean; token?: string | null; theme?: string },
+    request: { name: string; aceHigh: boolean; rounds?: number; token?: string | null; theme?: string },
     reply: Reply<{ code: string; memberId: string }>,
   ) => void;
   /** Come back after losing the connection. */
@@ -192,6 +199,11 @@ export interface ClientToServerEvents {
   action: (action: GameAction, reply: Reply) => void;
   /** Host only: start the next round now, or go back to the lobby once the match is over. */
   next: (reply: Reply) => void;
+  /**
+   * A friends lobby whose match is over: you would play again with the same options. Once
+   * everyone still here has asked (`LobbyState.rematch`), a new match starts.
+   */
+  rematch: (reply: Reply) => void;
   leave: (reply: Reply) => void;
   /** The other player of a two-player game has gone: end the game and win, or play on with a bot. */
   leftChoice: (request: { choice: LeftChoice }, reply: Reply) => void;

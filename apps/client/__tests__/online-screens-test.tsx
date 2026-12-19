@@ -93,18 +93,22 @@ describe('Home', () => {
 describe('Play online', () => {
   beforeEach(() => localStorage.clear());
 
-  it('asks a guest for a name and 12-13-1, finds a table, and remembers the choice', async () => {
+  it('asks a guest for a name, 12-13-1 and the rounds, finds a table, and remembers the choices', async () => {
     mocks().online.find.mockResolvedValue({ ok: true, code: 'QWERT' });
     await render(<Home />);
     await fireEvent.press(screen.getByRole('button', { name: 'Play online' }));
     const setup = within(screen.getByTestId('online-setup'));
     expect(setup.getByLabelText('Your name').props.value).toBe('Ana');
     expect(setup.getByRole('switch', { name: 'Allow 12-13-1' }).props.value).toBe(true);
+    // one round unless chosen otherwise, as before
+    expect(setup.getByRole('radio', { name: '1 round' })).toBeChecked();
     await fireEvent(setup.getByRole('switch', { name: 'Allow 12-13-1' }), 'valueChange', false);
+    await fireEvent.press(setup.getByRole('radio', { name: '3 rounds' }));
+    expect(setup.getByRole('radio', { name: '3 rounds' })).toBeChecked();
     await fireEvent.press(setup.getByRole('button', { name: 'Find players' }));
-    expect(mocks().online.find).toHaveBeenCalledWith('Ana', false);
+    expect(mocks().online.find).toHaveBeenCalledWith('Ana', false, 3);
     expect(mocks().router.push).toHaveBeenCalledWith('/lobby');
-    expect(JSON.parse(localStorage.getItem('gur.online')!)).toEqual({ aceHigh: false });
+    expect(JSON.parse(localStorage.getItem('gur.online')!)).toEqual({ aceHigh: false, rounds: 3 });
   });
 
   it("needs a name, and shows the server's reason when it refuses", async () => {
@@ -123,11 +127,19 @@ describe('Play online', () => {
     expect(mocks().router.push).not.toHaveBeenCalled();
   });
 
-  it('remembers 12-13-1 off from an earlier visit', async () => {
+  it('remembers 12-13-1 off and the rounds from an earlier visit (an older visit chose one round)', async () => {
     localStorage.setItem('gur.online', JSON.stringify({ aceHigh: false }));
     await render(<Home />);
     await fireEvent.press(screen.getByRole('button', { name: 'Play online' }));
     expect(screen.getByRole('switch', { name: 'Allow 12-13-1' }).props.value).toBe(false);
+    expect(screen.getByRole('radio', { name: '1 round' })).toBeChecked();
+  });
+
+  it('remembers 5 rounds', async () => {
+    localStorage.setItem('gur.online', JSON.stringify({ aceHigh: true, rounds: 5 }));
+    await render(<Home />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Play online' }));
+    expect(screen.getByRole('radio', { name: '5 rounds' })).toBeChecked();
   });
 });
 
@@ -540,7 +552,117 @@ describe('the online table', () => {
   });
 });
 
+describe('a rematch after a match with friends', () => {
+  /** A finished one-round match, seen from `seat`, with the rematch asks the server sent. */
+  function finished(seat: number, rematch: string[] | undefined, over: Partial<LobbyState> = {}) {
+    let g = game(1);
+    while (g.status === 'playing') g = timeoutMove(g);
+    expect(g.status).toBe('matchOver');
+    return lobby({ you: seat, game: playerView(g, seat), rematch, ...over }) as LobbyState & { game: PlayerView };
+  }
+  const connection = () => {
+    const rematch = jest.fn(async (): Promise<Ack> => ({ ok: true }));
+    const next = jest.fn(async (): Promise<Ack> => ({ ok: true }));
+    return { rematch, next, fake: { act: jest.fn(), next, rematch } as unknown as Connection };
+  };
+
+  it('everyone may ask for one; the leader can also go back to the lobby to change the options', async () => {
+    const c = connection();
+    const view = await render(
+      <OnlineTable lobby={finished(0, [])} connection={c.fake} clockOffset={0} status="online" onLeave={jest.fn()} />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Rematch' }));
+    expect(c.rematch).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByRole('button', { name: 'Back to the lobby' }));
+    expect(c.next).toHaveBeenCalledTimes(1);
+
+    // Ben, not the leader: the same Rematch, counting who asked; nobody waits for the leader
+    await view.rerender(
+      <OnlineTable
+        lobby={finished(1, ['chat-0'])}
+        connection={c.fake}
+        clockOffset={0}
+        status="online"
+        onLeave={jest.fn()}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Rematch · 1/3' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Back to the lobby' })).toBeNull();
+    expect(screen.queryByText(/Waiting for Ana/)).toBeNull();
+  });
+
+  it('once you asked it waits for the others, and asking again does nothing', async () => {
+    const c = connection();
+    await render(
+      <OnlineTable
+        lobby={finished(1, ['chat-0', 'chat-1'])}
+        connection={c.fake}
+        clockOffset={0}
+        status="online"
+        onLeave={jest.fn()}
+      />,
+    );
+    const waiting = screen.getByRole('button', { name: 'Waiting for the others · 2/3' });
+    await fireEvent.press(waiting);
+    expect(c.rematch).not.toHaveBeenCalled();
+  });
+
+  it('with nobody left to play with (and no bots), or an older server, the leader goes back to the lobby', async () => {
+    const c = connection();
+    const alone = finished(0, [], {
+      members: lobby().members.map((m, i) => (i === 0 ? m : { ...m, connected: false })),
+    });
+    const view = await render(
+      <OnlineTable lobby={alone} connection={c.fake} clockOffset={0} status="online" onLeave={jest.fn()} />,
+    );
+    expect(screen.queryByRole('button', { name: /Rematch/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Back to the lobby' })).toBeOnTheScreen();
+
+    await view.rerender(
+      <OnlineTable
+        lobby={finished(1, undefined)}
+        connection={c.fake}
+        clockOffset={0}
+        status="online"
+        onLeave={jest.fn()}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: /Rematch/ })).toBeNull();
+    expect(screen.getByTestId('results-note')).toHaveTextContent('Waiting for Ana to go back to the lobby');
+  });
+});
+
 describe('after the round at a public table', () => {
+  it('a match of three rounds online goes on by itself: the next round comes, nobody steers it', async () => {
+    jest.useFakeTimers();
+    try {
+      let g = game(1, 3);
+      while (g.status === 'playing') g = timeoutMove(g);
+      expect(g.status).toBe('roundOver');
+      const room = lobby({ game: playerView(g, 0), nextRoundAt: Date.now() + 9_000 }) as LobbyState & {
+        game: PlayerView;
+      };
+      await render(
+        <OnlineTable
+          lobby={{ ...room, kind: 'public', members: room.members.map((m) => ({ ...m, host: false })) }}
+          connection={{ act: jest.fn(), next: jest.fn() } as unknown as Connection}
+          clockOffset={0}
+          status="online"
+          onLeave={jest.fn()}
+          onPlayAgain={jest.fn()}
+        />,
+      );
+      await act(async () => {
+        jest.advanceTimersByTime(300);
+      });
+      expect(screen.getByTestId('results-note')).toHaveTextContent('The next round starts in 9 seconds');
+      expect(screen.queryByRole('button', { name: 'Play again' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Next round now' })).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('offers to play again at a new table, or to leave; nobody waits for a leader', async () => {
     let g = game(1);
     while (g.status === 'playing') g = timeoutMove(g);

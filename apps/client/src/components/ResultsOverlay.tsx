@@ -14,8 +14,13 @@ type Props = {
   view: PlayerView;
   /** The name shown for each seat. */
   names: readonly string[];
-  /** The main button, if you have one: "Play again", "Next round"... */
-  primary?: { label: string; onPress: () => void } | null;
+  /**
+   * The main button, if you have one: "Play again", "Next round", "Rematch"... `quiet` once
+   * you asked and wait for the others: it rests as leather, and pressing it does nothing.
+   */
+  primary?: { label: string; onPress: () => void; quiet?: boolean } | null;
+  /** A second, quieter choice beside it: the leader's "Back to the lobby" after a match. */
+  extra?: { label: string; onPress: () => void } | null;
   /** A line under the points: what happens next, or who everyone is waiting for. */
   note?: string | null;
   /** The label of the button that leaves the table. */
@@ -66,7 +71,7 @@ export function ResultsOverlay(props: Props) {
   );
 }
 
-function Results({ view, names, primary, note, menuLabel, onMenu }: Props) {
+function Results({ view, names, primary, extra, note, menuLabel, onMenu }: Props) {
   const t = useT();
   const result = view.results.at(-1)!;
   const winner = result.winners[0]!;
@@ -158,8 +163,20 @@ function Results({ view, names, primary, note, menuLabel, onMenu }: Props) {
 
         <View style={[styles.buttons, low && styles.buttonsLow]}>
           {primary && (
-            <Pressable accessibilityRole="button" onPress={primary.onPress} style={[styles.button, styles.primary]}>
-              <Text style={styles.primaryText}>{primary.label}</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !!primary.quiet }}
+              aria-disabled={!!primary.quiet}
+              onPress={primary.quiet ? undefined : primary.onPress}
+              style={[styles.button, !primary.quiet && styles.primary]}
+              testID="results-primary"
+            >
+              <Text style={primary.quiet ? styles.secondaryText : styles.primaryText}>{primary.label}</Text>
+            </Pressable>
+          )}
+          {extra && (
+            <Pressable accessibilityRole="button" onPress={extra.onPress} style={styles.button}>
+              <Text style={styles.secondaryText}>{extra.label}</Text>
             </Pressable>
           )}
           <Pressable accessibilityRole="button" onPress={onMenu} style={styles.button}>
@@ -215,7 +232,7 @@ const styles = StyleSheet.create({
   labelLow: { marginTop: 0 },
   hand: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   group: { flexDirection: 'row', gap: 2 },
-  buttons: { flexDirection: 'row', gap: 10, justifyContent: 'center', marginTop: 8 },
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center', marginTop: 8 },
   buttonsLow: { marginTop: 0 },
   button: { paddingVertical: 10, paddingHorizontal: 22, borderRadius: 22, ...leatherButton },
   primary: { ...brassButton },

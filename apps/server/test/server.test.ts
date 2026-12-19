@@ -86,7 +86,12 @@ describe('the game server', () => {
     expect(lobby.members.map((m) => m.name)).toEqual(['Ana', 'Ben']);
     expect(lobby.settings.rounds).toBe(3);
 
-    // only the host starts
+    // only the host starts; a rematch waits for the end of the match
+    expect(lobby.rematch).toEqual([]);
+    expect(await ask((reply) => ben.socket.emit('rematch', reply))).toEqual({
+      ok: false,
+      error: 'The match is not over yet',
+    });
     expect(await ask((reply) => ben.socket.emit('start', reply))).toMatchObject({ ok: false });
     expect(await ask((reply) => ana.socket.emit('start', reply))).toEqual({ ok: true });
 
@@ -589,8 +594,10 @@ describe('nudging a friend about a new message', () => {
 });
 
 describe('playing online with strangers', () => {
-  const find = (client: { socket: Client }, request: { name: string; aceHigh: boolean; token?: string }) =>
-    ask<{ code: string; memberId: string }>((reply) => client.socket.emit('find', request, reply));
+  const find = (
+    client: { socket: Client },
+    request: { name: string; aceHigh: boolean; rounds?: number; token?: string },
+  ) => ask<{ code: string; memberId: string }>((reply) => client.socket.emit('find', request, reply));
 
   it('matches players who made the same 12-13-1 choice, and starts when four are there', async () => {
     const url = await startServer();
@@ -667,6 +674,23 @@ describe('playing online with strangers', () => {
     expect(await ask((reply) => ana.socket.emit('start', reply))).toEqual({ ok: true });
     const playing = await until(ana.seen, (s) => s.game !== null);
     expect(playing.game!.players).toHaveLength(2);
+  });
+
+  it('players who chose 3 rounds sit together, apart from those who chose one (or did not say)', async () => {
+    const url = await startServer({ lobby: { botDelayMs: [5, 10], matchWaitMs: 60_000 } });
+    const [ana, ben, cem] = await Promise.all([connect(url), connect(url), connect(url)]);
+    const a = await find(ana, { name: 'Ana', aceHigh: true, rounds: 3 });
+    const b = await find(ben, { name: 'Ben', aceHigh: true });
+    const c = await find(cem, { name: 'Cem', aceHigh: true, rounds: 3 });
+    if (!a.ok || !b.ok || !c.ok) throw new Error('not seated');
+    expect(c.code).toBe(a.code);
+    expect(b.code).not.toBe(a.code);
+    const table = await until(ana.seen, (s) => s.members.length === 2);
+    expect(table.settings.rounds).toBe(3);
+    expect(await find(ben, { name: 'Ben', aceHigh: true, rounds: 4 })).toEqual({
+      ok: false,
+      error: 'A match has 1, 3 or 5 rounds',
+    });
   });
 
   it('a player alone is told the wait is over, and Play again finds a new table after the game', async () => {

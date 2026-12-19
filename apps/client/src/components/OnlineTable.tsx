@@ -35,26 +35,40 @@ export function OnlineTable({ lobby, connection, clockOffset, status, onLeave, c
   const nextIn = useCountdown(view.status === 'roundOver' ? lobby.nextRoundAt : null, clockOffset);
 
   const over = view.status !== 'playing';
-  // A public table plays one round: then anyone can play again at a new table, or leave.
+  // A public table plays its rounds by itself: then anyone can play again at a new table, or leave.
   const open = lobby.kind === 'public';
-  const note = open
-    ? null
-    : view.status === 'roundOver'
-      ? nextIn === null
-        ? t.results.nextSoon
-        : t.results.nextIn(nextIn)
-      : host
-        ? null
-        : t.results.waitingHost(hostName);
+  const nextNote = nextIn === null ? t.results.nextSoon : t.results.nextIn(nextIn);
+  // A friends match that is over: everyone may ask for a rematch with the same options, and the
+  // last one to ask starts it (an older server has no rematch: the leader goes back to the lobby).
+  const asked = lobby.rematch;
+  const here = lobby.members.filter((m) => !m.bot && m.connected);
+  const rematch =
+    !open && view.status === 'matchOver' && asked && (lobby.settings.fillWithBots || here.length >= 2)
+      ? {
+          count: here.filter((m) => asked.includes(m.chatId)).length,
+          mine: asked.includes(lobby.members[lobby.you]!.chatId),
+        }
+      : null;
+  const backToLobby = { label: t.results.backToLobby, onPress: () => void connection.next() };
+  const note =
+    view.status === 'roundOver' ? nextNote : open || host || rematch ? null : t.results.waitingHost(hostName);
   const primary = open
-    ? onPlayAgain
+    ? view.status === 'matchOver' && onPlayAgain
       ? { label: t.results.playAgain, onPress: onPlayAgain }
       : null
-    : !host
-      ? null
-      : view.status === 'roundOver'
-        ? { label: t.results.nextNow, onPress: () => void connection.next() }
-        : { label: t.results.backToLobby, onPress: () => void connection.next() };
+    : rematch
+      ? {
+          label: rematch.mine
+            ? t.results.rematchAsked(rematch.count, here.length)
+            : t.results.rematch(rematch.count, here.length),
+          onPress: () => void connection.rematch(),
+          quiet: rematch.mine,
+        }
+      : !host
+        ? null
+        : view.status === 'roundOver'
+          ? { label: t.results.nextNow, onPress: () => void connection.next() }
+          : backToLobby;
 
   return (
     <View style={styles.fill}>
@@ -78,6 +92,7 @@ export function OnlineTable({ lobby, connection, clockOffset, status, onLeave, c
               names={table.names}
               looks={table.looks}
               primary={primary}
+              extra={rematch && host ? backToLobby : null}
               note={note}
               menuLabel={t.common.leave}
               onMenu={onLeave}
