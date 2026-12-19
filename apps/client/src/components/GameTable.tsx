@@ -177,7 +177,10 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
         // Players along the top of the screen get theirs below, so it stays on screen.
         speechBelow={seat !== YOU && (!wide || seat === around.across)}
         look={p.looks?.[seat] ?? null}
-        onPress={p.publicIds?.[seat] || (seat === YOU && p.looks?.[seat]) ? () => setCardSeat(seat) : undefined}
+        // A tap on a player opens their card: stats, and a friend request for a signed-in player.
+        onPress={
+          p.bots || p.publicIds?.[seat] || (seat === YOU && p.looks?.[seat]) ? () => setCardSeat(seat) : undefined
+        }
       />
     );
 
@@ -499,6 +502,7 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
           game="gur"
           name={names[cardSeat] ?? ''}
           publicId={p.publicIds?.[cardSeat] ?? null}
+          bot={p.bots?.[cardSeat] ?? false}
           look={p.looks?.[cardSeat] ?? null}
           you={cardSeat === YOU}
           onClose={() => setCardSeat(null)}

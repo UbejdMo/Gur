@@ -51,3 +51,45 @@ test('two players become friends: one asks by ID, the other accepts; later one r
   await ana.page.context().close();
   await ben.page.context().close();
 });
+
+test('two players who meet at a table become friends from it: a tap on a seat, Add friend, then Accept', async ({
+  browser,
+}, testInfo) => {
+  const ana = await signedIn(browser, testInfo.project.use);
+  const ben = await signedIn(browser, testInfo.project.use);
+
+  // they meet in Ana's lobby, by its code, and start
+  await ana.page.getByRole('button', { name: 'Play with friends' }).click();
+  await ana.page.getByRole('button', { name: 'Create a lobby' }).click();
+  const code = (await ana.page.getByTestId('lobby-code').textContent())!;
+  await ben.page.getByRole('button', { name: 'Play with friends' }).click();
+  await ben.page.getByRole('button', { name: 'Join a lobby' }).click();
+  await ben.page.getByLabel('Lobby code').fill(code);
+  await ben.page.getByRole('button', { name: 'Join', exact: true }).click();
+  await expect(ana.page.getByTestId('members')).toContainText(ben.name);
+  await ana.page.getByRole('button', { name: 'Start the game' }).click();
+  await expect(ben.page.getByTestId('rack-row')).toHaveCount(2);
+
+  // Ana taps Ben's seat: his card, with a friend request to send
+  await ana.page.getByTestId('seat').filter({ hasText: ben.name }).click();
+  const anaCard = ana.page.getByTestId('player-card');
+  await expect(anaCard).toContainText(ben.name);
+  await anaCard.getByRole('button', { name: 'Add friend' }).click();
+  await expect(anaCard.getByTestId('friendship')).toHaveText('Friend request sent');
+  await expect(anaCard.getByTestId('friendship-note')).toHaveText(`Request sent to ${ben.name}`);
+  await testInfo.attach('asked', { body: await ana.page.screenshot(), contentType: 'image/png' });
+  await anaCard.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(anaCard).toHaveCount(0);
+
+  // Ben taps Ana's seat and accepts, without leaving the game
+  await ben.page.getByTestId('seat').filter({ hasText: ana.name }).click();
+  const benCard = ben.page.getByTestId('player-card');
+  await benCard.getByRole('button', { name: 'Accept friend request' }).click();
+  await expect(benCard.getByTestId('friendship')).toHaveText('You are friends');
+  await expect(benCard.getByRole('button', { name: 'Accept friend request' })).toHaveCount(0);
+  await benCard.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(ben.page.getByTestId('rack-row')).toHaveCount(2);
+
+  await ana.page.context().close();
+  await ben.page.context().close();
+});

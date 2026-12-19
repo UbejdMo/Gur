@@ -43,6 +43,7 @@ export function useOnlineTable(
   const avatars = useMemo(() => lobby.members.map((m) => m.avatarUrl), [lobby.members]);
   const looks = useMemo(() => lobby.members.map((m) => m.look ?? null), [lobby.members]);
   const publicIds = useMemo(() => lobby.members.map((m) => m.publicId), [lobby.members]);
+  const bots = useMemo(() => lobby.members.map((m) => m.bot), [lobby.members]);
   // Every player sees their own tiles (yours from this device: at once when you change them).
   const theme = useShop().loadout.tiles as ThemeId;
   const [state, dispatch] = useReducer(onlineTableReducer, undefined, () => initialOnlineTable(lobby.game, names));
@@ -129,6 +130,7 @@ export function useOnlineTable(
     theme,
     looks,
     publicIds,
+    bots,
     names: state.names,
     avatars,
     layout,
