@@ -192,9 +192,9 @@ export interface ClientToServerEvents {
    */
   hello: (request: { token: string | null }, reply: Reply) => void;
   /**
-   * Host only, before the game: invites a friend (their account id, `Person.id` in the app)
-   * into your lobby. `token` is yours: the server checks with it that you are friends. The
-   * invite lasts `seconds`; until then it cannot be sent again.
+   * Anyone at a friends lobby, before the game: invites a friend (their account id, `Person.id`
+   * in the app) into your lobby. `token` is yours: the server checks with it that you are
+   * friends. The invite lasts `seconds`; until then it cannot be sent again.
    */
   invite: (request: { userId: string; token?: string | null }, reply: Reply<{ seconds: number }>) => void;
   /**
@@ -231,6 +231,11 @@ export interface News {
 export interface ServerToClientEvents {
   state: (state: LobbyState) => void;
   invited: (invite: Invite) => void;
+  /**
+   * An invitation to a friend's Pishpirik table, to join with `join` on `/pishpirik`. Its own
+   * event, so an app from before Pishpirik's invites never tries to join it as a Gur lobby.
+   */
+  pishpirikInvited: (invite: Invite) => void;
   news: (news: News) => void;
   /** New chat lines at your table; `reset` means these are all of them (on joining). */
   chat: (update: { lines: ChatLine[]; reset?: boolean }) => void;

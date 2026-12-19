@@ -355,7 +355,7 @@ describe('inviting friends', () => {
   /** Lets the server's messages arrive. */
   const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 
-  it('the host invites a friend who has the game open; the invite reaches all their open apps', async () => {
+  it('the leader invites a friend who has the game open; the invite reaches all their open apps', async () => {
     const { url, checks } = await setUp();
     const ana = await present(url, 'token-ana');
     const benPhone = await present(url, 'token-ben');
@@ -394,7 +394,7 @@ describe('inviting friends', () => {
     expect(ben.invites).toHaveLength(2);
   });
 
-  it('only friends can be invited, only by the host with a valid sign-in, and only before the game', async () => {
+  it('only friends can be invited, with a valid sign-in, and only before the game', async () => {
     const { url } = await setUp();
     const ana = await present(url, 'token-ana');
     const ben = await present(url, 'token-ben');
@@ -412,11 +412,9 @@ describe('inviting friends', () => {
     // yourself
     expect(await invite(ana, ANA.userId)).toMatchObject({ error: 'You are already in the lobby' });
 
-    // a player who is not the host
+    // a player who is not the leader may invite too, but only their own friends: Ben is not Cem's
     await ask((reply) => cem.socket.emit('join', { code, name: '', token: 'token-cem' }, reply));
-    expect(await invite(cem, BEN.userId, 'token-cem')).toMatchObject({
-      error: expect.stringMatching(/Only the player/),
-    });
+    expect(await invite(cem, BEN.userId, 'token-cem')).toMatchObject({ error: 'You can only invite your friends' });
 
     // after the start
     await ask((reply) => ana.socket.emit('start', reply));
@@ -426,7 +424,34 @@ describe('inviting friends', () => {
     expect(cem.invites).toEqual([]);
   });
 
-  it('a guest host cannot invite, and nobody can from outside a lobby', async () => {
+  it('anyone at a friends lobby invites their own friends, not only its leader', async () => {
+    const { url } = await setUp();
+    const cem = await present(url, 'token-cem');
+    const ana = await present(url, 'token-ana');
+    const ben = await present(url, 'token-ben');
+    // Cem's lobby; Ana (not Cem's friend) comes in by its code and invites her friend Ben
+    const code = await lobbyOf(cem, 'token-cem');
+    await ask((reply) => ana.socket.emit('join', { code, name: '', token: 'token-ana' }, reply));
+    expect(await invite(ana, BEN.userId)).toEqual({ ok: true, seconds: 10 });
+    await settle();
+    expect(ben.invites).toEqual([{ code, from: { name: 'AnaK', avatarUrl: null }, seconds: 10 }]);
+    expect(await ask((reply) => ben.socket.emit('join', { code, name: '', token: 'token-ben' }, reply))).toMatchObject({
+      ok: true,
+    });
+    const lobby = await until(cem.seen, (s) => s.members.length === 3);
+    expect(lobby.members.map((m) => m.name)).toEqual(['CemB', 'AnaK', 'BenM']);
+  });
+
+  it('nobody invites to a public table: it fills by itself', async () => {
+    const { url } = await setUp();
+    const ana = await present(url, 'token-ana');
+    await present(url, 'token-ben');
+    const found = await ask((reply) => ana.socket.emit('find', { name: '', aceHigh: true, token: 'token-ana' }, reply));
+    expect(found).toMatchObject({ ok: true });
+    expect(await invite(ana, BEN.userId)).toMatchObject({ error: 'This table starts by itself' });
+  });
+
+  it('a guest cannot invite, and nobody can from outside a lobby', async () => {
     const { url } = await setUp();
     const guest = await connect(url);
     expect(await invite(guest, BEN.userId)).toMatchObject({ error: 'You are not in a lobby' });

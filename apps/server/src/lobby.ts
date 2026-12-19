@@ -250,18 +250,19 @@ export class Lobby {
 
   /**
    * Checks that the player may invite somebody with an account into this lobby now, and
-   * returns their own account. Only the host can, only before the game, and only while
-   * there is room. Throws LobbyError with the reason otherwise.
+   * returns their own account. Any signed-in player at a friends lobby can, only before the
+   * game, and only while there is room. Throws LobbyError with the reason otherwise.
    */
   checkInvite(memberId: string, userId: string): SignedInPlayer {
-    this.assertHost(memberId);
-    const host = this.member(memberId);
-    if (!host.account) throw new LobbyError('Sign in to invite your friends');
+    // Anyone at a friends lobby may invite, not only its leader; a public table fills by itself.
+    const inviter = this.member(memberId);
+    if (this.isOpen) throw new LobbyError('This table starts by itself');
+    if (!inviter.account) throw new LobbyError('Sign in to invite your friends');
     if (this.game) throw new LobbyError('The game has already started');
-    if (host.account.userId === userId) throw new LobbyError('You are already in the lobby');
+    if (inviter.account.userId === userId) throw new LobbyError('You are already in the lobby');
     if (this.seatOfAccount(userId)) throw new LobbyError('Your friend is already in the lobby');
     if (this.members.length >= MAX_PLAYERS) throw new LobbyError('The lobby is full');
-    return host.account;
+    return inviter.account;
   }
 
   /** The seat a signed-in player already has in this lobby (their secret id), or null. */

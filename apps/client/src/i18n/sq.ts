@@ -438,6 +438,7 @@ export const sq: Strings = {
     again: 'Fto përsëri',
     invite: 'Fto',
     incoming: (name: string) => `${name} të fton të luash`,
+    incomingPishpirik: (name: string) => `${name} të fton të luash Pishpirik`,
     incomingLobby: (code: string, left: number) => `Dhoma ${code} · ${left} s`,
     joinNamed: (name: string) => `Hyr te ${name}`,
     join: 'Hyr',

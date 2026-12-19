@@ -130,6 +130,12 @@ export interface PishpirikClientToServerEvents {
     request: { chatId: string; why: string; note?: string; alsoBlock?: boolean; token?: string | null },
     reply: Reply,
   ) => void;
+  /**
+   * As in Gur: anyone at a friends table, before the game, invites a friend (their account id)
+   * who has the game open. `token` is yours. The invite reaches the friend's apps on Gur's
+   * namespace as `pishpirikInvited` and lasts `seconds`; until then it cannot be sent again.
+   */
+  invite: (request: { userId: string; token?: string | null }, reply: Reply<{ seconds: number }>) => void;
 }
 
 export interface PishpirikServerToClientEvents {

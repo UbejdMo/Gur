@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import type { Ack, LobbyState } from '@gur/server/protocol';
+import type { Ack } from '@gur/server/protocol';
 import { useAccount, useFriends } from '@/account';
 import { Avatar } from './Avatar';
 import { brassButton, colors, leatherPanel } from '@/theme';
 import { useT } from '@/i18n';
 
 type Props = {
-  lobby: LobbyState;
+  /** Who is at the table already (by their eight-digit ids), so they are not offered. */
+  members: readonly { publicId: string | null }[];
   onInvite: (userId: string) => Promise<Ack<{ seconds: number }>>;
 };
 
@@ -15,10 +16,11 @@ const SEATS = 4;
 const clock = () => Date.now();
 
 /**
- * For the lobby leader: their friends, each with an Invite button. An invite lasts a few
- * seconds (the server says how long); when it runs out without an answer it can be sent again.
+ * In a friends lobby, Gur's or Pishpirik's, for everyone in it (not only its leader): their
+ * friends, each with an Invite button. An invite lasts a few seconds (the server says how
+ * long); when it runs out without an answer it can be sent again.
  */
-export function InviteFriends({ lobby, onInvite }: Props) {
+export function InviteFriends({ members, onInvite }: Props) {
   const t = useT();
   const { profile } = useAccount();
   const { status, people } = useFriends();
@@ -35,9 +37,9 @@ export function InviteFriends({ lobby, onInvite }: Props) {
     return () => clearInterval(timer);
   }, [running]);
 
-  const inLobby = new Set(lobby.members.map((m) => m.publicId).filter(Boolean));
+  const inLobby = new Set(members.map((m) => m.publicId).filter(Boolean));
   const friends = people.filter((p) => p.state === 'friend' && !inLobby.has(p.publicId));
-  const full = lobby.members.length >= SEATS;
+  const full = members.length >= SEATS;
 
   const invite = async (id: string) => {
     setError(null);

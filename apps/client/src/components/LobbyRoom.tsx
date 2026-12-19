@@ -16,7 +16,7 @@ type Props = {
   onSettings: (change: Partial<LobbySettings>) => Promise<Ack>;
   onStart: () => Promise<Ack>;
   onLeave: () => void;
-  /** The leader invites a friend (their account id). */
+  /** Invites a friend (their account id): anyone in a friends lobby can. */
   onInvite: (userId: string) => Promise<Ack<{ seconds: number }>>;
   /** The chat in the waiting room (it carries on at the table). */
   chat?: readonly TableLine[];
@@ -30,8 +30,8 @@ const ROUNDS = [1, 3, 5] as const;
 const SEATS = 4;
 
 /**
- * The waiting room. Everybody sees the code and who has joined. The lobby leader (who created
- * it) also invites friends, chooses the options and starts the game; the others wait for them.
+ * The waiting room. Everybody sees the code and who has joined, and invites their friends. The
+ * lobby leader (who created it) also chooses the options and starts the game; the others wait.
  * A public table (Play online) has no leader: it shows how long until it starts by itself.
  */
 export function LobbyRoom(props: Props) {
@@ -133,7 +133,7 @@ function FriendsLobby({ lobby, onSettings, onStart, onLeave, onInvite, chat, onS
         })}
       </View>
 
-      {you.host && <InviteFriends lobby={lobby} onInvite={onInvite} />}
+      <InviteFriends members={lobby.members} onInvite={onInvite} />
 
       {/* Only the leader chooses the options, so only the leader sees them. */}
       {you.host && (

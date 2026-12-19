@@ -426,3 +426,107 @@ describe('the chat at a Pishpirik table', () => {
     });
   });
 });
+
+describe('inviting friends to a Pishpirik table, as in Gur', () => {
+  const CEM = {
+    userId: '00000000-0000-4000-8000-0000000000c1',
+    username: 'CemB',
+    publicId: '33333333',
+    avatarUrl: null,
+  };
+  const people: Record<string, typeof ANA> = { ...accounts, 'token-cem': CEM };
+  /** Ana and Ben are friends; Cem is nobody's friend. */
+  const friendsOf: Record<string, string[]> = { [ANA.userId]: [BEN.userId], [BEN.userId]: [ANA.userId] };
+
+  async function setUp() {
+    let clock = 1_000_000;
+    const url = await startServer({
+      verify: async (token) => people[token] ?? null,
+      areFriends: async (token, userId) => (friendsOf[people[token]?.userId ?? ''] ?? []).includes(userId),
+      inviteMs: 10_000,
+      now: () => clock,
+    });
+    return { url, tick: (ms: number) => (clock += ms) };
+  }
+
+  /** A signed-in player with the app open (on Gur's namespace, which every app says hello on), collecting invites. */
+  async function present(url: string, token: string) {
+    const socket: GurClient = io(url, { transports: ['websocket'], forceNew: true });
+    clients.push(socket);
+    await new Promise<void>((resolve) => socket.on('connect', () => resolve()));
+    const gur: unknown[] = [];
+    const pishpirik: unknown[] = [];
+    socket.on('invited', (invite) => gur.push(invite));
+    socket.on('pishpirikInvited', (invite) => pishpirik.push(invite));
+    expect(await ask((reply) => socket.emit('hello', { token }, reply))).toEqual({ ok: true });
+    return { gur, pishpirik };
+  }
+
+  async function tableOf(player: { socket: Client }, token: string | null) {
+    const created = await ask<{ code: string }>((reply) =>
+      player.socket.emit('create', { name: 'Guest', token }, reply),
+    );
+    if (!created.ok) throw new Error(created.error);
+    return created.code;
+  }
+
+  const invite = (player: { socket: Client }, userId: string, token: string | null) =>
+    ask<{ seconds: number }>((reply) => player.socket.emit('invite', { userId, token }, reply));
+
+  it("reaches the friend's open apps as a Pishpirik invite, and they join the table with its code", async () => {
+    const { url, tick } = await setUp();
+    const ana = await connect(url);
+    const benApp = await present(url, 'token-ben');
+    const code = await tableOf(ana, 'token-ana');
+
+    expect(await invite(ana, BEN.userId, 'token-ana')).toEqual({ ok: true, seconds: 10 });
+    await settle();
+    expect(benApp.pishpirik).toEqual([{ code, from: { name: 'AnaK', avatarUrl: null }, seconds: 10 }]);
+    // an app that only knows Gur's invites never hears of it
+    expect(benApp.gur).toEqual([]);
+    // it lasts ten seconds before it can be sent again
+    expect(await invite(ana, BEN.userId, 'token-ana')).toMatchObject({ error: expect.stringMatching(/Wait until/) });
+    tick(10_000);
+    expect(await invite(ana, BEN.userId, 'token-ana')).toMatchObject({ ok: true });
+
+    const ben = await connect(url);
+    expect(await ask((reply) => ben.socket.emit('join', { code, name: '', token: 'token-ben' }, reply))).toMatchObject({
+      ok: true,
+    });
+    await until(ana.seen, (s) => s.members.length === 2);
+    expect(await invite(ana, BEN.userId, 'token-ana')).toMatchObject({ error: 'Your friend is already in the lobby' });
+  });
+
+  it('anyone at the table may invite their own friends, signed in, before the game; never to a public table', async () => {
+    const { url } = await setUp();
+    const cem = await connect(url);
+    await present(url, 'token-ben');
+    const code = await tableOf(cem, 'token-cem');
+    // Ana comes to Cem's table and invites her friend Ben; Cem cannot, Ben is not his friend
+    const ana = await connect(url);
+    await ask((reply) => ana.socket.emit('join', { code, name: '', token: 'token-ana' }, reply));
+    expect(await invite(cem, BEN.userId, 'token-cem')).toMatchObject({ error: 'You can only invite your friends' });
+    expect(await invite(ana, BEN.userId, 'token-ana')).toMatchObject({ ok: true });
+    // somebody else's token, nonsense, yourself
+    expect(await invite(ana, BEN.userId, 'token-cem')).toMatchObject({ error: expect.stringMatching(/sign-in/) });
+    expect(await invite(ana, 'not-an-id', 'token-ana')).toMatchObject({ error: 'That player does not exist' });
+    expect(await invite(ana, ANA.userId, 'token-ana')).toMatchObject({ error: 'You are already in the lobby' });
+
+    // a guest cannot, nor anyone outside a table
+    const guest = await connect(url);
+    expect(await invite(guest, BEN.userId, null)).toMatchObject({ error: 'You are not in a lobby' });
+    await ask((reply) => guest.socket.emit('join', { code, name: 'Dea' }, reply));
+    expect(await invite(guest, BEN.userId, null)).toMatchObject({ error: 'Sign in to invite your friends' });
+
+    // after the start
+    await ask((reply) => cem.socket.emit('settings', { mode: 'three' }, reply));
+    await ask((reply) => cem.socket.emit('start', reply));
+    await until(ana.seen, (s) => s.game !== null);
+    expect(await invite(ana, BEN.userId, 'token-ana')).toMatchObject({ error: 'This game has already started' });
+
+    // a public table fills by itself
+    const lone = await connect(url);
+    await ask((reply) => lone.socket.emit('find', { name: '', token: 'token-ana' }, reply));
+    expect(await invite(lone, BEN.userId, 'token-ana')).toMatchObject({ error: 'This table starts by itself' });
+  });
+});
