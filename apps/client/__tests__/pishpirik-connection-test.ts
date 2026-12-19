@@ -213,6 +213,12 @@ describe("the app's line to Pishpirik", () => {
 
     expect(await make(memoryStore()).connection.resume()).toBe(false);
     expect(make(memoryStore({ 'gur.pishpirik.session': '{bad' })).connection.hasSavedSession()).toBe(false);
+    // asked twice before the server answers (the app opening, the table screen): one question
+    const twice = make(memoryStore(saved));
+    const [one, two] = [twice.connection.resume(), twice.connection.resume()];
+    expect(twice.sockets[0]!.sent.filter((s) => s.event === 'rejoin')).toHaveLength(1);
+    twice.sockets[0]!.last('rejoin').reply({ ok: true });
+    expect([await one, await two]).toEqual([true, true]);
     expect(make(memoryStore({ 'gur.pishpirik.session': '{"code":1}' })).connection.hasSavedSession()).toBe(false);
   });
 

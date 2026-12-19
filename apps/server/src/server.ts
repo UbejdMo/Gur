@@ -73,6 +73,16 @@ const room = (memberId: string) => `member:${memberId}`;
 const userRoom = (userId: string) => `user:${userId}`;
 const ACCOUNT_ID = /^[0-9a-f-]{36}$/i;
 export const INVITE_MS = 10_000;
+
+/**
+ * How soon an app that went quiet (a locked phone, no signal) is noticed: the server asks every
+ * PING_INTERVAL_MS whether it is still there and gives up PING_TIMEOUT_MS after asking. Only then
+ * does its seat start waiting the 20 seconds for it (`AWAY_GRACE_MS`), so this is kept short:
+ * Socket.IO's own 25 and 20 seconds let a quiet phone hold up a game for 45 seconds first. An app
+ * that closes properly is noticed at once.
+ */
+export const PING_INTERVAL_MS = 10_000;
+export const PING_TIMEOUT_MS = 5_000;
 /** At most this many pokes a minute from one connection; more are ignored. */
 export const POKES_PER_MINUTE = 30;
 
@@ -90,6 +100,8 @@ export function createGameServer(config: GameServerConfig = {}): GameServer {
   });
   const io = new Server<ClientToServerEvents, ServerToClientEvents, Record<string, never>, Seat>(http, {
     cors: { origin: config.corsOrigin ?? '*' },
+    pingInterval: PING_INTERVAL_MS,
+    pingTimeout: PING_TIMEOUT_MS,
   });
 
   /** Sends each player of a lobby their own state. */
