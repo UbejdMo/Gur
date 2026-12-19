@@ -478,7 +478,10 @@ export class Lobby {
         if (this.leftBy?.memberId === member.id && !this.leftBy.ended) this.resolve(other, 'bot');
       }, LEFT_ANSWER_MS);
     }
-    if (game.status === 'playing' && game.round.current === this.members.indexOf(member)) this.turnKey = null;
+    // With others at the table, their turn is played at once from now on (schedule); with nobody
+    // here, it keeps the clock it has.
+    const others = this.humans().some((m) => m.connected);
+    if (others && game.status === 'playing' && game.round.current === this.members.indexOf(member)) this.turnKey = null;
   }
 
   /**

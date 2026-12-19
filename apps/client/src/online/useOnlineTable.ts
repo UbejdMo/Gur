@@ -92,10 +92,12 @@ export function useOnlineTable(
       moveSelected: (slot: number) => dispatch({ type: 'moveSelected', slot }),
       drop: (tile: TileId, slot: number, side?: Side) => dispatch({ type: 'drop', tile, slot, side }),
       resize: (cols: number) => dispatch({ type: 'resize', cols }),
-      dropUp: (tile: TileId) => {
+      dropUp: (tile: TileId, onMiddle = false) => {
         const { flags: now } = latest.current;
         if (!now.canDiscardNow) return;
-        if (now.canCloseWith.has(tile)) void closeWith(tile);
+        // On the middle it closes (the server judges the rack); anywhere else it is discarded,
+        // even when the rack could close.
+        if (onMiddle) void closeWith(tile);
         else void send({ type: 'discard', tile });
       },
       drawMiddle: (at?: Place) => drawTo('middle', at),

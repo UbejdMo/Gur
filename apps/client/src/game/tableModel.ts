@@ -51,14 +51,32 @@ export type TableModel = {
   moveSelected: (slot: number) => void;
   drop: (tile: TileId, slot: number, side?: Side) => void;
   resize: (cols: number) => void;
-  /** A tile was dragged up off the rack: close with it if that closes, otherwise discard it. */
-  dropUp: (tile: TileId) => void;
+  /**
+   * A tile was dragged up off the rack. Put on the middle (`onMiddle`), it closes: the 15th tile
+   * laid on the middle is how a close is made. Dropped anywhere else it is discarded, and the
+   * round goes on even when the rack could have closed.
+   */
+  dropUp: (tile: TileId, onMiddle?: boolean) => void;
   drawMiddle: (at?: Place) => void;
   takeDiscard: (at?: Place) => void;
   takeIndicator: (at?: Place) => void;
   discard: (tile?: TileId) => void;
   close: (tile?: TileId) => void;
 };
+
+/** How far outside the middle a tile let go still counts as laid on it, in points: a finger is not a pin. */
+export const MIDDLE_REACH = 24;
+
+/** Whether a point lies in a box, or no further than `reach` outside it. */
+export function within(
+  at: { x: number; y: number },
+  box: { x: number; y: number; w: number; h: number },
+  reach: number,
+): boolean {
+  return (
+    at.x >= box.x - reach && at.x <= box.x + box.w + reach && at.y >= box.y - reach && at.y <= box.y + box.h + reach
+  );
+}
 
 /**
  * Where the other players sit, seen from your seat. Play runs counter-clockwise, so the next

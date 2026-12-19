@@ -24,7 +24,7 @@ export type PracticeAction =
   | { type: 'select'; tile: TileId }
   | { type: 'moveSelected'; slot: number }
   | { type: 'drop'; tile: TileId; slot: number; side?: Side }
-  | { type: 'dropUp'; tile: TileId }
+  | { type: 'dropUp'; tile: TileId; onMiddle?: boolean }
   | { type: 'drawMiddle'; at?: Place }
   | { type: 'takeDiscard'; at?: Place }
   | { type: 'takeIndicator'; at?: Place }
@@ -121,12 +121,11 @@ export function practiceReducer(state: PracticeState, action: PracticeAction): P
     case 'resize':
       return withRack(state, resizeLayout(state.layout, action.cols));
     case 'dropUp':
-      // Dragging a tile up off the rack plays it: if the rest of the rack is a closing hand you close,
-      // which is how a close is declared ("the 15th tile is removed"). Otherwise it is a discard.
+      // Dragging a tile up off the rack plays it. Put on the middle, it closes (the engine says why
+      // not, when the rack does not close with it); dropped anywhere else it is thrown away and the
+      // round goes on, even when it could have closed: a player may play on for a double.
       if (game.status !== 'playing' || game.round.current !== YOU || game.round.phase !== 'discard') return state;
-      if (closingTiles(game).includes(action.tile)) {
-        return play(state, (g) => close(g, YOU, action.tile), t.moves.youClosed);
-      }
+      if (action.onMiddle) return play(state, (g) => close(g, YOU, action.tile), t.moves.youClosed);
       return play(state, (g) => discard(g, YOU, action.tile), t.moves.youDiscarded(tileName(action.tile, t)));
     case 'drawMiddle':
       return play(state, (g) => draw(g, YOU, 'middle'), t.moves.youDrew, action.at);

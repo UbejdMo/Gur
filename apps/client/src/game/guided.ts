@@ -94,20 +94,30 @@ export function looseTile(hand: readonly TileId[]): TileId {
 }
 
 /** Why a move is not part of the guided game, or null when it is. */
-export type GuidedRefusal = 'keep' | 'middle' | 'arrangeFirst' | 'closeWith' | 'wait';
+export type GuidedRefusal = 'keep' | 'middle' | 'arrangeFirst' | 'closeWith' | 'putOnMiddle' | 'middleCloses' | 'wait';
 
-/** Playing a tile off the rack (a discard, or a close): only the moves the lesson is about. */
-export function playRefusal(step: GuidedStep, tilePlayed: TileId, closing: ReadonlySet<TileId>): GuidedRefusal | null {
+/**
+ * Playing a tile off the rack: only the moves the lesson is about. `onMiddle`: it was put on the
+ * middle, which closes; anywhere else (or with Discard) it is thrown away.
+ */
+export function playRefusal(
+  step: GuidedStep,
+  tilePlayed: TileId,
+  closing: ReadonlySet<TileId>,
+  onMiddle = false,
+): GuidedRefusal | null {
   switch (step) {
     case 'welcome':
     case 'groups':
     case 'joker':
     case 'discard':
+      if (onMiddle) return 'middleCloses';
       return tilePlayed === GUIDED.blueOne || tilePlayed === GUIDED.blackTwo ? null : 'keep';
     case 'arrange':
       return 'arrangeFirst';
     case 'close':
-      return closing.has(tilePlayed) ? null : 'closeWith';
+      if (!closing.has(tilePlayed)) return 'closeWith';
+      return onMiddle ? null : 'putOnMiddle';
     default:
       return 'wait';
   }

@@ -3,6 +3,7 @@ import { handOf } from '@gur/engine';
 import { usePracticeGame } from '@/game/usePracticeGame';
 import { chooseClosingTile, closingTiles, initialState, practiceReducer } from '@/game/practiceReducer';
 import { colsOf, layoutGroups, sameGroups } from '@/game/rackLayout';
+import { MIDDLE_REACH, within } from '@/game/tableModel';
 import { ALMOST, FILLER, NEEDS_K13, READY, practiceGame, t } from '../test-utils/deal';
 
 beforeEach(() => jest.useFakeTimers());
@@ -44,8 +45,7 @@ describe('practiceReducer', () => {
     expect(again).toBe(s);
   });
 
-  // Regression: a player with a complete hand couldn't close (Close needed a picked tile)
-  // and dragging the extra tile up discarded it instead of closing.
+  // Regression: a player with a complete hand couldn't close (Close needed a picked tile).
   it('closing never needs a picked tile', () => {
     const s = initialState(practiceGame({ you: READY, middleTop: ['Y4b'] }));
     expect(closingTiles(s.game)).toEqual([t('Y4b')]);
@@ -92,18 +92,37 @@ describe('practiceReducer', () => {
     expect(next.game.round.lastDiscard).toEqual({ tile: t('Y4b'), by: 0 });
   });
 
-  it('dragging the closing tile up closes instead of discarding', () => {
+  it('laid on the middle, the closing tile closes', () => {
     const s = initialState(practiceGame({ you: READY, middleTop: ['Y4b'] }));
-    const next = practiceReducer(s, { type: 'dropUp', tile: t('Y4b') });
+    const next = practiceReducer(s, { type: 'dropUp', tile: t('Y4b'), onMiddle: true });
     expect(next.game.status).toBe('matchOver');
     expect(next.game.results[0]!.winners).toEqual([0]);
+    expect(next.log).toBe('You closed');
   });
 
-  it('dragging up the joker that completes the hand closes with a double', () => {
+  it('thrown anywhere but the middle, the closing tile is only discarded: the round goes on, for a double later', () => {
+    const s = initialState(practiceGame({ you: READY, middleTop: ['Y4b'] }));
+    expect(closingTiles(s.game)).toEqual([t('Y4b')]);
+    const next = practiceReducer(s, { type: 'dropUp', tile: t('Y4b') });
+    expect(next.game.status).toBe('playing');
+    expect(next.game.results).toHaveLength(0);
+    expect(next.game.round.lastDiscard).toEqual({ tile: t('Y4b'), by: 0 });
+    expect(next.game.round.current).toBe(1);
+  });
+
+  it('laid on the middle, a tile the rack does not close with is refused and stays on the rack', () => {
+    const s = initialState(practiceGame({ you: ALMOST }));
+    const next = practiceReducer(s, { type: 'dropUp', tile: t('R9b'), onMiddle: true });
+    expect(next.game).toBe(s.game);
+    expect(next.layout).toContain(t('R9b'));
+    expect(next.message).toMatch(/closing hand|Connect your tiles/);
+  });
+
+  it('laying the joker that completes the hand on the middle closes with a double', () => {
     // indicator yellow 1 makes yellow 2 the joker; draw it as the 15th tile
     const s = initialState(practiceGame({ you: READY, indicator: 'Y1', middleTop: ['Y2'] }));
     expect(closingTiles(s.game)[0]).toBe(t('Y2'));
-    const next = practiceReducer(s, { type: 'dropUp', tile: t('Y2') });
+    const next = practiceReducer(s, { type: 'dropUp', tile: t('Y2'), onMiddle: true });
     expect(next.game.results[0]).toMatchObject({ double: true });
     expect(next.game.results[0]!.scores[0]).toBe(-20);
   });
@@ -227,11 +246,11 @@ describe('usePracticeGame', () => {
     expect(result.current.selected).toBeNull();
   });
 
-  it('the timer gives 20 seconds, then plays for you', async () => {
+  it('the timer gives your first turn of the round 30 seconds, then plays for you', async () => {
     const { result } = await setup(practiceGame(), true);
-    expect(result.current.secondsLeft).toBe(20);
+    expect(result.current.secondsLeft).toBe(30);
     await act(async () => {
-      jest.advanceTimersByTime(15_500);
+      jest.advanceTimersByTime(25_500);
     });
     expect(result.current.yourTurn).toBe(true);
     await act(async () => {
@@ -303,7 +322,7 @@ describe('taking the indicator', () => {
 
     // a run of seven, a run of five and three 13s: an end tile of a run is the one to spare
     expect(closingTiles(s.game)).toEqual(expect.arrayContaining([t('R1'), t('R7'), t('K5'), t('K9')]));
-    const closed = practiceReducer(s, { type: 'dropUp', tile: t('R7') });
+    const closed = practiceReducer(s, { type: 'dropUp', tile: t('R7'), onMiddle: true });
     expect(closed.game.results[0]).toMatchObject({ reason: 'close', winners: [0], double: false });
   });
 
@@ -340,5 +359,15 @@ describe('taking the indicator', () => {
     s = practiceReducer(s, { type: 'bot' });
     expect(s.log).toBe('Bot 1 took the indicator and closed');
     expect(s.game.results[0]).toMatchObject({ winners: [1] });
+  });
+});
+
+describe('telling a tile laid on the middle from one thrown away', () => {
+  it('counts a point in the middle, or a finger’s width outside it, as on the middle', () => {
+    const box = { x: 100, y: 200, w: 120, h: 50 };
+    expect(within({ x: 150, y: 220 }, box, MIDDLE_REACH)).toBe(true);
+    expect(within({ x: 100 - MIDDLE_REACH, y: 250 + MIDDLE_REACH }, box, MIDDLE_REACH)).toBe(true);
+    expect(within({ x: 99 - MIDDLE_REACH, y: 220 }, box, MIDDLE_REACH)).toBe(false);
+    expect(within({ x: 150, y: 251 + MIDDLE_REACH }, box, MIDDLE_REACH)).toBe(false);
   });
 });

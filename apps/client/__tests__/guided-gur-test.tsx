@@ -55,6 +55,10 @@ describe("Gur's guided first game", () => {
     await act(async () => table().dropUp(GUIDED.joker));
     expect(result.current.note).toBe('keep');
     expect(table().hand).toHaveLength(15);
+    // the middle is for closing, not for throwing a tile away
+    await act(async () => table().dropUp(GUIDED.blueOne, true));
+    expect(result.current.note).toBe('middleCloses');
+    expect(table().hand).toHaveLength(15);
 
     await act(async () => table().dropUp(GUIDED.blueOne));
     expect(result.current.step).toBe('bot');
@@ -78,9 +82,13 @@ describe("Gur's guided first game", () => {
     expect(result.current.step).toBe('close');
     expect(result.current.loose).toBe(GUIDED.blackTwo);
 
-    await act(async () => table().dropUp(GUIDED.joker));
+    await act(async () => table().dropUp(GUIDED.joker, true));
     expect(result.current.note).toBe('closeWith');
+    // dropped anywhere but the middle, the closing tile would only be thrown away
     await act(async () => table().dropUp(GUIDED.blackTwo));
+    expect(result.current.note).toBe('putOnMiddle');
+    expect(result.current.step).toBe('close');
+    await act(async () => table().dropUp(GUIDED.blackTwo, true));
     expect(result.current.step).toBe('done');
     expect(table().view.results.at(-1)).toMatchObject({ reason: 'close', winners: [0] });
   });
