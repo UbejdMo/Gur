@@ -7,6 +7,7 @@ import { Setup } from '@/pishpirik/Setup';
 import { playerIds } from '@/pishpirik/practice';
 import { usePishpirikPractice } from '@/pishpirik/usePishpirikPractice';
 import { PISHPIRIK_ENABLED } from '@/pishpirik/config';
+import { pishpirikOnline } from '@/online/connection';
 import { setLanguage } from '@/i18n';
 import { c, deck } from '../test-utils/pishpirik';
 
@@ -256,6 +257,7 @@ describe("Pishpirik's first screen", () => {
 
   it('offers the way back to a table you still have a seat at', async () => {
     localStorage.setItem('gur.pishpirik.session', JSON.stringify({ code: 'PQRST', memberId: 'm1' }));
+    const peek = jest.spyOn(pishpirikOnline, 'peekSaved').mockResolvedValue('held');
     const onRejoin = jest.fn();
     await render(
       <PishpirikHome
@@ -267,8 +269,27 @@ describe("Pishpirik's first screen", () => {
         onRules={jest.fn()}
       />,
     );
+    expect(peek).toHaveBeenCalled();
     await fireEvent.press(screen.getByRole('button', { name: 'Go back to your game' }));
     expect(onRejoin).toHaveBeenCalled();
+    peek.mockRestore();
+  });
+
+  it('offers no way back once the server says that seat has gone', async () => {
+    localStorage.setItem('gur.pishpirik.session', JSON.stringify({ code: 'PQRST', memberId: 'm1' }));
+    const peek = jest.spyOn(pishpirikOnline, 'peekSaved').mockResolvedValue('gone');
+    await render(
+      <PishpirikHome
+        onBots={jest.fn()}
+        onFriends={jest.fn()}
+        onOnline={jest.fn()}
+        onBack={jest.fn()}
+        onRejoin={jest.fn()}
+        onRules={jest.fn()}
+      />,
+    );
+    expect(screen.queryByTestId('pp-rejoin')).toBeNull();
+    peek.mockRestore();
   });
 
   it('rrëzimi cannot be chosen with three or four players each for themselves', async () => {

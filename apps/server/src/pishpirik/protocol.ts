@@ -105,6 +105,12 @@ export interface PishpirikClientToServerEvents {
   /** Come back after losing the connection. */
   rejoin: (request: { code: string; memberId: string; theme?: string }, reply: Reply) => void;
   /**
+   * As in Gur: whether your seat from an earlier visit is still held (`held`), and if its game is over
+   * (`over`), without sitting you down at it: the app offers "Go back to your game" only for a
+   * held seat whose game is still on, and you choose whether to go back.
+   */
+  peek: (request: { code: string; memberId: string }, reply: Reply<{ held: boolean; over: boolean }>) => void;
+  /**
    * The design you chose for this game's pieces (a `ThemeId`). It counts from the next round you
    * start or deal; a guest's is not used (Classic).
    */

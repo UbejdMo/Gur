@@ -306,6 +306,11 @@ export class PishpirikLobby {
     return this.members.some((m) => m.id === memberId && !m.bot && !m.left);
   }
 
+  /** As in Gur: whether the game is over, by its end or because the other player went. */
+  get over(): boolean {
+    return this.game?.status === 'over' || this.leftBy?.ended === true;
+  }
+
   /** The player's app connected or dropped. A dropped player keeps their seat. */
   setConnected(memberId: string, connected: boolean): void {
     const member = this.member(memberId);

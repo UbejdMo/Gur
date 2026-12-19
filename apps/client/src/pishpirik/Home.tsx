@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,6 +8,7 @@ import { TopBar } from '@/components/TopBar';
 import { guidedDone, useOfferGuided } from '@/hooks/guided';
 import { useT } from '@/i18n';
 import { pishpirikOnline } from '@/online/connection';
+import { useHeldSeat } from '@/online/heldSeat';
 import { Card } from './Card';
 import { brassButton, ink, material, serif } from './look';
 import { useRulebookText } from './rulebookText';
@@ -45,7 +45,7 @@ export function PishpirikHome({
   const rules = useRulebookText();
   const insets = useSafeAreaInsets();
   const screen = useWindowDimensions();
-  const [saved] = useState(() => pishpirikOnline.hasSavedSession());
+  const saved = useHeldSeat(pishpirikOnline);
 
   // As on Gur's first screen: three in a row where they fit, two and one on an upright phone.
   const room = Math.min(screen.width, 960) - insets.left - insets.right - 40;

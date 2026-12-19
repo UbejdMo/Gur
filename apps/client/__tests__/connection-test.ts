@@ -131,6 +131,8 @@ describe('the connection to the game server', () => {
     void broken.connection.join('ABCDE', 'Ben');
     await settle();
     expect(broken.socket.last('join').payload).toEqual({ code: 'ABCDE', name: 'Ben', theme: 'classic' });
+    // Answered, so no request is left waiting after the test (Jest could not end for three minutes).
+    for (const sent of [...signedIn.socket.sent, ...broken.socket.sent]) sent.reply({ ok: false, error: 'Not now' });
   });
 
   it('sends lobby and game requests as they are', async () => {
@@ -222,6 +224,8 @@ describe('the connection to the game server', () => {
       alsoBlock: true,
       token: 'token-1',
     });
+    socket.last('say').reply({ ok: true });
+    socket.last('report').reply({ ok: true });
 
     const left = connection.leave();
     socket.last('leave').reply({ ok: true });
@@ -286,6 +290,32 @@ describe('the connection to the game server', () => {
       expect(await none.connection.resume()).toBe(false);
       expect(none.socket.sent).toHaveLength(0);
     }
+  });
+
+  it('asks whether a saved seat is still held without sitting down, and forgets one that has gone', async () => {
+    const saved = { 'gur.session': JSON.stringify({ code: 'ABCDE', memberId: 'key-9' }) };
+    const { socket, connection } = setup(saved);
+    const held = connection.peekSaved();
+    socket.fire('connect');
+    await settle();
+    expect(socket.last('peek').payload).toEqual({ code: 'ABCDE', memberId: 'key-9' });
+    expect(socket.sent.some((s) => s.event === 'rejoin')).toBe(false);
+    socket.last('peek').reply({ ok: true, held: true, over: false });
+    expect(await held).toBe('held');
+    expect(connection.hasSavedSession()).toBe(true);
+
+    // no answer worth trusting (an older server, a refusal): offered anyway, kept
+    const unsure = connection.peekSaved();
+    socket.last('peek').reply({ ok: false, error: 'Something went wrong on the server' });
+    expect(await unsure).toBe('unknown');
+    expect(connection.hasSavedSession()).toBe(true);
+
+    // its game is over: nothing to go back to, forgotten
+    const over = connection.peekSaved();
+    socket.last('peek').reply({ ok: true, held: true, over: true });
+    expect(await over).toBe('gone');
+    expect(connection.hasSavedSession()).toBe(false);
+    expect(await connection.peekSaved()).toBe('gone');
   });
 
   it('asked to go back twice before the server answers (the app opening, the table screen), it asks once', async () => {

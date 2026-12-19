@@ -311,6 +311,11 @@ export class Lobby {
     return this.members.some((m) => m.id === memberId && !m.bot && !m.left);
   }
 
+  /** Whether the match is over, by its end or because the other player went: nothing to go back to. */
+  get over(): boolean {
+    return this.game?.status === 'matchOver' || this.leftBy?.ended === true;
+  }
+
   /** The player's app connected or dropped. A dropped player keeps their seat. */
   setConnected(memberId: string, connected: boolean): void {
     const member = this.member(memberId);

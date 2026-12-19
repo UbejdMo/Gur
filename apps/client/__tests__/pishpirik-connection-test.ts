@@ -156,6 +156,21 @@ describe("the app's line to Pishpirik", () => {
     expect(await reported).toEqual({ ok: true });
   });
 
+  it('as in Gur, asks whether a saved seat is still held without sitting down, and forgets one that went', async () => {
+    const store = memoryStore({ 'gur.pishpirik.session': JSON.stringify({ code: 'PQRST', memberId: 'key-3' }) });
+    const { connection, sockets } = make(store);
+    const held = connection.peekSaved();
+    await settle();
+    const socket = sockets[0]!;
+    expect(socket.last('peek').payload).toEqual({ code: 'PQRST', memberId: 'key-3' });
+    socket.last('peek').reply({ ok: true, held: true, over: false });
+    expect(await held).toBe('held');
+    const gone = connection.peekSaved();
+    socket.last('peek').reply({ ok: true, held: false, over: false });
+    expect(await gone).toBe('gone');
+    expect(connection.hasSavedSession()).toBe(false);
+  });
+
   it('invites a friend to your table with your sign-in token, as in Gur', async () => {
     const { connection, sockets } = make(memoryStore(), 'token-ana');
     const sent = connection.invite('user-ben');
@@ -184,6 +199,8 @@ describe("the app's line to Pishpirik", () => {
     ]);
     socket.fire('chat', {});
     expect(connection.get().chat).toHaveLength(3);
+    // Answered, so its wait for an answer ends with the test (left waiting, Jest could not end for three minutes).
+    socket.last('start').reply({ ok: true });
   });
 
   it('after a dropped connection takes the seat again; if the seat is gone, says so', async () => {

@@ -124,9 +124,9 @@ test('a player who reloads during the game is back in their seat, with their car
   await ben.reload();
   await backWithTheirCards();
 
-  // opened on Pishpirik's first screen, as the app opens from its icon: straight back at the table
+  // and from Pishpirik's first screen, the way back is offered
   await ben.goto('/pishpirik');
-  await expect(ben).toHaveURL(/\/pishpirik\/lobby$/);
+  await ben.getByRole('button', { name: 'Go back to your game' }).click();
   await backWithTheirCards();
 
   // and the screen of a way to play offers the way back

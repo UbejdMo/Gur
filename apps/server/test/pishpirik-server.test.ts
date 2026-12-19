@@ -213,6 +213,13 @@ describe('Pishpirik on the game server', () => {
     ben.socket.disconnect();
     await until(ana.seen, (s) => !s.members[1]!.connected);
     const again = await connect(url);
+    // as in Gur, his app can ask whether the seat is still held, without sitting down at it
+    const peek = (memberId: string, at = code) =>
+      ask<{ held: boolean; over: boolean }>((reply) => again.socket.emit('peek', { code: at, memberId }, reply));
+    expect(await peek(benKey)).toEqual({ ok: true, held: true, over: false });
+    expect(await peek('made-up')).toEqual({ ok: true, held: false, over: false });
+    expect(await peek(benKey, 'NOPE1')).toEqual({ ok: true, held: false, over: false });
+    expect(ana.seen.state!.members[1]!.connected).toBe(false);
     expect(await ask((reply) => again.socket.emit('rejoin', { code, memberId: 'made-up' }, reply))).toEqual({
       ok: false,
       error: 'You are no longer in that lobby',

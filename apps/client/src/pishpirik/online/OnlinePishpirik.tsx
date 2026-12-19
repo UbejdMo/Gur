@@ -30,6 +30,7 @@ import { TableChat } from '@/components/TableChat';
 import { useT } from '@/i18n';
 import { pishpirikOnline } from '@/online/connection';
 import type { PishpirikSnapshot } from '@/online/connection';
+import { useHeldSeat } from '@/online/heldSeat';
 import { startVotesAt } from '@/online/startVotes';
 import { Card } from '../Card';
 import { brassButton, ink, leatherButton, material, medallion, serif } from '../look';
@@ -144,7 +145,7 @@ function OnlineHome({
   onLobby: () => void;
 }) {
   const pt = usePT();
-  const [saved] = useState(() => pishpirikOnline.hasSavedSession());
+  const saved = useHeldSeat(pishpirikOnline);
   const [name, setName] = useState(() => pishpirikOnline.savedName());
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
