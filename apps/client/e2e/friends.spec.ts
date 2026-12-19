@@ -129,9 +129,11 @@ test('a player who reloads the page gets back to their seat', async ({ browser }
   await backAtHisRack();
   await expect(ben.getByTestId('seat')).toContainText('Ana');
 
-  // opened on Gur's first screen, as the app opens from its icon: straight back to his seat
+  // opened on Gur's first screen, it offers the way back too, and only takes him there when he asks
   await ben.goto('/gur');
-  await expect(ben).toHaveURL(/\/lobby$/);
+  await expect(ben.getByTestId('rejoin')).toBeVisible();
+  await expect(ben).toHaveURL(/\/gur$/);
+  await ben.getByTestId('rejoin').click();
   await backAtHisRack();
 });
 

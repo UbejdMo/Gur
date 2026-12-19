@@ -64,16 +64,18 @@ test('Gur: Ben closes the app and comes back within 20 seconds: the game goes on
   await ben.close();
   await expect(ana.getByTestId('away-notice')).toContainText(/Ben left the app\. Their seat waits \d+ s for them\./);
 
-  // he opens the app again, on its first page as from its icon: straight back to his seat
+  // he opens the app again, on Gur's first screen: it offers the way back, and he chooses to go
   const back = await benContext.newPage();
-  await back.goto('/');
-  await expect(back).toHaveURL(/\/lobby$/);
+  await back.goto('/gur');
+  await expect(back.getByTestId('rejoin')).toHaveText('Go back to your game');
+  await expect(back).toHaveURL(/\/gur$/);
+  await back.getByRole('button', { name: 'Go back to your game' }).click();
   await expect(back.getByTestId('rack-tile')).toHaveCount(tiles);
   await expect(ana.getByTestId('away-notice')).toHaveCount(0);
   await expect(ana.getByTestId('opponent-left')).toHaveCount(0);
 });
 
-test('Pishpirik: Ben closes the app and opens it again: straight back to his seat, with his cards', async ({
+test('Pishpirik: Ben closes the app and opens it again: the way back is offered, to his seat and cards', async ({
   browser,
 }, testInfo) => {
   test.setTimeout(90_000);
@@ -82,8 +84,10 @@ test('Pishpirik: Ben closes the app and opens it again: straight back to his sea
   await expect(ana.getByTestId('away-notice')).toContainText('Ben left the app');
 
   const back = await benContext.newPage();
-  await back.goto('/');
-  await expect(back).toHaveURL(/\/pishpirik\/lobby$/);
+  await back.goto('/pishpirik');
+  await expect(back.getByTestId('pp-rejoin')).toBeVisible();
+  await expect(back).toHaveURL(/\/pishpirik$/);
+  await back.getByTestId('pp-rejoin').click();
   await expect(back.getByTestId('hand-card').first()).toBeVisible();
   await expect(ana.getByTestId('away-notice')).toHaveCount(0);
 });

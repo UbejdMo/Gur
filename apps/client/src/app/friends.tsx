@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAccount } from '@/account';
 import { online } from '@/online/connection';
+import { useHeldSeat } from '@/online/heldSeat';
 import { brassButton, colors, leatherButton, leatherPanel, room, serif } from '@/theme';
 import { useT } from '@/i18n';
 
@@ -26,7 +27,7 @@ export default function Friends() {
   const [slow, setSlow] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // A lobby from an earlier visit (the page was closed or reloaded): offer the way back in.
-  const [saved] = useState(() => online.hasSavedSession());
+  const saved = useHeldSeat(online);
 
   // The free server sleeps when nobody plays; say so when an answer is taking long.
   useEffect(() => {

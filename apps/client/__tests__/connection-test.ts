@@ -288,6 +288,32 @@ describe('the connection to the game server', () => {
     }
   });
 
+  it('asks whether a saved seat is still held without sitting down, and forgets one that has gone', async () => {
+    const saved = { 'gur.session': JSON.stringify({ code: 'ABCDE', memberId: 'key-9' }) };
+    const { socket, connection } = setup(saved);
+    const held = connection.peekSaved();
+    socket.fire('connect');
+    await settle();
+    expect(socket.last('peek').payload).toEqual({ code: 'ABCDE', memberId: 'key-9' });
+    expect(socket.sent.some((s) => s.event === 'rejoin')).toBe(false);
+    socket.last('peek').reply({ ok: true, held: true, over: false });
+    expect(await held).toBe('held');
+    expect(connection.hasSavedSession()).toBe(true);
+
+    // no answer worth trusting (an older server, a refusal): offered anyway, kept
+    const unsure = connection.peekSaved();
+    socket.last('peek').reply({ ok: false, error: 'Something went wrong on the server' });
+    expect(await unsure).toBe('unknown');
+    expect(connection.hasSavedSession()).toBe(true);
+
+    // its game is over: nothing to go back to, forgotten
+    const over = connection.peekSaved();
+    socket.last('peek').reply({ ok: true, held: true, over: true });
+    expect(await over).toBe('gone');
+    expect(connection.hasSavedSession()).toBe(false);
+    expect(await connection.peekSaved()).toBe('gone');
+  });
+
   it('asked to go back twice before the server answers (the app opening, the table screen), it asks once', async () => {
     const saved = { 'gur.session': JSON.stringify({ code: 'ABCDE', memberId: 'key-9' }) };
     const { socket, connection } = setup(saved);

@@ -36,6 +36,7 @@ jest.mock('@/online/connection', () => {
       },
       savedName: jest.fn(() => 'Ana'),
       hasSavedSession: jest.fn(() => false),
+      peekSaved: jest.fn(async () => 'unknown'),
       resume: jest.fn(async () => false),
       create: jest.fn(async () => ({ ok: true, code: 'PQRST' })),
       find: jest.fn(async () => ({ ok: true, code: 'PUBLC' })),
@@ -58,6 +59,7 @@ type FakeLine = {
   set: (change: Partial<PishpirikSnapshot>) => void;
   savedName: jest.Mock;
   hasSavedSession: jest.Mock;
+  peekSaved: jest.Mock;
   resume: jest.Mock;
   create: jest.Mock;
   find: jest.Mock;
@@ -156,12 +158,19 @@ describe('Pishpirik with friends: before the table', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Asnjë dhomë nuk e ka këtë kod. Kontrolloje dhe provo përsëri');
   });
 
-  it('offers the way back to a seat you still hold, as in Gur', async () => {
+  it('offers the way back to a seat you still hold, as in Gur, and nothing once it has gone', async () => {
     line().hasSavedSession.mockReturnValue(true);
+    line().peekSaved.mockResolvedValueOnce('held');
     const onLobby = jest.fn();
     await render(<OnlineEntry mode="friends" onBack={() => {}} onLobby={onLobby} />);
+    await act(async () => {});
     await fireEvent.press(screen.getByRole('button', { name: 'Go back to your game' }));
     expect(onLobby).toHaveBeenCalled();
+
+    line().peekSaved.mockResolvedValueOnce('gone');
+    await render(<OnlineEntry mode="friends" onBack={() => {}} onLobby={onLobby} />);
+    await act(async () => {});
+    expect(screen.queryByRole('button', { name: 'Go back to your game' })).toBeNull();
   });
 
   it('the table, opened again (a reload), goes back into your seat; with none, it goes home', async () => {

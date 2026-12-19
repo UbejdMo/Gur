@@ -221,6 +221,21 @@ export function attachPishpirik(server: Server, config: PishpirikServerConfig = 
       }),
     );
 
+    // Whether a seat from an earlier visit is still held, without sitting down at it: the app
+    // offers "Go back to your game", as in Gur, only then, and the player chooses whether to go back.
+    socket.on('peek', (request, reply) =>
+      answer(reply, () => {
+        let lobby;
+        try {
+          lobby = lobbies.find(request?.code);
+        } catch {
+          return { held: false, over: false };
+        }
+        const held = typeof request?.memberId === 'string' && lobby.has(request.memberId);
+        return { held, over: held && lobby.over };
+      }),
+    );
+
     socket.on('rejoin', (request, reply) =>
       answer(reply, () => {
         const lobby = lobbies.find(request?.code);

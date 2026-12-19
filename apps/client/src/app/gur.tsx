@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tileId } from '@gur/engine';
@@ -16,8 +16,9 @@ import { loadBotSettings, playAddress, saveBotSettings } from '@/game/botSetting
 import { guidedDone, useOfferGuided } from '@/hooks/guided';
 import { inPhoneBrowser, useFullscreen } from '@/hooks/useFullscreen';
 import { online } from '@/online/connection';
+import { useHeldSeat } from '@/online/heldSeat';
 import { loadOnlineChoice, saveOnlineChoice } from '@/online/onlineSettings';
-import { colors, room, serif } from '@/theme';
+import { brassButton, colors, room, serif } from '@/theme';
 import { useT } from '@/i18n';
 
 // Bots play a run with the joker in it; friends sit together like a set of one number.
@@ -44,6 +45,7 @@ export default function GurHome() {
   const { profile } = useAccount();
   // The guided first game, offered until it is played or skipped (never to someone who has played here).
   const guided = useOfferGuided('gur');
+  const held = useHeldSeat(online);
 
   // Three in a row where they fit; two and one below on an upright phone; one under the other
   // on a very narrow screen.
@@ -77,6 +79,18 @@ export default function GurHome() {
         </Text>
         <Text style={styles.subtitle}>{t.home.tagline}</Text>
       </View>
+
+      {/* As in Pishpirik: a seat still held at a table is offered, never forced on anyone. */}
+      {held && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/lobby')}
+          style={({ pressed }) => [styles.rejoin, pressed && styles.pressed]}
+          testID="rejoin"
+        >
+          <Text style={styles.rejoinText}>{t.friendsScreen.goBack}</Text>
+        </Pressable>
+      )}
 
       {guided && (
         <GuidedOffer
@@ -183,6 +197,9 @@ const styles = StyleSheet.create({
   cardsTwo: { flexWrap: 'wrap', rowGap: 18 },
   cardsStacked: { flexDirection: 'column', alignItems: 'center' },
   note: { fontSize: 13, color: colors.textMuted, textAlign: 'center', maxWidth: 340 },
+  rejoin: { ...brassButton, paddingVertical: 12, paddingHorizontal: 28, borderRadius: 24 },
+  rejoinText: { color: '#2A1A08', fontSize: 16, fontWeight: '900' },
+  pressed: { opacity: 0.85 },
   footer: { alignItems: 'center', gap: 6, marginTop: 'auto', maxWidth: 360 },
   about: { fontSize: 13, color: colors.textMuted, textAlign: 'center' },
   links: { flexDirection: 'row', gap: 8, alignItems: 'center' },

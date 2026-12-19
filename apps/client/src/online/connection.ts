@@ -150,6 +150,22 @@ export class Connection {
     return this.readSession() !== null;
   }
 
+  /**
+   * Whether the seat saved from an earlier visit is still held for you and its game still on,
+   * asked without sitting you down at it: 'held' (offer the way back), 'gone' (the seat went, or
+   * its game is over: forgotten here), or 'unknown' (no answer: offer the way back anyway).
+   */
+  async peekSaved(): Promise<'held' | 'gone' | 'unknown'> {
+    const session = this.readSession();
+    if (!session) return 'gone';
+    const answer = await this.request<{ held: boolean; over: boolean }>('peek', session);
+    if (!answer.ok) return 'unknown';
+    if (answer.held && !answer.over) return 'held';
+    // Forgotten only while it is still the saved seat and you are not at that table now.
+    if (this.readSession()?.memberId === session.memberId && !this.snapshot.lobby) this.store.set(SESSION_KEY, null);
+    return 'gone';
+  }
+
   // ---------- lobbies ----------
 
   async create(name: string, settings?: Partial<LobbySettings>): Promise<Ack<{ code: string }>> {
@@ -474,6 +490,23 @@ export class PishpirikConnection {
 
   hasSavedSession(): boolean {
     return this.readSession() !== null;
+  }
+
+  /**
+   * Whether the seat saved from an earlier visit is still held for you and its game still on,
+   * asked without sitting you down at it: 'held' (offer the way back), 'gone' (the seat went, or
+   * its game is over: forgotten here), or 'unknown' (no answer: offer the way back anyway).
+   */
+  async peekSaved(): Promise<'held' | 'gone' | 'unknown'> {
+    const session = this.readSession();
+    if (!session) return 'gone';
+    const answer = await this.request<{ held: boolean; over: boolean }>('peek', session);
+    if (!answer.ok) return 'unknown';
+    if (answer.held && !answer.over) return 'held';
+    // Forgotten only while it is still the saved seat and you are not at that table now.
+    if (this.readSession()?.memberId === session.memberId && !this.snapshot.lobby)
+      this.store.set(PISHPIRIK_SESSION_KEY, null);
+    return 'gone';
   }
 
   async create(name: string, settings?: Partial<PishpirikLobbySettings>): Promise<Ack<{ code: string }>> {

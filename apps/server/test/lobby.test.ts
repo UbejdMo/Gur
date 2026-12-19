@@ -587,6 +587,7 @@ describe('rounds and the end of the match', () => {
   it('after the match everyone may ask for a rematch: 1/2, and the last one starts a new match with the same options', () => {
     const { lobby, ids, chat } = overMatch(['Ana', 'Ben']);
     const [ana, ben] = ids as [string, string];
+    expect(lobby.over).toBe(true);
     expect(lobby.stateFor(ben).rematch).toEqual([]);
     // Ben asks first (not only the leader may); asking twice counts once
     lobby.rematch(ben);
@@ -596,6 +597,7 @@ describe('rounds and the end of the match', () => {
     expect(asked.game!.status).toBe('matchOver');
     lobby.rematch(ana);
     const again = lobby.stateFor(ana);
+    expect(lobby.over).toBe(false);
     expect(again.game!.status).toBe('playing');
     expect(again.game!.round.number).toBe(1);
     expect(again.game!.settings).toMatchObject({ rounds: 1 });
