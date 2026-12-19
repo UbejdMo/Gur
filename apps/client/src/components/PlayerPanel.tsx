@@ -23,6 +23,8 @@ type Props = {
   small?: boolean;
   /** One line only, for a phone held sideways inside a browser, where height is very short. */
   tiny?: boolean;
+  /** No width of its own: it takes the room it is given, its words cut short with an ellipsis. */
+  fit?: boolean;
   /** What they just said at the table, popping up over the panel for a few seconds. */
   speech?: { id: number; text: string } | null;
   /** The bubble goes below the panel (players along the top of the screen). */
@@ -56,10 +58,11 @@ export function PlayerPanel({
   isTurn,
   you,
   secondsLeft,
-  totalSeconds = 15,
+  totalSeconds = 20,
   compact,
   small,
   tiny,
+  fit,
   speech,
   speechBelow,
   look,
@@ -79,6 +82,7 @@ export function PlayerPanel({
         compact && styles.compact,
         small && styles.small,
         tiny && styles.tiny,
+        fit && styles.fit,
         isTurn && styles.turn,
       ]}
       testID={you ? 'seat-you' : 'seat'}
@@ -157,6 +161,7 @@ const styles = StyleSheet.create({
   compact: { flexDirection: 'column', gap: 4, padding: 6, minWidth: 0, flex: 1 },
   small: { padding: 6, gap: 8, minWidth: 130 },
   tiny: { padding: 3, gap: 6, minWidth: 124, borderRadius: 10 },
+  fit: { minWidth: 0 },
   turn: {
     borderColor: colors.accentLight,
     boxShadow: `0px 0px 0px 1px ${colors.accent}, 0px 0px 18px rgba(226, 190, 106, 0.45), ${shadow.plaque}`,
@@ -182,7 +187,8 @@ const styles = StyleSheet.create({
   nameTiny: { fontSize: 12 },
   detailTiny: { fontSize: 10 },
   timerTiny: { position: 'absolute', left: 0, right: 0, bottom: -5, width: 'auto', height: 3, marginTop: 0 },
-  info: { gap: 2, alignItems: 'flex-start', flexShrink: 1 },
+  // Long words give way (an ellipsis) when the panel is squeezed, rather than spilling out of it.
+  info: { gap: 2, alignItems: 'flex-start', flexShrink: 1, minWidth: 0 },
   name: { color: colors.text, fontWeight: '700', fontSize: 15, fontFamily: serif },
   detail: { color: colors.accentLight, fontSize: 12, fontWeight: '600', letterSpacing: 0.2 },
   timerTrack: {

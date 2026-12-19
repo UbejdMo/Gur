@@ -47,6 +47,8 @@ export default function GurLearn() {
     middle: words.middle,
     arrangeFirst: words.arrangeFirst(name(GUIDED.blueEight)),
     closeWith: words.closeWith(name(g.loose)),
+    putOnMiddle: words.putOnMiddle(name(g.loose)),
+    middleCloses: words.middleCloses,
     wait: words.wait,
   };
   const intro = g.step === 'welcome' || g.step === 'groups' || g.step === 'joker';

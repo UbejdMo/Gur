@@ -290,19 +290,23 @@ describe('playing', () => {
 });
 
 describe('the clock', () => {
-  it('gives a player 20 seconds, then plays the timeout move for them', () => {
+  it('gives each player 30 seconds for their first turn of the round and 20 after that, then plays the timeout move', () => {
     const { lobby, ids } = startedGame();
     const first = lobby.stateFor(ids[0]!).game!.round.current;
     const started = Date.now();
-    expect(lobby.stateFor(ids[0]!).turnEndsAt).toBe(started + 20_000);
-    vi.advanceTimersByTime(19_900);
+    expect(lobby.stateFor(ids[0]!).turnEndsAt).toBe(started + 30_000);
+    vi.advanceTimersByTime(29_900);
     expect(lobby.stateFor(ids[0]!).game!.round.current).toBe(first);
     vi.advanceTimersByTime(200);
     const round = lobby.stateFor(ids[0]!).game!.round;
     expect(round.current).toBe(1 - first);
     expect(round.lastDiscard?.by).toBe(first);
-    // the next player gets a fresh 20 seconds, counted from the moment the turn passed
-    expect(lobby.stateFor(ids[0]!).turnEndsAt).toBe(started + 40_000);
+    // the other player's first turn: 30 seconds too, counted from the moment the turn passed
+    expect(lobby.stateFor(ids[0]!).turnEndsAt).toBe(started + 60_000);
+    vi.advanceTimersByTime(29_900);
+    // then the first player's second turn: 20 seconds
+    expect(lobby.stateFor(ids[0]!).game!.round.current).toBe(first);
+    expect(lobby.stateFor(ids[0]!).turnEndsAt).toBe(started + 80_000);
   });
 
   it('drawing or moving tiles does not buy more time', () => {
@@ -316,7 +320,10 @@ describe('the clock', () => {
     const rack = lobby.stateFor(id).game!.players[seat]!.groups!.flat();
     lobby.act(id, { type: 'arrange', groups: [rack] });
     expect(lobby.stateFor(id).turnEndsAt).toBe(ends);
-    vi.advanceTimersByTime(15_100);
+    // their first turn of the round: 30 seconds in all
+    vi.advanceTimersByTime(24_800);
+    expect(lobby.stateFor(id).game!.round.current).toBe(seat);
+    vi.advanceTimersByTime(300);
     expect(lobby.stateFor(id).game!.round.current).toBe(1 - seat);
   });
 
@@ -346,8 +353,8 @@ describe('dropping out', () => {
     vi.advanceTimersByTime(60_000);
     expect(lobby.emptyFor()).toBe(60_000);
     expect(lobby.abandoned).toBe(false);
-    // the game went on by timeout moves meanwhile (three 20-second turns in a minute)
-    expect(lobby.stateFor(ana).game!.round.turn).toBe(3);
+    // the game went on by timeout moves meanwhile (the two 30-second first turns in a minute)
+    expect(lobby.stateFor(ana).game!.round.turn).toBe(2);
     lobby.setConnected(ben, true);
     lobby.setConnected(ben, true);
     expect(lobby.emptyFor()).toBe(0);
@@ -468,12 +475,12 @@ describe('dropping out', () => {
     lobby.setConnected(ana, false);
     lobby.setConnected(ben, false);
     const first = lobby.stateFor(ana).game!.round.turn;
-    vi.advanceTimersByTime(19_000);
+    vi.advanceTimersByTime(29_000);
     expect(lobby.stateFor(ana).game!.round.turn).toBe(first);
     vi.advanceTimersByTime(1_100);
     expect(lobby.stateFor(ana).game!.round.turn).toBe(first + 1);
     // and the next turn has the full clock too
-    vi.advanceTimersByTime(18_000);
+    vi.advanceTimersByTime(28_000);
     expect(lobby.stateFor(ana).game!.round.turn).toBe(first + 1);
   });
 

@@ -1,9 +1,10 @@
 import { useMemo, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ComponentRef, ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import type { LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { tileId } from '@gur/engine';
+import { tileId, turnSeconds } from '@gur/engine';
+import type { TileId } from '@gur/engine';
 import { DiscardRow } from './DiscardRow';
 import { FullscreenButton } from './FullscreenButton';
 import { CloseIcon } from './icons';
@@ -14,7 +15,7 @@ import type { RackHandle } from './Rack';
 import { Tile } from './Tile';
 import { VibrateButton } from './VibrateButton';
 import { SIDEWAYS_RACK_COLS, discardRowWidth, feltLayout, sidewaysRack } from '@/game/feltLayout';
-import { seatsAround } from '@/game/tableModel';
+import { MIDDLE_REACH, seatsAround, within } from '@/game/tableModel';
 import { vibration } from '@/hooks/vibration';
 import { useTurnBuzz } from '@/hooks/useTurnBuzz';
 import type { TableModel } from '@/game/tableModel';
@@ -55,6 +56,10 @@ type Props = {
  * tiles in front of you are the ones you were offered. The newest discard and the top of
  * the middle can be tapped, or dragged onto the rack to land exactly where you want them.
  *
+ * A tile dragged up off the rack is thrown away wherever it is let go, except on the middle:
+ * laid there, the 15th tile closes. So a player whose rack closes can still throw a tile and
+ * play on (to wait for a double, say).
+ *
  * Buttons here are never given `disabled`: a button that disables itself in the middle of its
  * own press leaves the web responder stuck, which stops the next drag. They ignore presses
  * that aren't allowed instead, and still report "disabled" to screen readers.
@@ -93,8 +98,19 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
   const [lifted, setLifted] = useState(false);
   const [feltSize, setFeltSize] = useState<{ width: number; height: number } | null>(null);
   const rackRef = useRef<RackHandle>(null);
+  const middleRef = useRef<ComponentRef<typeof View>>(null);
   const [leaving, setLeaving] = useState(false);
-  const { drawMiddle, takeDiscard, takeIndicator } = p;
+  const { drawMiddle, takeDiscard, takeIndicator, dropUp: playUp } = p;
+  // A tile dragged up off the rack: let go on the middle it closes, anywhere else it is thrown away.
+  // The same function from render to render, as the rack's drag handling needs.
+  const dropUp = useMemo(
+    () => (tile: TileId, at: { x: number; y: number }) => {
+      const middle = middleRef.current;
+      if (!middle) return playUp(tile, false);
+      middle.measureInWindow((x, y, w, h) => playUp(tile, within(at, { x, y, w, h }, MIDDLE_REACH)));
+    },
+    [playUp],
+  );
   // A tile let go over the rack lands on that slot; let go anywhere else, it goes back.
   const dropOnRack = useMemo(
     () => ({
@@ -139,7 +155,7 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
   const sideMin = tight ? 118 : short ? 140 : 190;
   const sideways = sidewaysRack(contentWidth - 2 * (sideMin + 8), rackMaxSlot, RACK_PAD);
 
-  const panel = (seat: number | null, compact = false) =>
+  const panel = (seat: number | null, compact = false, fit = false) =>
     seat === null ? null : (
       <PlayerPanel
         key={seat}
@@ -150,9 +166,11 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
         points={view.players[seat]!.total}
         isTurn={playing && round.current === seat}
         you={seat === YOU}
-        // The clock is shown on whoever it is running for.
+        // The clock is shown on whoever it is running for, out of the whole turn (30 s for a first turn).
         secondsLeft={playing && round.current === seat ? p.secondsLeft : undefined}
+        totalSeconds={turnSeconds(view)}
         compact={compact}
+        fit={fit}
         small={wide && !short}
         tiny={wide && short}
         speech={speech?.[seat] ?? null}
@@ -196,6 +214,8 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
       tileWidth={feltTile}
       maxStacks={sizes.stacks}
       dense={tight}
+      closeHere={p.canClose}
+      ref={middleRef}
     />
   );
 
@@ -397,7 +417,7 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
       onSelect={p.select}
       onMoveSelected={p.moveSelected}
       onDrop={p.drop}
-      onDropUp={p.dropUp}
+      onDropUp={dropUp}
       maxSlot={wide ? sideways.slot : rackMaxSlot}
       maxCols={wide ? SIDEWAYS_RACK_COLS : undefined}
       onResize={p.resize}
@@ -466,7 +486,7 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
           {onTable(felt)}
           {statusPanel}
           <View style={styles.statusRow}>
-            <View style={styles.youCell}>{panel(YOU)}</View>
+            <View style={styles.youCell}>{panel(YOU, false, true)}</View>
             {controls}
           </View>
           {rack}
@@ -634,7 +654,8 @@ const styles = StyleSheet.create({
   rackSideEnd: { justifyContent: 'center' },
   narrowContent: { flex: 1, padding: 10, gap: 10 },
   panelRow: { flexDirection: 'row', gap: 8, zIndex: 5 },
-  youCell: { flex: 1 },
+  // Your panel gives way to the buttons (Close makes the row fuller) rather than lying under them.
+  youCell: { flex: 1, minWidth: 0 },
   // The table, leaning back from its front edge.
   table3d: { transformOrigin: '50% 60%' },
   tableWide: { flex: 1, minHeight: 0 },

@@ -98,7 +98,7 @@ export function usePracticeGame({
       moveSelected: (slot: number) => dispatch({ type: 'moveSelected', slot }),
       drop: (tile: TileId, slot: number, side?: Side) => dispatch({ type: 'drop', tile, slot, side }),
       resize: (cols: number) => dispatch({ type: 'resize', cols }),
-      dropUp: (tile: TileId) => dispatch({ type: 'dropUp', tile }),
+      dropUp: (tile: TileId, onMiddle?: boolean) => dispatch({ type: 'dropUp', tile, onMiddle }),
       drawMiddle: (at?: Place) => dispatch({ type: 'drawMiddle', at }),
       takeDiscard: (at?: Place) => dispatch({ type: 'takeDiscard', at }),
       takeIndicator: (at?: Place) => dispatch({ type: 'takeIndicator', at }),

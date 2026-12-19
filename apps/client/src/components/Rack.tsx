@@ -37,8 +37,8 @@ type Props = {
   onMoveSelected: (slot: number) => void;
   /** A tile was dropped on a slot; `side` is the half of the slot it landed on. */
   onDrop: (tile: TileId, slot: number, side: Side) => void;
-  /** A tile was dragged up off the rack, towards the discard pile. */
-  onDropUp: (tile: TileId) => void;
+  /** A tile was dragged up off the rack and let go at this point on the screen (to discard, or on the middle to close). */
+  onDropUp: (tile: TileId, at: { x: number; y: number }) => void;
   /** Largest slot width in points, so the rack fits the screen's height too. */
   maxSlot?: number;
   /** The most columns the rack may have, however wide it is. */
@@ -59,7 +59,8 @@ export type RackHandle = {
 /**
  * Your two-row rack, as wide as the screen: every part of it takes tiles. Drag a tile to any
  * slot; dropped on another tile it slides in beside it (left or right half) and the others
- * move along. Drag it up off the rack to discard it. You can also tap a tile, then tap a slot.
+ * move along. Drag it up off the rack to discard it, or onto the middle to close with it. You
+ * can also tap a tile, then tap a slot.
  * Tiles side by side form a group; a green bar under a group means it is a meld, which is
  * what a close needs.
  */
@@ -155,7 +156,7 @@ export function Rack({
         reset();
         if (!from) return;
         const target = dropTarget(from.slot, g.moveX - from.x, g.moveY - from.y, slot, rowStride, cols);
-        if (target === 'up') onDropUp(from.tile);
+        if (target === 'up') onDropUp(from.tile, { x: g.moveX, y: g.moveY });
         else if (target !== null && target.slot !== from.slot) onDrop(from.tile, target.slot, target.side);
       },
       onPanResponderTerminate: reset,

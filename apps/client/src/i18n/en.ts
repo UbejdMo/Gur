@@ -268,12 +268,15 @@ export const en = {
       arrange: (tile: string, a: string, b: string) =>
         `You drew the ${tile}. Drag it next to your ${a} and ${b}: together they make a run.`,
       close: (tile: string) =>
-        `Every tile but the ${tile} is in a group: you can close! Drag the ${tile} up off your rack, or press Close.`,
+        `Every tile but the ${tile} is in a group: you can close! Put the ${tile} on the middle, on the face-down tiles, or press Close.`,
       done: 'You closed and won the round: -10 points for you. Bot 1 counts the tiles it could not connect against itself. A game has several rounds, and the fewest points wins. Now you know how to play!',
       keep: 'Keep that tile: it belongs to a group. Discard a tile that fits nowhere.',
       middle: 'In the guided game, draw from the middle.',
       arrangeFirst: (tile: string) => `First drag the ${tile} next to its run.`,
-      closeWith: (tile: string) => `Close with the ${tile}: drag it up off your rack, or press Close.`,
+      closeWith: (tile: string) => `Close with the ${tile}: put it on the middle, or press Close.`,
+      putOnMiddle: (tile: string) =>
+        `To close, put the ${tile} on the middle. Dropped anywhere else, it would only be thrown away.`,
+      middleCloses: 'The middle is for closing. To throw a tile away, drop it anywhere else on the table.',
       wait: 'Wait for your turn.',
     },
     pishpirik: {
@@ -443,7 +446,8 @@ export const en = {
     roundOver: 'Round over',
     playing: (name: string) => `${name} is playing…`,
     yourTurn: 'Your turn: draw from the middle or take the last discard (tap or drag)',
-    canClose: 'You can close! Drag your extra tile up, or press Close',
+    canClose: 'You can close! Put your extra tile on the middle, or press Close',
+    closeHere: 'Close here',
     tookIndicator: 'You took the indicator: connect your tiles on the rack, then close',
     dragToDiscard: 'Drag a tile up off your rack to discard it',
     discardOrMove: 'Discard it, or tap a slot to move it there',
@@ -745,14 +749,16 @@ export const en = {
         'Only that newest tile can be taken, and only right away: once you have drawn from the middle, it is gone for good.',
         'Thrown tiles stay on the table, in front of the player they were left for.',
         'Drag tiles on your rack: tiles side by side make a group. A tile dropped on another slides in beside it.',
+        'A turn lasts 20 seconds. Everyone’s first turn of a round lasts 30, to sort the tiles they were dealt.',
       ],
     },
     close: {
       title: 'Closing',
       body: [
-        'With 15 tiles in hand, if the other 14 all lie in melds on your rack, throw the 15th: you close and win the round. The app shows Close only then.',
+        'With 15 tiles in hand, if the other 14 all lie in melds on your rack, put the 15th on the middle: you close and win the round. The app shows Close only then. Thrown anywhere else, it is an ordinary throw, and the round goes on.',
       ],
       bullets: [
+        'You do not have to close as soon as you can: you may play on, for instance to close later by throwing a real joker (a double, -20).',
         'How the rack is laid out decides: every group on it must be a meld. Tiles that could make a meld but lie apart do not close.',
         'Seven pairs (7 pairs of identical tiles) also close, however they are placed.',
         'Mosaic (1 to 13, then 1, the colours changing from tile to tile) closes too, only with 12-13-1.',
@@ -796,7 +802,7 @@ export const en = {
       aceHigh: '12-13-1: only when the table chose it.',
       wrap: '13-1-2: never.',
       take: 'The player before you threw a blue 6: you can take it, it makes your run.',
-      closeOk: 'Every group is a meld: throw the 15th tile to close.',
+      closeOk: 'Every group is a meld: put the 15th tile on the middle to close.',
       closeNo: 'One group is not a meld (the colours are mixed): not yet.',
       pairs: 'Seven pairs close too, however they are placed.',
     },

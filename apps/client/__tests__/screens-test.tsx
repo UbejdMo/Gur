@@ -161,8 +161,12 @@ describe('Table', () => {
 
   it('offers Close as soon as the rack shows a closing hand', async () => {
     await renderTable(practiceGame({ you: READY }));
-    expect(screen.getByTestId('status')).toHaveTextContent('You can close! Drag your extra tile up, or press Close');
+    expect(screen.getByTestId('status')).toHaveTextContent(
+      'You can close! Put your extra tile on the middle, or press Close',
+    );
     expect(screen.getByRole('button', { name: 'Close' })).toBeOnTheScreen();
+    // the middle glows and says so: the closing tile is laid there
+    expect(screen.getByTestId('close-here')).toHaveTextContent('Close here');
   });
 
   it('hides Close while tiles that could close are not connected on the rack', async () => {
@@ -170,6 +174,7 @@ describe('Table', () => {
     await renderTable();
     expect(screen.getByTestId('status')).toHaveTextContent('Drag a tile up off your rack to discard it');
     expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+    expect(screen.queryByTestId('close-here')).toBeNull();
   });
 
   it('tells you to discard when the hand is not complete, and shows no Close button', async () => {

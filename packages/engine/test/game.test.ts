@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  FIRST_TURN_SECONDS,
   RuleError,
   TILE_COUNT,
+  TURN_SECONDS,
   acceptRestart,
   arrange,
   canTakeIndicator,
@@ -11,6 +13,7 @@ import {
   discard,
   draw,
   handOf,
+  nextRound,
   nextRoundWithDeal,
   randomDeal,
   seededRng,
@@ -62,10 +65,34 @@ describe('dealing', () => {
     }
   });
 
-  it('gives 20 seconds for every turn, including the first', () => {
-    const g = closingGame('R12', 'R4b');
-    expect(turnSeconds(g)).toBe(20);
-    expect(turnSeconds(discard(g, 0, t('R4b')))).toBe(20);
+  it("gives each player's first turn of a round 30 seconds, to sort their tiles, and every later turn 20", () => {
+    expect(FIRST_TURN_SECONDS).toBe(30);
+    expect(TURN_SECONDS).toBe(20);
+    for (const n of [2, 3, 4]) {
+      let g = createGame(SETTINGS, ['a', 'b', 'c', 'd'].slice(0, n), seededRng(n));
+      const seen: number[] = [];
+      // Three times round the table: the first time round is 30 a turn, then 20.
+      for (let turn = 0; turn < 3 * n && g.status === 'playing'; turn++) {
+        seen.push(turnSeconds(g));
+        // drawing does not change the time of the turn
+        if (g.round.phase === 'draw') {
+          g = draw(g, g.round.current, 'middle');
+          expect(turnSeconds(g)).toBe(seen.at(-1));
+        }
+        g = discard(g, g.round.current, handOf(g.players[g.round.current]!)[0]!);
+      }
+      expect(seen).toEqual([...Array(n).fill(30), ...Array(2 * n).fill(20)]);
+    }
+  });
+
+  it('starts the 30-second turns again in the next round', () => {
+    const g = closingGame('R12', 'R4b', { aceHigh: true, rounds: 3 });
+    expect(turnSeconds(g)).toBe(30);
+    const after = close(g, 0, t('R4b'));
+    expect(after.status).toBe('roundOver');
+    const next = nextRound(after, seededRng(3));
+    expect(next.round.turn).toBe(0);
+    expect(turnSeconds(next)).toBe(30);
   });
 });
 

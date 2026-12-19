@@ -28,14 +28,15 @@ export function useGuidedGur(botDelayMs: number = GUIDED_BOT_MS) {
 
   const guarded = useMemo(() => {
     const refuse = (why: GuidedRefusal) => setRefusal({ why, step: live.current.step });
-    const play = (tile: TileId, act: (tile: TileId) => void) => {
+    const play = (tile: TileId, act: (tile: TileId) => void, onMiddle = false) => {
       const { step, p } = live.current;
-      const why = playRefusal(step, tile, p.canCloseWith);
+      const why = playRefusal(step, tile, p.canCloseWith, onMiddle);
       if (why) refuse(why);
       else act(tile);
     };
     return {
-      dropUp: (tile: TileId) => play(tile, live.current.p.dropUp),
+      dropUp: (tile: TileId, onMiddle?: boolean) =>
+        play(tile, (played) => live.current.p.dropUp(played, onMiddle), onMiddle),
       discard: (tile?: TileId) => {
         const played = tile ?? live.current.p.selected;
         if (played !== null) play(played, live.current.p.discard);

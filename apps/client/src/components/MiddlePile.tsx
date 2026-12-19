@@ -1,3 +1,4 @@
+import type { ComponentRef, Ref } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { TileId } from '@gur/engine';
 import { DragSource } from './DragSource';
@@ -26,6 +27,10 @@ type Props = {
   maxStacks?: number;
   /** Less padding, for very short screens. */
   dense?: boolean;
+  /** Your rack closes: the tile laid on the middle is how a close is made, so it glows to say so. */
+  closeHere?: boolean;
+  /** The middle as it lies on the screen, for telling a tile let go on it from one thrown away. */
+  ref?: Ref<ComponentRef<typeof View>>;
 };
 
 /**
@@ -35,6 +40,9 @@ type Props = {
  * The indicator itself can be taken too, by tapping or dragging it, but only when it is the
  * tile that completes your hand: you then have to close on that turn. The table gives no sign
  * of when that is; spotting it is part of the game.
+ *
+ * A close is made here too: the 15th tile, let go on the middle, closes. While your rack closes
+ * the middle glows green and says so.
  */
 export function MiddlePile({
   count,
@@ -49,6 +57,8 @@ export function MiddlePile({
   tileWidth,
   maxStacks = 8,
   dense = false,
+  closeHere = false,
+  ref,
 }: Props) {
   const t = useT();
   const stacks = Math.max(1, Math.min(maxStacks, Math.ceil(count / 6)));
@@ -63,14 +73,14 @@ export function MiddlePile({
     borderWidth: pal.ring ?? 1,
   };
   return (
-    <View style={[styles.wrap, dense && styles.wrapDense]}>
+    <View ref={ref} style={[styles.wrap, dense && styles.wrapDense]} testID="middle">
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t.table.middle(count)}
         accessibilityState={{ disabled: !canDraw }}
         testID="draw-middle"
         onPress={() => canDraw && onDraw()}
-        style={[styles.row, dense && styles.rowDense, canDraw && styles.active]}
+        style={[styles.row, dense && styles.rowDense, canDraw && styles.active, closeHere && styles.closing]}
       >
         {Array.from({ length: stacks }, (_, i) => {
           const stack = (
@@ -104,10 +114,16 @@ export function MiddlePile({
           )}
         </View>
       </Pressable>
-      <Text style={[styles.count, dense && styles.countDense]}>
-        <Text testID="middle-count">{count}</Text>
-        {t.table.inTheMiddle}
-      </Text>
+      {closeHere ? (
+        <Text style={[styles.count, styles.closeHere, dense && styles.countDense]} testID="close-here">
+          {t.table.closeHere}
+        </Text>
+      ) : (
+        <Text style={[styles.count, dense && styles.countDense]}>
+          <Text testID="middle-count">{count}</Text>
+          {t.table.inTheMiddle}
+        </Text>
+      )}
     </View>
   );
 }
@@ -128,6 +144,9 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   active: { borderColor: colors.accentLight, boxShadow: '0px 0px 16px rgba(243, 218, 156, 0.4)' },
+  // The close button's green: lay the 15th tile here.
+  closing: { borderColor: colors.meld, boxShadow: '0px 0px 18px rgba(127, 224, 162, 0.55)' },
+  closeHere: { color: colors.meld },
   stack: { marginRight: -2 },
   layer: {
     position: 'absolute',

@@ -98,7 +98,8 @@ export interface Game {
 }
 
 export const HAND_SIZE = 14;
-export const FIRST_TURN_SECONDS = 20;
+/** Every player's first turn of a round: time to sort the 14 tiles just dealt. */
+export const FIRST_TURN_SECONDS = 30;
 export const TURN_SECONDS = 20;
 export const CLOSE_SCORE = -10;
 export const DOUBLE_CLOSE_SCORE = -20;
@@ -422,9 +423,12 @@ export function autoDiscardTile(game: Game, seat: number): TileId {
   return new HandAnalysis(handOf(game.players[seat]!), game.round.joker, game.settings.aceHigh).bestDiscard();
 }
 
-/** Seconds allowed for the current turn: 15 for every turn, including the first. */
-export function turnSeconds(game: Game): number {
-  return game.round.firstDiscardDone ? TURN_SECONDS : FIRST_TURN_SECONDS;
+/**
+ * Seconds allowed for the current turn: 30 for each player's first turn of a round (the first
+ * time round the table, to sort the tiles just dealt), then 20.
+ */
+export function turnSeconds(game: { round: { turn: number }; players: readonly unknown[] }): number {
+  return game.round.turn < game.players.length ? FIRST_TURN_SECONDS : TURN_SECONDS;
 }
 
 /** Starts the next round. The first player moves one place counter-clockwise. */
