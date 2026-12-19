@@ -453,15 +453,37 @@ describe('a public Pishpirik table ("Play online")', () => {
   const open = (config: Partial<PishpirikLobbyConfig> = {}) =>
     makeLobby({ open: true, matchWaitMs: 30_000, ...config });
 
-  it('has no host, takes no options, and nobody starts it', () => {
+  it('has no host, takes no options, and a player alone cannot ask to start', () => {
     const { lobby } = open();
     const ana = lobby.join('Ana');
     const state = lobby.stateFor(ana);
     expect(state.kind).toBe('public');
     expect(state.members[0]!.host).toBe(false);
-    for (const run of [() => lobby.setSettings(ana, { target: 151 }), () => lobby.start(ana), () => lobby.next(ana)]) {
+    expect(state.startVotes).toEqual([]);
+    for (const run of [() => lobby.setSettings(ana, { target: 151 }), () => lobby.next(ana)]) {
       expect(refusal(run)).toBe('This table starts by itself');
     }
+    expect(refusal(() => lobby.start(ana))).toBe('Wait until somebody else sits down');
+  });
+
+  it('as in Gur, the players there start sooner: each asks (1/3, 2/3), and the last one starts it', () => {
+    const { lobby } = open();
+    const [ana, ben, cen] = ['Ana', 'Ben', 'Cen'].map((n) => lobby.join(n)) as [string, string, string];
+    const chat = (id: string) => lobby.stateFor(id).members[lobby.stateFor(id).you]!.chatId;
+    lobby.start(ana);
+    lobby.start(ana);
+    expect(lobby.stateFor(cen)).toMatchObject({ game: null, startVotes: [chat(ana)] });
+    lobby.start(ben);
+    expect(lobby.stateFor(cen).startVotes).toEqual([chat(ana), chat(ben)]);
+    // the one who has not asked goes: everyone left has asked, and the two play 1v1
+    lobby.leave(cen);
+    const state = lobby.stateFor(ana);
+    expect(state.game!.settings.mode).toBe('1v1');
+    expect(state).toMatchObject({ startsAt: null, startVotes: [] });
+    expect(refusal(() => lobby.start(ben))).toBe('This game has already started');
+    // a friends table has no votes: its host starts it
+    const friends = makeLobby().lobby;
+    expect(friends.stateFor(friends.join('Ana')).startVotes).toBeUndefined();
   });
 
   it('a player alone waits with no clock; with two the clock runs, and they play 1v1 when it is up', () => {

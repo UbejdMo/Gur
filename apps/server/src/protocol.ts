@@ -114,6 +114,12 @@ export interface LobbyState {
    * alone: the clock starts when somebody else comes.
    */
   startsAt: number | null;
+  /**
+   * A public table that is waiting: the `chatId`s of the players who asked to start now. Once
+   * everyone there has asked (two at least), the game starts without waiting out the clock.
+   * Missing for a friends lobby, and from an older server.
+   */
+  startVotes?: string[];
   /** Your place in `members`. In a game it is also your seat. */
   you: number;
   members: MemberView[];
@@ -178,7 +184,10 @@ export interface ClientToServerEvents {
   equip: (request: { theme: string }, reply: Reply) => void;
   /** Host only, before the game starts. */
   settings: (request: Partial<LobbySettings>, reply: Reply) => void;
-  /** Host only. */
+  /**
+   * A friends lobby: the leader starts the game. A public table: asks to start now (see
+   * `startVotes`); it starts once everyone there has asked.
+   */
   start: (reply: Reply) => void;
   action: (action: GameAction, reply: Reply) => void;
   /** Host only: start the next round now, or go back to the lobby once the match is over. */

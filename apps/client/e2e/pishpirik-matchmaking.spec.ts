@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { expect, test } from '@playwright/test';
 import type { Browser, Page } from '@playwright/test';
+import { ownGameServer } from './helpers';
 
 // Pishpirik's "Play online", like Gur's (e2e/online.spec.ts): strangers are matched on the
 // server, so these tests get a game server of their own (one per worker), and a public table
@@ -31,12 +32,16 @@ test.afterAll(() => {
   server?.kill();
 });
 
-/** A guest in a browser of their own, on Pishpirik's online page, pointed at this file's server. */
-async function guest(browser: Browser, contextOptions: Parameters<Browser['newContext']>[0]): Promise<Page> {
+/** A guest in a browser of their own, on Pishpirik's online page, pointed at this file's server (or another one). */
+async function guest(
+  browser: Browser,
+  contextOptions: Parameters<Browser['newContext']>[0],
+  server = url,
+): Promise<Page> {
   const context = await browser.newContext(contextOptions);
   await context.addInitScript((address) => {
     Object.assign(window, { __GUR_SERVER__: address, __GUR_ACCOUNTS__: null });
-  }, url);
+  }, server);
   const page = await context.newPage();
   await page.goto('/pishpirik/online');
   return page;
@@ -130,4 +135,25 @@ test('a game to 121 is only matched with players who chose the same, and the wai
   await expect(ana.getByTestId('pp-member')).toHaveCount(2);
   await expect(ana.getByTestId('pp-member').filter({ hasText: 'Cen' })).toHaveCount(1);
   for (const page of [ana, ben, cen]) await page.context().close();
+});
+
+test('as in Gur, two strangers both press Start now: the game starts without waiting out the clock', async ({
+  browser,
+}, testInfo) => {
+  const slow = await ownGameServer(3600 + testInfo.parallelIndex, 60);
+  try {
+    const ana = await guest(browser, testInfo.project.use, slow.url);
+    const ben = await guest(browser, testInfo.project.use, slow.url);
+    await findPlayers(ana, 'Ana');
+    await findPlayers(ben, 'Ben');
+    await expect(ana.getByTestId('pp-member')).toHaveCount(2);
+    await ana.getByRole('button', { name: 'Start now · 0/2' }).click();
+    await expect(ana.getByRole('button', { name: 'Waiting for the others · 1/2' })).toBeVisible();
+    await ben.getByRole('button', { name: 'Start now · 1/2' }).click();
+    await expect(ana.getByTestId('hand-card')).toHaveCount(4, { timeout: 10_000 });
+    await expect(ben.getByTestId('hand-card')).toHaveCount(4);
+    for (const page of [ana, ben]) await page.context().close();
+  } finally {
+    slow.stop();
+  }
 });

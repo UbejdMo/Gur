@@ -6,6 +6,7 @@ import { Avatar } from './Avatar';
 import { InviteFriends } from './InviteFriends';
 import { TableChat } from './TableChat';
 import type { TableLine } from '@/online/connection';
+import { startVotesAt } from '@/online/startVotes';
 import { useCountdown } from '@/online/useOnlineTable';
 import { avatarColor } from './PlayerPanel';
 import { brassButton, colors, leatherButton, leatherPanel, room, serif } from '@/theme';
@@ -224,13 +225,20 @@ function FriendsLobby({ lobby, onSettings, onStart, onLeave, onInvite, chat, onS
  * with the two or three who are there 30 seconds after the second sat down. A player alone keeps
  * waiting, with no clock.
  */
-function PublicTable({ lobby, onLeave, chat, onSay, onReport, clockOffset = 0 }: Props) {
+function PublicTable({ lobby, onStart, onLeave, chat, onSay, onReport, clockOffset = 0 }: Props) {
   const t = useT();
   const insets = useSafeAreaInsets();
   const screen = useWindowDimensions();
   // A phone on its side: the seats on the left, the choices on the right, all on one screen.
   const low = screen.height < 520 && screen.width > screen.height;
   const left = useCountdown(lobby.startsAt, clockOffset);
+  // With two or three here, they can start sooner: each asks, and the last one starts it.
+  const votes = startVotesAt(lobby);
+  const [error, setError] = useState<string | null>(null);
+  const askToStart = async () => {
+    const answer = await onStart();
+    setError(answer.ok ? null : answer.error);
+  };
 
   return (
     <ScrollView
@@ -298,6 +306,26 @@ function PublicTable({ lobby, onLeave, chat, onSay, onReport, clockOffset = 0 }:
             {t.lobby.friendCanSit} <Text style={styles.codeInline}>{lobby.code}</Text>
           </Text>
 
+          {votes && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: votes.mine }}
+              aria-disabled={votes.mine}
+              onPress={() => !votes.mine && void askToStart()}
+              style={({ pressed }) => [styles.primary, votes.mine && styles.asked, pressed && styles.pressed]}
+              testID="start-now"
+            >
+              <Text style={[styles.primaryText, votes.mine && styles.askedText]}>
+                {votes.mine ? t.lobby.startAsked(votes.asked, votes.here) : t.lobby.startNow(votes.asked, votes.here)}
+              </Text>
+            </Pressable>
+          )}
+          {error && (
+            <Text style={styles.error} testID="lobby-error">
+              {error}
+            </Text>
+          )}
+
           <Pressable accessibilityRole="button" onPress={onLeave} style={styles.secondary}>
             <Text style={styles.secondaryText}>{t.lobby.stopLooking}</Text>
           </Pressable>
@@ -359,6 +387,9 @@ const styles = StyleSheet.create({
   roundTextOn: { color: '#2A2A2A' },
   primary: { paddingVertical: 14, paddingHorizontal: 32, borderRadius: 28, ...brassButton },
   primaryText: { fontSize: 17, fontWeight: '800', color: '#2A2A2A' },
+  // You asked to start: the button rests as leather until the others have asked too.
+  asked: { ...leatherButton },
+  askedText: { color: colors.text },
   secondary: { paddingVertical: 10, paddingHorizontal: 22, borderRadius: 22, ...leatherButton },
   secondaryText: { color: colors.text, fontSize: 15, fontWeight: '700' },
   dim: { opacity: 0.4 },

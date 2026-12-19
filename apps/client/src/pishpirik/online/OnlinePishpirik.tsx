@@ -30,6 +30,7 @@ import { TableChat } from '@/components/TableChat';
 import { useT } from '@/i18n';
 import { pishpirikOnline } from '@/online/connection';
 import type { PishpirikSnapshot } from '@/online/connection';
+import { startVotesAt } from '@/online/startVotes';
 import { Card } from '../Card';
 import { brassButton, ink, leatherButton, material, medallion, serif } from '../look';
 import { Appear, Pop } from '../Motion';
@@ -317,6 +318,7 @@ function PublicWaiting({
   onLeave: () => void;
 }) {
   const pt = usePT();
+  const t = useT();
   const [now, setNow] = useState(() => Date.now() + snapshot.clockOffset);
   useEffect(() => {
     if (lobby.startsAt === null) return;
@@ -324,6 +326,13 @@ function PublicWaiting({
     return () => clearInterval(id);
   }, [lobby.startsAt, snapshot.clockOffset]);
   const seconds = lobby.startsAt === null ? null : Math.max(0, Math.ceil((lobby.startsAt - now) / 1000));
+  // As in Gur: with two or three here, they can start sooner; each asks, and the last one starts it.
+  const votes = startVotesAt(lobby);
+  const [error, setError] = useState<string | null>(null);
+  const askToStart = async () => {
+    const answer = translated(await pishpirikOnline.start());
+    setError(answer.ok ? null : answer.error);
+  };
   return (
     <Room>
       <View style={styles.topRight}>
@@ -382,9 +391,30 @@ function PublicWaiting({
         </Appear>
       </ScrollView>
       <Footer>
-        <Pressable style={[styles.button, leatherButton]} onPress={onLeave} accessibilityRole="button">
-          <Text style={styles.leatherText}>{pt.leaveLobby}</Text>
-        </Pressable>
+        {error && (
+          <Text style={styles.error} accessibilityRole="alert">
+            {error}
+          </Text>
+        )}
+        <View style={styles.footerButtons}>
+          <Pressable style={[styles.button, leatherButton]} onPress={onLeave} accessibilityRole="button">
+            <Text style={styles.leatherText}>{pt.leaveLobby}</Text>
+          </Pressable>
+          {votes && (
+            <Pressable
+              style={[styles.button, votes.mine ? leatherButton : brassButton]}
+              onPress={() => !votes.mine && void askToStart()}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: votes.mine }}
+              aria-disabled={votes.mine}
+              testID="pp-start-now"
+            >
+              <Text style={votes.mine ? styles.leatherText : styles.brassText}>
+                {votes.mine ? t.lobby.startAsked(votes.asked, votes.here) : t.lobby.startNow(votes.asked, votes.here)}
+              </Text>
+            </Pressable>
+          )}
+        </View>
       </Footer>
     </Room>
   );

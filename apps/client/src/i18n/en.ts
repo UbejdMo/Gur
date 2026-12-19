@@ -425,6 +425,8 @@ export const en = {
     oneRound: 'One round',
     friendCanSit: 'A friend can sit at this table: they tap "Play with friends" and type',
     stopLooking: 'Stop looking',
+    startNow: (asked: number, here: number) => `Start now · ${asked}/${here}`,
+    startAsked: (asked: number, here: number) => `Waiting for the others · ${asked}/${here}`,
   },
 
   invite: {

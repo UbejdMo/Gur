@@ -648,6 +648,27 @@ describe('playing online with strangers', () => {
     expect(playing.game!.players).toHaveLength(2);
   });
 
+  it('the players there can start sooner: once both have asked, the game starts without the wait', async () => {
+    const url = await startServer({ lobby: { botDelayMs: [5, 10], matchWaitMs: 60_000 } });
+    const ana = await connect(url);
+    const ben = await connect(url);
+    const found = await find(ana, { name: 'Ana', aceHigh: true });
+    if (!found.ok) throw new Error(found.error);
+    // alone, there is nobody to start with
+    expect(await ask((reply) => ana.socket.emit('start', reply))).toEqual({
+      ok: false,
+      error: 'Wait until somebody else sits down',
+    });
+    await find(ben, { name: 'Ben', aceHigh: true });
+    await until(ana.seen, (s) => s.members.length === 2);
+    expect(await ask((reply) => ben.socket.emit('start', reply))).toEqual({ ok: true });
+    const asked = await until(ana.seen, (s) => s.startVotes?.length === 1);
+    expect(asked.startVotes).toEqual([asked.members[1]!.chatId]);
+    expect(await ask((reply) => ana.socket.emit('start', reply))).toEqual({ ok: true });
+    const playing = await until(ana.seen, (s) => s.game !== null);
+    expect(playing.game!.players).toHaveLength(2);
+  });
+
   it('a player alone is told the wait is over, and Play again finds a new table after the game', async () => {
     const url = await startServer({ lobby: { botDelayMs: [5, 10], matchWaitMs: 200 } });
     const ana = await connect(url);

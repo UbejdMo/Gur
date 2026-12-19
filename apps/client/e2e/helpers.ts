@@ -66,3 +66,32 @@ export function longBuzzes(page: Page): Promise<number> {
     () => (window as unknown as { __vibrations: unknown[] }).__vibrations.filter((pattern) => pattern === 500).length,
   );
 }
+
+/**
+ * A game server of a test's own (`node ../server/dist/index.js`), on `port`, whose public
+ * tables wait `waitSeconds` before they start by themselves. Stop it at the end of the test.
+ */
+export async function ownGameServer(port: number, waitSeconds: number) {
+  const { spawn } = await import('node:child_process');
+  const url = `http://localhost:${port}`;
+  const child = spawn('node', ['../server/dist/index.js'], {
+    env: {
+      ...process.env,
+      PORT: String(port),
+      MATCH_WAIT_SECONDS: String(waitSeconds),
+      SUPABASE_URL: '',
+      SUPABASE_KEY: '',
+    },
+    stdio: 'ignore',
+  });
+  for (let i = 0; i < 100; i++) {
+    try {
+      if ((await fetch(`${url}/health`)).ok) return { url, stop: () => child.kill() };
+    } catch {
+      // not up yet
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  child.kill();
+  throw new Error('The game server for this test did not start');
+}
