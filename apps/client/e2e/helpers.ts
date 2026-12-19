@@ -68,11 +68,22 @@ export function longBuzzes(page: Page): Promise<number> {
 }
 
 /**
- * A game server of a test's own (`node ../server/dist/index.js`), on `port`, whose public
- * tables wait `waitSeconds` before they start by themselves. Stop it at the end of the test.
+ * A game server of a test's own (`node ../server/dist/index.js`), on a port nobody else uses,
+ * whose public tables wait `waitSeconds` before they start by themselves. `stop()` it at the end
+ * of the test: it resolves once the server has gone.
  */
-export async function ownGameServer(port: number, waitSeconds: number) {
+export async function ownGameServer(waitSeconds: number) {
   const { spawn } = await import('node:child_process');
+  const { createServer } = await import('node:net');
+  // A free port, from the system: never one another test's server is still letting go of.
+  const port = await new Promise<number>((resolve, reject) => {
+    const probe = createServer();
+    probe.once('error', reject);
+    probe.listen(0, () => {
+      const address = probe.address();
+      probe.close(() => resolve(typeof address === 'object' && address ? address.port : 0));
+    });
+  });
   const url = `http://localhost:${port}`;
   const child = spawn('node', ['../server/dist/index.js'], {
     env: {
@@ -84,14 +95,19 @@ export async function ownGameServer(port: number, waitSeconds: number) {
     },
     stdio: 'ignore',
   });
+  const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()));
+  const stop = async () => {
+    child.kill();
+    await exited;
+  };
   for (let i = 0; i < 100; i++) {
     try {
-      if ((await fetch(`${url}/health`)).ok) return { url, stop: () => child.kill() };
+      if ((await fetch(`${url}/health`)).ok) return { url, stop };
     } catch {
       // not up yet
     }
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
-  child.kill();
+  await stop();
   throw new Error('The game server for this test did not start');
 }

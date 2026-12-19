@@ -140,7 +140,7 @@ test('a game to 121 is only matched with players who chose the same, and the wai
 test('as in Gur, two strangers both press Start now: the game starts without waiting out the clock', async ({
   browser,
 }, testInfo) => {
-  const slow = await ownGameServer(3600 + testInfo.parallelIndex, 60);
+  const slow = await ownGameServer(60);
   try {
     const ana = await guest(browser, testInfo.project.use, slow.url);
     const ben = await guest(browser, testInfo.project.use, slow.url);
@@ -154,6 +154,6 @@ test('as in Gur, two strangers both press Start now: the game starts without wai
     await expect(ben.getByTestId('hand-card')).toHaveCount(4);
     for (const page of [ana, ben]) await page.context().close();
   } finally {
-    slow.stop();
+    await slow.stop();
   }
 });

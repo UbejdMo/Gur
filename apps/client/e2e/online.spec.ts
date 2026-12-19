@@ -127,7 +127,7 @@ test('two strangers both press Start now: the game starts at once, without waiti
   browser,
 }, testInfo) => {
   // a server whose tables wait a whole minute, so only the two players' Start now can start it
-  const slow = await ownGameServer(3500 + testInfo.parallelIndex, 60);
+  const slow = await ownGameServer(60);
   try {
     const ana = await guest(browser, testInfo.project.use, slow.url);
     const ben = await guest(browser, testInfo.project.use, slow.url);
@@ -146,7 +146,7 @@ test('two strangers both press Start now: the game starts at once, without waiti
     await expect(ben.getByTestId('rack-row')).toHaveCount(2);
     for (const page of [ana, ben]) await page.context().close();
   } finally {
-    slow.stop();
+    await slow.stop();
   }
 });
 
