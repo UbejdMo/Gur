@@ -16,6 +16,7 @@ import type { PishpirikLobbiesConfig } from './lobbies';
 import type { PishpirikLobby } from './lobby';
 import type { PishpirikClientToServerEvents, PishpirikServerToClientEvents, PublicLength } from './protocol';
 import type { GameReport, LookUp, Recorder } from '../rewards';
+import type { Invitations } from '../invites';
 
 export const PISHPIRIK_NAMESPACE = '/pishpirik';
 
@@ -52,6 +53,8 @@ export interface PishpirikServerConfig extends Omit<PishpirikLobbiesConfig, 'onC
   blockPlayer?: (token: string, userId: string) => Promise<void>;
   /** How often abandoned lobbies are cleared out. */
   sweepEveryMs?: number;
+  /** Gur's server's invitations (../invites.ts): friends reach each other on Gur's namespace. Without it nobody can be invited. */
+  invitations?: Invitations;
 }
 
 export interface PishpirikServer {
@@ -61,6 +64,7 @@ export interface PishpirikServer {
 }
 
 const room = (memberId: string) => `member:${memberId}`;
+const ACCOUNT_ID = /^[0-9a-f-]{36}$/i;
 
 /** Opens the `/pishpirik` namespace on the game server's Socket.IO server. */
 export function attachPishpirik(server: Server, config: PishpirikServerConfig = {}): PishpirikServer {
@@ -332,6 +336,24 @@ export function attachPishpirik(server: Server, config: PishpirikServerConfig = 
         if (status !== 'sent') throw new LobbyError('The report could not be sent. Please try again');
         if (request?.alsoBlock && config.blockPlayer)
           await config.blockPlayer(request.token as string, target.account.userId);
+      }),
+    );
+
+    // As in Gur: anyone at a friends table who is signed in invites their friends, before the game.
+    socket.on('invite', (request, reply) =>
+      answer(reply, async () => {
+        const userId = request?.userId;
+        if (typeof userId !== 'string' || !ACCOUNT_ID.test(userId)) throw new LobbyError('That player does not exist');
+        const { lobby, memberId } = seatOf(socket);
+        if (!config.invitations) throw new LobbyError('You can only invite your friends');
+        return config.invitations.send({
+          game: 'pishpirik',
+          code: lobby.code,
+          userId,
+          token: request?.token,
+          identify,
+          check: () => lobby.checkInvite(memberId, userId),
+        });
       }),
     );
 

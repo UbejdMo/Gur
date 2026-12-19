@@ -156,6 +156,16 @@ describe("the app's line to Pishpirik", () => {
     expect(await reported).toEqual({ ok: true });
   });
 
+  it('invites a friend to your table with your sign-in token, as in Gur', async () => {
+    const { connection, sockets } = make(memoryStore(), 'token-ana');
+    const sent = connection.invite('user-ben');
+    await settle();
+    const socket = sockets[0]!;
+    expect(socket.last('invite').payload).toEqual({ userId: 'user-ben', token: 'token-ana' });
+    socket.last('invite').reply({ ok: true, seconds: 10 });
+    expect(await sent).toEqual({ ok: true, seconds: 10 });
+  });
+
   it('keeps the chat in order, without doubles, fresh only when said while you were there', async () => {
     const { connection, sockets } = make();
     void connection.start();

@@ -15,6 +15,7 @@ import { LobbyError, cleanName } from './lobby';
 import type { Lobby, SignedInPlayer } from './lobby';
 import type { Ack, ClientToServerEvents, ServerToClientEvents } from './protocol';
 import { attachPishpirik } from './pishpirik/server';
+import { Invitations, userRoom } from './invites';
 import type { PishpirikServer } from './pishpirik/server';
 import type { GameReport, LookUp, Recorder } from './rewards';
 
@@ -69,8 +70,6 @@ export interface GameServer {
 }
 
 const room = (memberId: string) => `member:${memberId}`;
-/** Every connection of one signed-in player: their open apps, in any tab or on any device. */
-const userRoom = (userId: string) => `user:${userId}`;
 const ACCOUNT_ID = /^[0-9a-f-]{36}$/i;
 export const INVITE_MS = 10_000;
 
@@ -130,9 +129,14 @@ export function createGameServer(config: GameServerConfig = {}): GameServer {
     );
   };
   const lobbies = new Lobbies({ ...config, onChange: send, onReport });
+  const inviteMs = config.inviteMs ?? INVITE_MS;
+  const now = config.now ?? Date.now;
+  /** Invitations into a friend's lobby, Gur's or Pishpirik's (./invites.ts). */
+  const invitations = new Invitations(io as unknown as Server, { areFriends: config.areFriends, inviteMs, now });
   // Pishpirik lives on its own namespace, `/pishpirik`: nothing above or below changes for Gur.
   const pishpirik = attachPishpirik(io as unknown as Server, {
     ...config,
+    invitations,
     takenElsewhere: (code) => {
       try {
         lobbies.find(code);
@@ -170,11 +174,6 @@ export function createGameServer(config: GameServerConfig = {}): GameServer {
     if (!player) throw new LobbyError('Your sign-in has expired. Please sign in again');
     return player;
   };
-
-  const inviteMs = config.inviteMs ?? INVITE_MS;
-  const now = config.now ?? Date.now;
-  /** Invitations still running: lobby code and invited account -> when they run out. */
-  const invites = new Map<string, number>();
 
   /** The lobby and player this connection speaks for. */
   const seatOf = (socket: GameSocket) => {
@@ -399,37 +398,20 @@ export function createGameServer(config: GameServerConfig = {}): GameServer {
       }),
     );
 
+    // Anyone in a friends lobby who is signed in invites their friends, before the game.
     socket.on('invite', (request, reply) =>
       answer(reply, async () => {
         const userId = request?.userId;
         if (typeof userId !== 'string' || !ACCOUNT_ID.test(userId)) throw new LobbyError('That player does not exist');
         const { lobby, memberId } = seatOf(socket);
-        const host = lobby.checkInvite(memberId, userId);
-        // The token proves who is asking; the friends list in the database decides who may be asked.
-        const player = await identify(request?.token);
-        if (!player || player.userId !== host.userId)
-          throw new LobbyError('Your sign-in has expired. Please sign in again');
-        if (!config.areFriends || !(await config.areFriends(request.token as string, userId))) {
-          throw new LobbyError('You can only invite your friends');
-        }
-        // Checking took a moment: the lobby may have changed meanwhile.
-        lobby.checkInvite(memberId, userId);
-        const key = `${lobby.code}:${userId}`;
-        const time = now();
-        for (const [k, until] of invites) if (until <= time) invites.delete(k);
-        if ((invites.get(key) ?? 0) > time)
-          throw new LobbyError('You invited them already. Wait until the invite runs out');
-        if (!io.sockets.adapter.rooms.get(userRoom(userId))?.size) {
-          throw new LobbyError('Your friend does not have the game open right now');
-        }
-        invites.set(key, time + inviteMs);
-        const seconds = Math.round(inviteMs / 1000);
-        io.to(userRoom(userId)).emit('invited', {
+        return invitations.send({
+          game: 'gur',
           code: lobby.code,
-          from: { name: host.username, avatarUrl: host.avatarUrl },
-          seconds,
+          userId,
+          token: request?.token,
+          identify,
+          check: () => lobby.checkInvite(memberId, userId),
         });
-        return { seconds };
       }),
     );
 

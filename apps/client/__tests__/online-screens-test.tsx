@@ -284,7 +284,7 @@ describe('the waiting room', () => {
     expect(onStart).toHaveBeenCalledTimes(1);
   });
 
-  it('the others see the code and the players, and wait for the lobby leader: no options, no invites', async () => {
+  it('the others see the code and the players, invite their friends, and wait for the lobby leader: no options', async () => {
     await render(
       <LobbyRoom lobby={lobby({ you: 1 })} onSettings={ok} onStart={ok} onLeave={jest.fn()} onInvite={invite} />,
     );
@@ -298,7 +298,8 @@ describe('the waiting room', () => {
     expect(screen.queryByLabelText('Allow 12-13-1')).toBeNull();
     expect(screen.queryByLabelText('Fill empty seats with bots')).toBeNull();
     expect(screen.queryByRole('radio', { name: '3 rounds' })).toBeNull();
-    expect(screen.queryByTestId('invite-friends')).toBeNull();
+    // anyone may invite, not only the leader (a guest is told to sign in first)
+    expect(screen.getByTestId('invite-friends')).toHaveTextContent(/Sign in on the first screen/);
   });
 
   it('alone, the host is told what is missing; with bots the empty seats say so', async () => {

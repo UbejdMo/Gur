@@ -440,6 +440,7 @@ export const en = {
     invite: 'Invite',
     // the invite a friend receives
     incoming: (name: string) => `${name} invites you to play`,
+    incomingPishpirik: (name: string) => `${name} invites you to play Pishpirik`,
     incomingLobby: (code: string, left: number) => `Lobby ${code} · ${left} s`,
     joinNamed: (name: string) => `Join ${name}`,
     join: 'Join',

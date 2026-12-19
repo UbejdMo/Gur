@@ -394,7 +394,7 @@ describe('being reachable for friends', () => {
     expect(socket.connected).toBe(true);
   });
 
-  it('passes invitations on, and sends invites with your token', async () => {
+  it("passes invitations on, Gur's and Pishpirik's, and sends invites with your token", async () => {
     const { socket, connection } = setup({}, token);
     const got: unknown[] = [];
     const stop = connection.onInvite((invite) => got.push(invite));
@@ -402,10 +402,14 @@ describe('being reachable for friends', () => {
     socket.fire('connect');
     const invite = { code: 'ABCDE', from: { name: 'Ben', avatarUrl: null }, seconds: 10 };
     socket.fire('invited', invite);
-    expect(got).toEqual([invite]);
+    socket.fire('pishpirikInvited', { ...invite, code: 'PQRST' });
+    expect(got).toEqual([
+      { ...invite, game: 'gur' },
+      { ...invite, code: 'PQRST', game: 'pishpirik' },
+    ]);
     stop();
     socket.fire('invited', invite);
-    expect(got).toHaveLength(1);
+    expect(got).toHaveLength(2);
 
     const sent = connection.invite('user-ben');
     await settle();

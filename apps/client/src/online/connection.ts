@@ -51,6 +51,9 @@ export type OnlineSnapshot = {
 /** A chat line as the app keeps it: `fresh` lines were said while you were there (they pop up over the seat). */
 export type TableLine = ChatLine & { fresh: boolean };
 
+/** An invitation into a friend's lobby, and which game it is for (Pishpirik's come as `pishpirikInvited`). */
+export type GameInvite = Invite & { game: 'gur' | 'pishpirik' };
+
 const CHAT_KEPT = 50;
 
 type Session = { code: string; memberId: string };
@@ -107,7 +110,7 @@ export class Connection {
   private resuming: Promise<boolean> | null = null;
   private snapshot: OnlineSnapshot = { status: 'idle', lobby: null, clockOffset: 0, notice: null, chat: [] };
   private readonly listeners = new Set<() => void>();
-  private readonly inviteListeners = new Set<(invite: Invite) => void>();
+  private readonly inviteListeners = new Set<(invite: GameInvite) => void>();
   private readonly newsListeners = new Set<(news: News) => void>();
   /** Signed in with the app open: the server knows, so friends can invite you. */
   private present = false;
@@ -250,8 +253,8 @@ export class Connection {
     }
   }
 
-  /** Calls `listener` with every invitation into a friend's lobby. Returns a way to stop. */
-  onInvite(listener: (invite: Invite) => void): () => void {
+  /** Calls `listener` with every invitation into a friend's lobby, Gur's or Pishpirik's. Returns a way to stop. */
+  onInvite(listener: (invite: GameInvite) => void): () => void {
     this.inviteListeners.add(listener);
     return () => this.inviteListeners.delete(listener);
   }
@@ -278,7 +281,7 @@ export class Connection {
     return this.request('poke', await this.signed({ to }));
   }
 
-  /** Host only: invites a friend (their account id) into your lobby. */
+  /** Invites a friend (their account id) into your lobby: anyone in a friends lobby can, before the game. */
   async invite(userId: string): Promise<Ack<{ seconds: number }>> {
     return this.request<{ seconds: number }>('invite', await this.signed({ userId }));
   }
@@ -310,8 +313,12 @@ export class Connection {
     socket.on('state', (lobby: LobbyState) => {
       this.update({ lobby, clockOffset: lobby.now - this.now(), notice: null });
     });
+    // Friends reach you here whatever you play: Gur's invites, and Pishpirik's under their own name.
     socket.on('invited', (invite: Invite) => {
-      for (const listener of [...this.inviteListeners]) listener(invite);
+      for (const listener of [...this.inviteListeners]) listener({ ...invite, game: 'gur' });
+    });
+    socket.on('pishpirikInvited', (invite: Invite) => {
+      for (const listener of [...this.inviteListeners]) listener({ ...invite, game: 'pishpirik' });
     });
     socket.on('reward', (news: RewardNews) => {
       shop.paid(news.coins);
@@ -556,6 +563,11 @@ export class PishpirikConnection {
 
   async report(chatId: string, why: string, note: string, alsoBlock: boolean): Promise<Ack> {
     return this.request('report', await this.signed({ chatId, why, note, alsoBlock }));
+  }
+
+  /** As in Gur: invites a friend (their account id) to your table, before the game. */
+  async invite(userId: string): Promise<Ack<{ seconds: number }>> {
+    return this.request<{ seconds: number }>('invite', await this.signed({ userId }));
   }
 
   /** Leaves the lobby for good and hangs up. */

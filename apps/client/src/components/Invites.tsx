@@ -2,19 +2,21 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { Invite } from '@gur/server/protocol';
 import { messages, useAccount } from '@/account';
-import { online } from '@/online/connection';
+import { online, pishpirikOnline } from '@/online/connection';
+import type { GameInvite } from '@/online/connection';
+import { pishpirikRefusal } from '@/pishpirik/strings';
 import { Avatar } from './Avatar';
 import { brassButton, colors, leatherButton } from '@/theme';
 import { useT } from '@/i18n';
 
-type Shown = Invite & { until: number; key: number };
+type Shown = GameInvite & { until: number; key: number };
 
 /**
  * Keeps the server told whether you are signed in, so friends can invite you and write to
  * you, passes new-message nudges to the messages store, and shows an invitation when one
- * comes: who invites you, Join and Not now, and the seconds left.
+ * comes, to a Gur lobby or a Pishpirik table: who invites you, Join and Not now, and the
+ * seconds left.
  * It sits over every screen, so an invite reaches you wherever you are in the app.
  */
 export function Invites() {
@@ -39,8 +41,9 @@ export function Invites() {
   useEffect(
     () =>
       online.onInvite((invite) => {
-        // Already in that lobby (from another tab, say): nothing to ask.
-        if (online.get().lobby?.code === invite.code) return;
+        // Already at that table (from another tab, say): nothing to ask.
+        const at = invite.game === 'pishpirik' ? pishpirikOnline.get().lobby : online.get().lobby;
+        if (at?.code === invite.code) return;
         setProblem(null);
         setShown({ ...invite, until: Date.now() + invite.seconds * 1000, key: Math.random() });
       }),
@@ -61,16 +64,25 @@ export function Invites() {
   if (!shown || !profile) return null;
   const left = Math.max(0, Math.ceil((shown.until - now) / 1000));
 
+  const pishpirik = shown.game === 'pishpirik';
   const join = async () => {
     setBusy(true);
-    const answer = await online.join(shown.code, profile.username);
+    let answer = pishpirik
+      ? await pishpirikOnline.join(shown.code, profile.username)
+      : await online.join(shown.code, profile.username);
+    if (!answer.ok && pishpirik) answer = { ok: false, error: pishpirikRefusal(answer.error) };
+    if (answer.ok) {
+      // A table in the other game: the one you were at is left, as joining another lobby leaves yours.
+      if (pishpirik && online.get().lobby) await online.leave();
+      if (!pishpirik && pishpirikOnline.get().lobby) await pishpirikOnline.leave();
+    }
     setBusy(false);
     if (!answer.ok) {
       setProblem(answer.error);
       return;
     }
     setShown(null);
-    router.push('/lobby');
+    router.push(pishpirik ? '/pishpirik/lobby' : '/lobby');
   };
 
   return (
@@ -83,7 +95,7 @@ export function Invites() {
         <Avatar name={shown.from.name} url={shown.from.avatarUrl} size={44} />
         <View style={styles.text}>
           <Text style={styles.title} numberOfLines={2}>
-            {t.invite.incoming(shown.from.name)}
+            {pishpirik ? t.invite.incomingPishpirik(shown.from.name) : t.invite.incoming(shown.from.name)}
           </Text>
           <Text style={styles.hint} testID="invite-seconds">
             {problem ?? t.invite.incomingLobby(shown.code, left)}

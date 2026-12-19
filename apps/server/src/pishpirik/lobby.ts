@@ -273,6 +273,22 @@ export class PishpirikLobby {
     this.startsAt = null;
   }
 
+  /**
+   * As in Gur: checks that the player may invite somebody with an account to this table now,
+   * and returns their own account. Any signed-in player at a friends table can, before the
+   * game, while there is room. Throws LobbyError with the reason otherwise.
+   */
+  checkInvite(memberId: string, userId: string): SignedInPlayer {
+    const inviter = this.member(memberId);
+    if (this.isOpen) throw new LobbyError('This table starts by itself');
+    if (!inviter.account) throw new LobbyError('Sign in to invite your friends');
+    if (this.game) throw new LobbyError('This game has already started');
+    if (inviter.account.userId === userId) throw new LobbyError('You are already in the lobby');
+    if (this.seatOfAccount(userId)) throw new LobbyError('Your friend is already in the lobby');
+    if (this.members.length >= MAX_PLAYERS) throw new LobbyError('This lobby is full');
+    return inviter.account;
+  }
+
   /** The seat a signed-in player already has in this lobby (their secret id), or null. */
   seatOfAccount(userId: string): string | null {
     return this.humans().find((m) => m.account?.userId === userId)?.id ?? null;

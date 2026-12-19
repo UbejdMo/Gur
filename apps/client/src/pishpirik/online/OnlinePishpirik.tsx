@@ -24,6 +24,7 @@ import { MODES, TARGETS, playerCountOf, rrezimiAllowed } from '@gur/pishpirik';
 import type { PlayerView } from '@gur/pishpirik';
 import type { PishpirikLobbySettings, PishpirikLobbyState, PublicLength } from '@gur/server/pishpirik';
 import { avatarColor, initialOf } from '@/components/PlayerPanel';
+import { InviteFriends } from '@/components/InviteFriends';
 import { AwayNotice, OpponentLeftOverlay } from '@/components/OpponentLeft';
 import { TableChat } from '@/components/TableChat';
 import { useT } from '@/i18n';
@@ -34,7 +35,7 @@ import { brassButton, ink, leatherButton, material, medallion, serif } from '../
 import { Appear, Pop } from '../Motion';
 import { PishpirikTable } from '../PishpirikTable';
 import { Group, OnOff, Option } from '../Setup';
-import { usePT } from '../strings';
+import { pishpirikRefusal, usePT } from '../strings';
 import { loadOnlineLength, saveOnlineLength } from './onlineLength';
 import { translated, useOnlinePishpirikTable, usePishpirikOnline } from './useOnlinePishpirikTable';
 
@@ -645,7 +646,19 @@ function LobbyRoom({
           </View>
         </Pop>
         <View style={[styles.columns, wide && styles.columnsWide]}>
-          <View style={styles.column}>{seats}</View>
+          <View style={styles.column}>
+            {seats}
+            {/* As in Gur: everyone at the table invites their friends who have the game open. */}
+            <Appear delay={120} style={styles.invite}>
+              <InviteFriends
+                members={lobby.members}
+                onInvite={async (userId) => {
+                  const answer = await pishpirikOnline.invite(userId);
+                  return answer.ok ? answer : { ok: false, error: pishpirikRefusal(answer.error) };
+                }}
+              />
+            </Appear>
+          </View>
           <View style={styles.column}>{options}</View>
         </View>
       </ScrollView>
@@ -797,7 +810,9 @@ const styles = StyleSheet.create({
   },
   columns: { width: '100%', alignItems: 'center', gap: 16 },
   columnsWide: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center' },
-  column: { width: '100%', maxWidth: 520, alignItems: 'center' },
+  // Side by side (a wide screen, or a phone held sideways), the two columns share the width.
+  column: { width: '100%', maxWidth: 520, flexShrink: 1, alignItems: 'center' },
+  invite: { width: '100%', alignItems: 'center', marginTop: 16 },
   seats: { gap: 8 },
   team: {
     gap: 6,

@@ -84,6 +84,12 @@ jest.mock('@/online/connection', () => ({
     onNews: jest.fn(() => () => undefined),
     poke: jest.fn(async () => ({ ok: true })),
     get: jest.fn(() => ({ lobby: null })),
+    leave: jest.fn(async () => undefined),
+  },
+  pishpirikOnline: {
+    join: jest.fn(),
+    get: jest.fn(() => ({ lobby: null })),
+    leave: jest.fn(async () => undefined),
   },
 }));
 
@@ -552,7 +558,7 @@ describe('inviting friends from the lobby', () => {
     jest.useFakeTimers();
     mockHolder.people = [friend('Ben', 'friend'), friend('Cem', 'friend'), friend('Dea', 'outgoing')];
     const onInvite = jest.fn(async (_id: string) => ({ ok: true as const, seconds: 10 }));
-    await render(<InviteFriends lobby={room('Ana', 'Ben')} onInvite={onInvite} />);
+    await render(<InviteFriends members={room('Ana', 'Ben').members} onInvite={onInvite} />);
     // Ben is in the lobby already, and Dea has not accepted yet
     expect(screen.queryByTestId('invite-Ben')).toBeNull();
     expect(screen.queryByTestId('invite-Dea')).toBeNull();
@@ -580,7 +586,7 @@ describe('inviting friends from the lobby', () => {
       ok: false as const,
       error: 'Your friend does not have the game open right now',
     }));
-    await render(<InviteFriends lobby={room('Ana')} onInvite={onInvite} />);
+    await render(<InviteFriends members={room('Ana').members} onInvite={onInvite} />);
     await fireEvent.press(screen.getByRole('button', { name: 'Invite Cem' }));
     expect(screen.getByTestId('invite-error')).toHaveTextContent(/does not have the game open/);
     expect(screen.getByRole('button', { name: 'Invite Cem' })).toHaveTextContent('Invite');
@@ -588,38 +594,41 @@ describe('inviting friends from the lobby', () => {
 
   it('says what to do without friends, without signing in, and when the lobby is full', async () => {
     const onInvite = jest.fn();
-    const guest = await render(<InviteFriends lobby={room('Ana')} onInvite={onInvite} />);
+    const guest = await render(<InviteFriends members={room('Ana').members} onInvite={onInvite} />);
     expect(screen.getByTestId('invite-friends')).toHaveTextContent(/Sign in on the first screen/);
     await guest.unmount();
 
     mockHolder.account = (await started({ signedIn: true })).account;
     jest.useFakeTimers();
-    const alone = await render(<InviteFriends lobby={room('Ana')} onInvite={onInvite} />);
+    const alone = await render(<InviteFriends members={room('Ana').members} onInvite={onInvite} />);
     expect(screen.getByTestId('invite-friends')).toHaveTextContent(/Add friends with the friends button/);
     await alone.unmount();
 
     mockHolder.people = [friend('Ben', 'friend')];
-    const all = await render(<InviteFriends lobby={room('Ana', 'Ben')} onInvite={onInvite} />);
+    const all = await render(<InviteFriends members={room('Ana', 'Ben').members} onInvite={onInvite} />);
     expect(screen.getByTestId('invite-friends')).toHaveTextContent(/All your friends are here/);
     await all.unmount();
 
     mockHolder.people = [friend('Cem', 'friend')];
-    await render(<InviteFriends lobby={room('Ana', 'Ben', 'Eli', 'Fat')} onInvite={onInvite} />);
+    await render(<InviteFriends members={room('Ana', 'Ben', 'Eli', 'Fat').members} onInvite={onInvite} />);
     expect(screen.getByTestId('invite-friends')).toHaveTextContent(/The lobby is full/);
   });
 });
 
 describe('an invitation', () => {
-  type Listener = (invite: { code: string; from: { name: string; avatarUrl: string | null }; seconds: number }) => void;
-  const connection = () =>
-    (
-      jest.requireMock('@/online/connection') as {
-        online: { join: jest.Mock; setPresent: jest.Mock; onInvite: jest.Mock; get: jest.Mock };
-      }
-    ).online;
-  const arrive = async (code = 'WRCCS') => {
+  type Listener = (invite: {
+    code: string;
+    from: { name: string; avatarUrl: string | null };
+    seconds: number;
+    game: 'gur' | 'pishpirik';
+  }) => void;
+  type Fake = { join: jest.Mock; setPresent: jest.Mock; onInvite: jest.Mock; get: jest.Mock; leave: jest.Mock };
+  const connection = () => (jest.requireMock('@/online/connection') as { online: Fake }).online;
+  const pishpirikConnection = () =>
+    (jest.requireMock('@/online/connection') as { pishpirikOnline: Fake }).pishpirikOnline;
+  const arrive = async (code = 'WRCCS', game: 'gur' | 'pishpirik' = 'gur') => {
     const listener = connection().onInvite.mock.calls.at(-1)![0] as Listener;
-    await act(async () => listener({ code, from: { name: 'BenM', avatarUrl: null }, seconds: 10 }));
+    await act(async () => listener({ code, from: { name: 'BenM', avatarUrl: null }, seconds: 10, game }));
   };
 
   afterEach(() => jest.useRealTimers());
@@ -666,6 +675,39 @@ describe('an invitation', () => {
     expect(connection().join).toHaveBeenCalledWith('WRCCS', 'AnaKrasniqi');
     expect(router.push).toHaveBeenCalledWith('/lobby');
     expect(screen.queryByTestId('invite')).toBeNull();
+  });
+
+  it("a Pishpirik invite says so, joins Pishpirik's table, and leaves the Gur lobby you were in", async () => {
+    const { router } = jest.requireMock('expo-router') as { router: { push: jest.Mock } };
+    mockHolder.account = (await started({ signedIn: true })).account;
+    jest.useFakeTimers();
+    pishpirikConnection().join.mockResolvedValue({ ok: true, code: 'PQRST' });
+    connection().get.mockReturnValue({ lobby: { code: 'GUR01' } });
+    await render(<Invites />);
+    await arrive('PQRST', 'pishpirik');
+    expect(screen.getByTestId('invite')).toHaveTextContent(/BenM invites you to play Pishpirik/);
+    await fireEvent.press(screen.getByRole('button', { name: 'Join BenM' }));
+    expect(pishpirikConnection().join).toHaveBeenCalledWith('PQRST', 'AnaKrasniqi');
+    expect(connection().join).not.toHaveBeenCalled();
+    expect(connection().leave).toHaveBeenCalledTimes(1);
+    expect(router.push).toHaveBeenCalledWith('/pishpirik/lobby');
+    connection().get.mockReturnValue({ lobby: null });
+  });
+
+  it('is not shown for the Pishpirik table you are at, and says in your language why joining one did not work', async () => {
+    mockHolder.account = (await started({ signedIn: true })).account;
+    jest.useFakeTimers();
+    pishpirikConnection().get.mockReturnValue({ lobby: { code: 'HERE2' } });
+    await render(<Invites />);
+    await arrive('HERE2', 'pishpirik');
+    expect(screen.queryByTestId('invite')).toBeNull();
+    pishpirikConnection().get.mockReturnValue({ lobby: null });
+
+    pishpirikConnection().join.mockResolvedValue({ ok: false, error: 'This game has already started' });
+    await arrive('PQRST', 'pishpirik');
+    await fireEvent.press(screen.getByRole('button', { name: 'Join BenM' }));
+    expect(screen.getByTestId('invite-seconds')).toHaveTextContent('This game has already started');
+    expect(connection().leave).not.toHaveBeenCalled();
   });
 
   it('says why joining did not work, and is not shown for the lobby you are already in', async () => {
