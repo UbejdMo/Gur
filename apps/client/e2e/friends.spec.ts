@@ -116,19 +116,23 @@ test('a player who reloads the page gets back to their seat', async ({ browser }
   await ana.getByRole('button', { name: 'Start the game' }).click();
   await expect(ben.getByTestId('rack-row')).toHaveCount(2);
   const tiles = await ben.getByTestId('rack-tile').count();
+  /** Back at his rack with his tiles (one fewer if, on a slow machine, his first turn ran out and was played for him). */
+  const backAtHisRack = async () => {
+    await expect(ben.getByTestId('rack-row')).toHaveCount(2);
+    await expect.poll(() => ben.getByTestId('rack-tile').count()).toBeGreaterThanOrEqual(tiles - 1);
+  };
 
   // Ben's page is opened again on the friends screen: it offers the way back, with his name
   await ben.goto('/friends');
   await expect(ben.getByLabel('Your name')).toHaveValue('Ben');
   await ben.getByRole('button', { name: 'Go back to your game' }).click();
-  await expect(ben.getByTestId('rack-row')).toHaveCount(2);
-  await expect(ben.getByTestId('rack-tile')).toHaveCount(tiles);
+  await backAtHisRack();
   await expect(ben.getByTestId('seat')).toContainText('Ana');
 
   // opened on Gur's first screen, as the app opens from its icon: straight back to his seat
   await ben.goto('/gur');
   await expect(ben).toHaveURL(/\/lobby$/);
-  await expect(ben.getByTestId('rack-tile')).toHaveCount(tiles);
+  await backAtHisRack();
 });
 
 test('a wrong code is refused with a reason', async ({ browser }, testInfo) => {

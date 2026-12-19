@@ -680,13 +680,65 @@ describe('a public table (Play online)', () => {
     // alone, there is no clock yet
     expect(state.startsAt).toBeNull();
     expect(state.members[0]!.host).toBe(false);
-    // nobody changes the options or starts it by hand
+    // nobody changes the options, and alone nobody can ask to start
     expect(() => lobby.setSettings(ana, { rounds: 3 })).toThrow('This table starts by itself');
-    expect(() => lobby.start(ana)).toThrow('This table starts by itself');
+    expect(() => lobby.start(ana)).toThrow('Wait until somebody else sits down');
+    expect(state.startVotes).toEqual([]);
     expect(() => lobby.checkInvite(ana, '00000000-0000-0000-0000-000000000000')).toThrow('This table starts by itself');
-    // a friends' lobby says what it is too
+    // a friends' lobby says what it is too, and has no votes to start (its leader starts it)
     const friends = makeLobby().lobby;
-    expect(friends.stateFor(friends.join('Ana'))).toMatchObject({ kind: 'friends', startsAt: null });
+    const host = friends.stateFor(friends.join('Ana'));
+    expect(host).toMatchObject({ kind: 'friends', startsAt: null });
+    expect(host.startVotes).toBeUndefined();
+  });
+
+  it('the players there can start sooner: each asks, it shows 1/3 and 2/3, and the last one starts it', () => {
+    const { lobby } = open();
+    const [ana, ben, cem] = ['Ana', 'Ben', 'Cem'].map((name) => lobby.join(name)) as [string, string, string];
+    const chat = (id: string) => lobby.stateFor(id).members[lobby.stateFor(id).you]!.chatId;
+    lobby.start(ana);
+    expect(lobby.stateFor(ben)).toMatchObject({ game: null, startVotes: [chat(ana)] });
+    // asking twice counts once
+    lobby.start(ana);
+    lobby.start(cem);
+    expect(lobby.stateFor(ben).startVotes).toEqual([chat(ana), chat(cem)]);
+    expect(lobby.stateFor(ben).game).toBeNull();
+    lobby.start(ben);
+    const state = lobby.stateFor(ben);
+    expect(state.game).not.toBeNull();
+    expect(state.game!.players).toHaveLength(3);
+    expect(state).toMatchObject({ startsAt: null, startVotes: [] });
+    expect(() => lobby.start(ana)).toThrow('This game has already started');
+  });
+
+  it('somebody who sits down after the others asked has a say too; one who leaves no longer counts', () => {
+    const { lobby } = open();
+    const [ana, ben] = ['Ana', 'Ben'].map((name) => lobby.join(name)) as [string, string];
+    lobby.start(ana);
+    const cem = lobby.join('Cem');
+    lobby.start(ben);
+    expect(lobby.stateFor(ana).game).toBeNull();
+    // Cem, the one who has not asked, goes: everyone left has asked
+    lobby.leave(cem);
+    expect(lobby.stateFor(ana).game!.players).toHaveLength(2);
+  });
+
+  it('a player whose app dropped does not hold the others up, and a lone player left asking does not start', () => {
+    const { lobby } = open();
+    const [ana, ben, cem] = ['Ana', 'Ben', 'Cem'].map((name) => lobby.join(name)) as [string, string, string];
+    lobby.start(ana);
+    lobby.start(ben);
+    lobby.setConnected(cem, false);
+    const state = lobby.stateFor(ana);
+    expect(state.game).not.toBeNull();
+    // Cem was not there: he lost his seat, as at any public table that starts
+    expect(state.members.map((m) => m.name)).toEqual(['Ana', 'Ben']);
+
+    const other = open().lobby;
+    const [dea, eli] = ['Dea', 'Eli'].map((name) => other.join(name)) as [string, string];
+    other.start(dea);
+    other.leave(eli);
+    expect(other.stateFor(dea)).toMatchObject({ game: null, startsAt: null });
   });
 
   it('starts the moment a fourth player sits down', () => {

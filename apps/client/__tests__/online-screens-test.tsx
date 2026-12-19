@@ -168,6 +168,39 @@ describe('waiting at a public table', () => {
     expect(p.onLeave).toHaveBeenCalled();
   });
 
+  it('the players there can start sooner: Start now shows how many asked, and asking again does nothing', async () => {
+    const p = props();
+    p.onStart.mockResolvedValue({ ok: true });
+    const three = room(3, Date.now() + 20_400);
+    await render(<LobbyRoom lobby={{ ...three, startVotes: [] }} {...p} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Start now · 0/3' }));
+    expect(p.onStart).toHaveBeenCalledTimes(1);
+
+    // the server counts Ana (you) and Cem: two of three, and Ana waits for Ben
+    const asked = { ...three, startVotes: [three.members[0]!.chatId, three.members[2]!.chatId] };
+    await render(<LobbyRoom lobby={asked} {...p} />);
+    const waiting = screen.getByRole('button', { name: 'Waiting for the others · 2/3' });
+    await fireEvent.press(waiting);
+    expect(p.onStart).toHaveBeenCalledTimes(1);
+    // a player whose app dropped is not counted among those there
+    const dropped = { ...asked, members: asked.members.map((m, i) => (i === 1 ? { ...m, connected: false } : m)) };
+    await render(<LobbyRoom lobby={dropped} {...p} />);
+    expect(screen.getByRole('button', { name: 'Waiting for the others · 2/2' })).toBeOnTheScreen();
+  });
+
+  it('shows why asking to start was refused, and nothing to press alone or with an older server', async () => {
+    const p = props();
+    p.onStart.mockResolvedValue({ ok: false, error: 'Wait until somebody else sits down' });
+    await render(<LobbyRoom lobby={{ ...room(2, Date.now() + 9_000), startVotes: [] }} {...p} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Start now · 0/2' }));
+    expect(screen.getByTestId('lobby-error')).toHaveTextContent('Wait until somebody else sits down');
+
+    await render(<LobbyRoom lobby={{ ...room(1, null), startVotes: [] }} {...p} />);
+    expect(screen.queryByTestId('start-now')).toBeNull();
+    await render(<LobbyRoom lobby={room(2, Date.now() + 9_000)} {...p} />);
+    expect(screen.queryByTestId('start-now')).toBeNull();
+  });
+
   it('a player alone waits for at least one more, however long it takes, with no clock', async () => {
     for (const players of [1, 2]) {
       // two seats, but one player dropped: the server has stopped the clock

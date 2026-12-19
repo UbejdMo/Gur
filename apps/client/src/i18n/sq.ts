@@ -424,6 +424,8 @@ export const sq: Strings = {
     oneRound: 'Një raund',
     friendCanSit: 'Një shok mund të ulet në këtë tavolinë: prek "Luaj me shokë" dhe shkruan',
     stopLooking: 'Ndalo kërkimin',
+    startNow: (asked: number, here: number) => `Fillo tani · ${asked}/${here}`,
+    startAsked: (asked: number, here: number) => `Në pritje të të tjerëve · ${asked}/${here}`,
   },
 
   invite: {
@@ -849,6 +851,7 @@ export const sq: Strings = {
     'This game has already started': 'Kjo lojë ka filluar tashmë',
     'This lobby is full': 'Kjo dhomë është plot',
     'This table starts by itself': 'Kjo tavolinë fillon vetë',
+    'Wait until somebody else sits down': 'Prit derisa të ulet edhe dikush tjetër',
     'Type something first': 'Shkruaj diçka së pari',
     'You are already in the lobby': 'Je tashmë në dhomë',
     'You are no longer in that lobby': 'Nuk je më në atë dhomë',

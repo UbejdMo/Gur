@@ -116,6 +116,8 @@ export class PishpirikLobby {
   private hostId: string | null = null;
   /** A public table whose game is over: who asked for a rematch (member ids). */
   private rematchVotes = new Set<string>();
+  /** A public table that is waiting: who asked to start now (member ids), as in Gur. */
+  private readonly startVotes = new Set<string>();
   /** Who won the last game here (names): the plis. */
   private plis: string[] = [];
   /** Whether this game's winners have their plis already. */
@@ -246,7 +248,7 @@ export class PishpirikLobby {
    */
   private settle(): void {
     if (this.isOpen && !this.game) {
-      if (this.here >= MAX_PLAYERS) return this.begin();
+      if (this.here >= MAX_PLAYERS || this.everyoneAskedToStart()) return this.begin();
       if (this.here >= 2 && this.waitTimer === null) {
         const wait = this.config.matchWaitMs ?? MATCH_WAIT_MS;
         this.startsAt = this.config.scheduler.now() + wait;
@@ -256,6 +258,12 @@ export class PishpirikLobby {
       }
     }
     this.changed();
+  }
+
+  /** Everyone here at a waiting public table (two at least) asked to start now. */
+  private everyoneAskedToStart(): boolean {
+    const here = this.humans().filter((m) => m.connected);
+    return here.length >= 2 && here.every((m) => this.startVotes.has(m.id));
   }
 
   /** The time at a public table is up: the two or three players who are here play. */
@@ -343,6 +351,7 @@ export class PishpirikLobby {
     }
     if (this.hostId === memberId && !this.isOpen) this.hostId = this.humans()[0]?.id ?? null;
     this.rematchVotes.delete(memberId);
+    this.startVotes.delete(memberId);
     this.settle();
     // Somebody going can leave a table where everyone who stays has asked for a rematch.
     this.rematchIfAgreed();
@@ -453,8 +462,18 @@ export class PishpirikLobby {
     this.changed();
   }
 
+  /**
+   * A friends table: its host starts the game. A public table, as in Gur: a player asks to start
+   * now, without waiting out the clock; once everyone there has asked (two at least), it starts.
+   */
   start(memberId: string): void {
-    this.assertNotOpen(memberId);
+    if (this.isOpen) {
+      this.member(memberId);
+      if (this.game) throw new LobbyError('This game has already started');
+      if (this.here < 2) throw new LobbyError('Wait until somebody else sits down');
+      this.startVotes.add(memberId);
+      return this.settle();
+    }
     this.assertHost(memberId);
     if (this.game) throw new LobbyError('This game has already started');
     this.begin();
@@ -464,6 +483,7 @@ export class PishpirikLobby {
   private begin(): void {
     this.clearWaitTimer();
     this.rematchVotes.clear();
+    this.startVotes.clear();
     this.crowned = false;
     if (this.isOpen) {
       this.members = this.members.filter((m) => m.connected);
@@ -781,6 +801,7 @@ export class PishpirikLobby {
       nextRoundAt: this.nextRoundAt,
       theme: this.theme(),
       startsAt: this.startsAt,
+      startVotes: this.isOpen ? this.members.filter((m) => this.startVotes.has(m.id)).map((m) => m.chatId) : undefined,
       rematch: this.members.filter((m) => this.rematchVotes.has(m.id)).map((m) => m.chatId),
       plis: this.plis,
       opponentLeft: this.opponentLeft(),

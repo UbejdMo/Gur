@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { expect, test } from '@playwright/test';
 import type { Browser } from '@playwright/test';
+import { ownGameServer } from './helpers';
 
 // Strangers are matched on the server, so these tests get a game server of their own (one per
 // worker): players from other tests running at the same time must not sit at their tables.
@@ -31,12 +32,12 @@ test.afterAll(() => {
   server?.kill();
 });
 
-/** A guest in a browser of their own, pointed at this file's game server. */
-async function guest(browser: Browser, contextOptions: Parameters<Browser['newContext']>[0]) {
+/** A guest in a browser of their own, pointed at this file's game server (or another one). */
+async function guest(browser: Browser, contextOptions: Parameters<Browser['newContext']>[0], server = url) {
   const context = await browser.newContext(contextOptions);
   await context.addInitScript((address) => {
     Object.assign(window, { __GUR_SERVER__: address, __GUR_ACCOUNTS__: null });
-  }, url);
+  }, server);
   const page = await context.newPage();
   await page.goto('/gur');
   return page;
@@ -120,6 +121,33 @@ test('a player alone never starts a game; when somebody comes, the wait starts t
   await cem.getByRole('button', { name: 'Play online' }).click();
   await expect(cem.getByTestId('online-setup').getByRole('switch', { name: 'Allow 12-13-1' })).not.toBeChecked();
   await cem.context().close();
+});
+
+test('two strangers both press Start now: the game starts at once, without waiting out the clock', async ({
+  browser,
+}, testInfo) => {
+  // a server whose tables wait a whole minute, so only the two players' Start now can start it
+  const slow = await ownGameServer(60);
+  try {
+    const ana = await guest(browser, testInfo.project.use, slow.url);
+    const ben = await guest(browser, testInfo.project.use, slow.url);
+    await findPlayers(ana, 'Ana', true);
+    await expect(ana.getByTestId('start-now')).toHaveCount(0);
+    await findPlayers(ben, 'Ben', true);
+    await expect(ana.getByTestId('member')).toHaveCount(2);
+
+    await ana.getByRole('button', { name: 'Start now · 0/2' }).click();
+    await expect(ana.getByRole('button', { name: 'Waiting for the others · 1/2' })).toBeVisible();
+    await expect(ben.getByRole('button', { name: 'Start now · 1/2' })).toBeVisible();
+    await testInfo.attach('asked', { body: await ben.screenshot(), contentType: 'image/png' });
+    await expect(ana.getByTestId('rack-row')).toHaveCount(0);
+    await ben.getByRole('button', { name: 'Start now · 1/2' }).click();
+    await expect(ana.getByTestId('rack-row')).toHaveCount(2, { timeout: 10_000 });
+    await expect(ben.getByTestId('rack-row')).toHaveCount(2);
+    for (const page of [ana, ben]) await page.context().close();
+  } finally {
+    await slow.stop();
+  }
 });
 
 test('opening Gurik starts waking the game server at once, before anyone taps to play online', async ({

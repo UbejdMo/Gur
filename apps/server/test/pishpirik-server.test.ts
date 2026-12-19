@@ -275,13 +275,24 @@ describe('Play online: public Pishpirik tables', () => {
     const b = await ask<{ code: string }>((reply) => ben.socket.emit('find', { name: 'Ben' }, reply));
     expect(a.ok && b.ok && a.code === b.code).toBe(true);
     const waiting = await until(ana.seen, (s) => s.members.length === 2);
-    expect(waiting).toMatchObject({ kind: 'public', game: null });
+    expect(waiting).toMatchObject({ kind: 'public', game: null, startVotes: [] });
     expect(waiting.startsAt).not.toBeNull();
-    expect(await ask((reply) => ana.socket.emit('start', reply))).toEqual({
-      ok: false,
-      error: 'This table starts by itself',
-    });
     const playing = await until(ben.seen, (s) => s.game !== null);
+    expect(playing.game!.settings.mode).toBe('1v1');
+  });
+
+  it('the two strangers both ask to start now: no waiting out the clock', async () => {
+    const url = await startServer({ lobby: { botDelayMs: [5, 10], matchWaitMs: 60_000 } });
+    const ana = await connect(url);
+    const ben = await connect(url);
+    await ask((reply) => ana.socket.emit('find', { name: 'Ana' }, reply));
+    await ask((reply) => ben.socket.emit('find', { name: 'Ben' }, reply));
+    await until(ana.seen, (s) => s.members.length === 2);
+    expect(await ask((reply) => ana.socket.emit('start', reply))).toEqual({ ok: true });
+    const asked = await until(ben.seen, (s) => (s.startVotes ?? []).length === 1);
+    expect(asked.game).toBeNull();
+    expect(await ask((reply) => ben.socket.emit('start', reply))).toEqual({ ok: true });
+    const playing = await until(ana.seen, (s) => s.game !== null);
     expect(playing.game!.settings.mode).toBe('1v1');
   });
 

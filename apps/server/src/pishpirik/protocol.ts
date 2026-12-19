@@ -54,6 +54,12 @@ export interface PishpirikLobbyState {
   /** A public table still waiting: when it starts with the players who are there. Null otherwise. */
   startsAt: number | null;
   /**
+   * As in Gur: a public table that is waiting, the `chatId`s of the players who asked to start
+   * now; once everyone there has asked (two at least), it starts. Missing for a friends table
+   * and from an older server.
+   */
+  startVotes?: string[];
+  /**
    * A public table whose game is over: the `chatId`s of the players who asked for a rematch. Once
    * everyone still at the table has asked (two at least), a new game starts at the same table.
    * Empty otherwise (and missing from an older server).
@@ -107,7 +113,7 @@ export interface PishpirikClientToServerEvents {
   settings: (request: Partial<PishpirikLobbySettings>, reply: Reply) => void;
   /** Moves a player (by `chatId`) to a team, before the game: yourself, or anyone if you are the host. */
   team: (request: { chatId: string; team: number }, reply: Reply) => void;
-  /** Host only. */
+  /** A friends table: the host starts the game. A public table: asks to start now (see `startVotes`), as in Gur. */
   start: (reply: Reply) => void;
   /** Plays a card from your hand. */
   play: (request: { card: CardId }, reply: Reply) => void;

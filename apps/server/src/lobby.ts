@@ -141,6 +141,8 @@ export class Lobby {
   /** A public table still waiting: when it starts without waiting for a fourth. Null once that time has passed. */
   private startsAt: number | null = null;
   private waitTimer: unknown = null;
+  /** A public table that is waiting: who asked to start now (member ids). */
+  private readonly startVotes = new Set<string>();
 
   /** The clocks of players whose app went away during the game, by their id. */
   private graceTimers = new Map<string, unknown>();
@@ -226,7 +228,7 @@ export class Lobby {
    */
   private settle(): void {
     if (this.isOpen && !this.game) {
-      if (this.here >= MAX_PLAYERS) return this.begin();
+      if (this.here >= MAX_PLAYERS || this.everyoneAskedToStart()) return this.begin();
       if (this.here >= 2 && this.waitTimer === null) {
         const wait = this.config.matchWaitMs ?? MATCH_WAIT_MS;
         this.startsAt = this.config.scheduler.now() + wait;
@@ -237,6 +239,12 @@ export class Lobby {
       }
     }
     this.changed();
+  }
+
+  /** Everyone here at a waiting public table (two at least) asked to start now. */
+  private everyoneAskedToStart(): boolean {
+    const here = this.humans().filter((m) => m.connected);
+    return here.length >= 2 && here.every((m) => this.startVotes.has(m.id));
   }
 
   /** The time at a public table is up: the two or three players who are here play. */
@@ -317,6 +325,7 @@ export class Lobby {
       this.members = this.members.filter((m) => m !== member);
     }
     if (this.hostId === memberId) this.hostId = this.humans()[0]?.id ?? null;
+    this.startVotes.delete(memberId);
     this.settle();
   }
 
@@ -357,7 +366,18 @@ export class Lobby {
     this.changed();
   }
 
+  /**
+   * A friends lobby: its leader starts the game. A public table: a player asks to start now,
+   * without waiting out the clock; once everyone there has asked (two at least), it starts.
+   */
   start(memberId: string): void {
+    if (this.isOpen) {
+      this.member(memberId);
+      if (this.game) throw new LobbyError('This game has already started');
+      if (this.here < 2) throw new LobbyError('Wait until somebody else sits down');
+      this.startVotes.add(memberId);
+      return this.settle();
+    }
     this.assertHost(memberId);
     if (this.game) throw new LobbyError('This game has already started');
     this.begin();
@@ -367,6 +387,7 @@ export class Lobby {
   private begin(): void {
     this.clearWaitTimer();
     this.startsAt = null;
+    this.startVotes.clear();
     if (this.isOpen) this.members = this.members.filter((m) => m.connected);
     const seats = [...this.members];
     if (this.settings.fillWithBots) {
@@ -613,6 +634,7 @@ export class Lobby {
       code: this.code,
       kind: this.isOpen ? 'public' : 'friends',
       startsAt: this.startsAt,
+      startVotes: this.isOpen ? this.members.filter((m) => this.startVotes.has(m.id)).map((m) => m.chatId) : undefined,
       you,
       members: this.members.map((m) => ({
         name: m.name,
