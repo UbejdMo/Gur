@@ -176,7 +176,7 @@ function TableInRoundDesign({ model, onLeave }: Props) {
         plis={model.plis?.includes(s) ?? false}
         pt={pt}
         look={model.looks?.[s] ?? null}
-        onOpen={model.publicIds?.[s] ? () => setCardSeat(s) : undefined}
+        onOpen={model.bots || model.publicIds?.[s] ? () => setCardSeat(s) : undefined}
       />
     );
     if (!outside) return place;
@@ -333,6 +333,7 @@ function TableInRoundDesign({ model, onLeave }: Props) {
             game="pishpirik"
             name={names[cardSeat] ?? ''}
             publicId={model.publicIds?.[cardSeat] ?? null}
+            bot={model.bots?.[cardSeat] ?? false}
             look={model.looks?.[cardSeat] ?? null}
             you={cardSeat === view.seat}
             onClose={() => setCardSeat(null)}

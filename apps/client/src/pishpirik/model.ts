@@ -21,6 +21,8 @@ export type PishpirikTableModel = {
   looks?: readonly (SeatLook | null)[];
   /** Each seat's eight-digit id (signed-in players online), to open their player card. */
   publicIds?: readonly (string | null)[];
+  /** Which seats a bot plays, online: then every seat opens a player card (a guest's and a bot's have no stats), as in Gur. */
+  bots?: readonly boolean[];
   /** The name shown for each seat. */
   names: readonly string[];
   /** A picture for each seat, where the player has one. */

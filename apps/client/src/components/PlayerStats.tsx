@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { SeatLook } from '@gur/server/protocol';
-import { shop, useShop } from '@/account';
+import { friends, shop, useAccount, useFriends, useShop } from '@/account';
 import type { GameStats, PlayerCard } from '@/account/shop';
 import { useT } from '@/i18n';
-import { brassButton, colors, leatherPanel, serif, shadow } from '@/theme';
+import { brassButton, colors, leatherButton, leatherPanel, serif, shadow } from '@/theme';
 import { Avatar } from './Avatar';
 import { TitleLine } from './Look';
 
@@ -147,8 +147,40 @@ export function Achievements({ game, earned }: { game: StatsGame; earned: readon
 }
 
 /**
+ * You and another signed-in player: friends already, a request sent, theirs to accept, or none yet
+ * (then you can ask). Nothing while you are signed out, for yourself, or for a guest or a bot.
+ */
+function useFriendship(publicId: string | null, you: boolean) {
+  const { status } = useAccount();
+  const list = useFriends();
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ id: string; text: string; sent: boolean } | null>(null);
+  const said = note?.id === publicId ? note : null;
+  if (status !== 'signedIn' || !publicId || you) return { state: null, action: null, note: null } as const;
+  const person = list.people.find((p) => p.publicId === publicId);
+  // Until the list is here, it is not known whether you are friends already.
+  const known = person !== undefined || list.status === 'ready' || list.status === 'failed';
+  const state = person?.state ?? null;
+  const action = !known || said?.sent || state === 'friend' || state === 'outgoing' ? null : (state ?? 'add');
+  const act = async () => {
+    if (busy) return;
+    setBusy(true);
+    if (action === 'incoming' && person) {
+      const failed = await friends.accept(person.id);
+      setNote(failed ? { id: publicId, text: failed, sent: false } : null);
+    } else {
+      const answer = await friends.add(publicId);
+      setNote({ id: publicId, text: answer.message, sent: answer.ok });
+    }
+    setBusy(false);
+  };
+  return { state, action, note: said?.text ?? null, busy, act } as const;
+}
+
+/**
  * A player's card at a table: picture in its frame, name, #owner and title, and their stats in the
- * game being played. Signed-in players only; for you it is your own card.
+ * game being played; for a signed-in player, the way to ask them to be friends (or to accept their
+ * request). For you it is your own card; a guest's and a bot's say they have no stats.
  */
 export function PlayerCardSheet({
   game,
@@ -156,6 +188,7 @@ export function PlayerCardSheet({
   publicId,
   look,
   you,
+  bot = false,
   onClose,
 }: {
   game: StatsGame;
@@ -163,10 +196,13 @@ export function PlayerCardSheet({
   publicId: string | null;
   look: SeatLook | null;
   you: boolean;
+  /** A bot's seat at a table. */
+  bot?: boolean;
   onClose: () => void;
 }) {
   const t = useT();
   const own = useShop().card;
+  const friendship = useFriendship(publicId, you);
   const [fetched, setFetched] = useState<{ id: string; card: PlayerCard | null } | null>(null);
   useEffect(() => {
     if (you || !publicId) return;
@@ -181,42 +217,81 @@ export function PlayerCardSheet({
     <View style={styles.backdrop} testID="player-card">
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t.common.close} />
       <View style={styles.sheet} accessibilityViewIsModal>
-        <View style={styles.who}>
-          <Avatar
-            name={name}
-            url={card?.avatarUrl ?? null}
-            size={56}
-            avatar={look?.avatar ?? card?.loadout.avatar}
-            frame={look?.frame ?? card?.loadout.frame}
-          />
-          <View style={styles.names}>
-            <Text style={styles.name} numberOfLines={1}>
-              {name}
-            </Text>
-            <TitleLine look={look ?? (card ? cardLook(card, game) : null)} />
-            <Text style={styles.gameName}>{game === 'gur' ? t.stats.gur : t.stats.pishpirik}</Text>
+        {/* On a phone held sideways the stats can be taller than the screen: they scroll, the buttons stay. */}
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.scrolled}>
+          <View style={styles.who}>
+            <Avatar
+              name={name}
+              url={card?.avatarUrl ?? null}
+              size={56}
+              avatar={look?.avatar ?? card?.loadout.avatar}
+              frame={look?.frame ?? card?.loadout.frame}
+            />
+            <View style={styles.names}>
+              <Text style={styles.name} numberOfLines={1}>
+                {name}
+              </Text>
+              <TitleLine look={look ?? (card ? cardLook(card, game) : null)} />
+              <Text style={styles.gameName}>{game === 'gur' ? t.stats.gur : t.stats.pishpirik}</Text>
+              {friendship.state === 'friend' && (
+                <Text style={styles.friends} testID="friendship">
+                  {t.stats.areFriends}
+                </Text>
+              )}
+              {friendship.state === 'outgoing' && (
+                <Text style={styles.asked} testID="friendship">
+                  {t.stats.requestSent}
+                </Text>
+              )}
+            </View>
           </View>
-        </View>
-        {!publicId && !you ? (
-          <Text style={styles.note}>{t.stats.guest}</Text>
-        ) : card === undefined ? (
-          <Text style={styles.note}>{t.stats.loading}</Text>
-        ) : card === null ? (
-          <Text style={styles.note}>{t.stats.failed}</Text>
-        ) : (
-          <>
-            <TitleProgress game={game} stats={card.games[game]} />
-            <StatsBlock game={game} stats={card.games[game]} />
-            <Achievements game={game} earned={card.achievements} />
-          </>
+          {bot ? (
+            <Text style={styles.note}>{t.stats.bot}</Text>
+          ) : !publicId && !you ? (
+            <Text style={styles.note}>{t.stats.guest}</Text>
+          ) : card === undefined ? (
+            <Text style={styles.note}>{t.stats.loading}</Text>
+          ) : card === null ? (
+            <Text style={styles.note}>{t.stats.failed}</Text>
+          ) : (
+            <>
+              <TitleProgress game={game} stats={card.games[game]} />
+              <StatsBlock game={game} stats={card.games[game]} />
+              <Achievements game={game} earned={card.achievements} />
+            </>
+          )}
+        </ScrollView>
+        {friendship.note !== null && (
+          <Text style={styles.note} testID="friendship-note" accessibilityLiveRegion="polite">
+            {friendship.note}
+          </Text>
         )}
-        <Pressable
-          accessibilityRole="button"
-          onPress={onClose}
-          style={({ pressed }) => [styles.close, pressed && styles.pressed]}
-        >
-          <Text style={styles.closeText}>{t.common.close}</Text>
-        </Pressable>
+        <View style={styles.buttons}>
+          {friendship.action !== null && (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => void friendship.act()}
+              disabled={friendship.busy}
+              style={({ pressed }) => [styles.close, (pressed || friendship.busy) && styles.pressed]}
+            >
+              <Text style={styles.closeText}>
+                {friendship.action === 'incoming' ? t.stats.acceptFriend : t.stats.addFriend}
+              </Text>
+            </Pressable>
+          )}
+          {/* Beside a friend request, closing is the quiet choice. */}
+          <Pressable
+            accessibilityRole="button"
+            onPress={onClose}
+            style={({ pressed }) => [
+              styles.close,
+              friendship.action !== null && styles.quiet,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={[styles.closeText, friendship.action !== null && styles.quietText]}>{t.common.close}</Text>
+          </Pressable>
+        </View>
       </View>
     </View>
   );
@@ -271,13 +346,29 @@ const styles = StyleSheet.create({
     zIndex: 120,
     elevation: 120,
   },
-  sheet: { ...leatherPanel, ...shadow, width: '100%', maxWidth: 420, borderRadius: 18, padding: 16, gap: 12 },
+  sheet: {
+    ...leatherPanel,
+    ...shadow,
+    width: '100%',
+    maxWidth: 420,
+    maxHeight: '100%',
+    borderRadius: 18,
+    padding: 16,
+    gap: 12,
+  },
+  scroll: { flexGrow: 0, flexShrink: 1 },
+  scrolled: { gap: 12 },
   who: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   names: { flex: 1, gap: 3 },
   name: { color: colors.text, fontSize: 20, fontWeight: '900' },
   gameName: { color: colors.textMuted, fontSize: 12, fontWeight: '700' },
   note: { color: colors.textMuted, fontSize: 14 },
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10 },
   close: { ...brassButton, alignSelf: 'center', paddingVertical: 9, paddingHorizontal: 28, borderRadius: 16 },
   closeText: { color: colors.cardText, fontWeight: '800', fontSize: 15 },
+  quiet: { ...leatherButton, paddingHorizontal: 22 },
+  quietText: { color: colors.text },
+  friends: { color: colors.meld, fontSize: 13, fontWeight: '800' },
+  asked: { color: colors.textMuted, fontSize: 13, fontWeight: '700' },
   pressed: { opacity: 0.85 },
 });

@@ -361,6 +361,28 @@ describe('the online table', () => {
     expect(c.act).toHaveBeenCalledTimes(1);
   });
 
+  it("a tap on any player opens their card: a guest's and a bot's say they have no stats", async () => {
+    const c = connection();
+    const members = lobby().members.map((m, i) => (i === 2 ? { ...m, bot: true } : m));
+    await render(
+      <OnlineTable
+        lobby={table(game(1), 0, { members })}
+        connection={c.fake}
+        clockOffset={0}
+        status="online"
+        onLeave={jest.fn()}
+      />,
+    );
+    const seatOf = (name: string) =>
+      screen.getAllByTestId('seat').find((s) => (s.props.accessibilityLabel as string).startsWith(name))!;
+    await fireEvent.press(seatOf('Ben'));
+    expect(screen.getByTestId('player-card')).toHaveTextContent(/Ben.*A guest: no stats\./);
+    await fireEvent.press(within(screen.getByTestId('player-card')).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByTestId('player-card')).toBeNull();
+    await fireEvent.press(seatOf('Cem'));
+    expect(screen.getByTestId('player-card')).toHaveTextContent(/Cem.*A bot: no stats\./);
+  });
+
   it("sends your moves as intentions and shows the server's reason when one is refused", async () => {
     let g = discard(game(1), 1, t('R9b'));
     g = timeoutMove(g);

@@ -99,6 +99,7 @@ export function useOnlinePishpirikTable(
   const avatars = useMemo(() => lobby.members.map((m) => m.avatarUrl), [lobby.members]);
   const looks = useMemo(() => lobby.members.map((m) => m.look ?? null), [lobby.members]);
   const publicIds = useMemo(() => lobby.members.map((m) => m.publicId), [lobby.members]);
+  const bots = useMemo(() => lobby.members.map((m) => m.bot), [lobby.members]);
   // Every player sees their own cards (yours from this device: at once when you change them).
   const theme = useShop().loadout.cards as ThemeId;
 
@@ -107,6 +108,7 @@ export function useOnlinePishpirikTable(
     theme,
     looks,
     publicIds,
+    bots,
     names,
     avatars,
     selected: selected !== null && view.hand.includes(selected) ? selected : null,
