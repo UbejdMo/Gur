@@ -371,7 +371,7 @@ export const sq: Strings = {
   },
 
   onlineSetup: {
-    hint: 'Ulesh në një tavolinë me deri në tre lojtarë të tjerë, dhe luajnë vetëm njerëz: pa kompjuter. Loja fillon me të paktën dy lojtarë. Një raund.',
+    hint: 'Ulesh në një tavolinë me deri në tre lojtarë të tjerë, dhe luajnë vetëm njerëz: pa kompjuter. Loja fillon me të paktën dy lojtarë.',
     sameChoice: 'Takon vetëm lojtarët që kanë zgjedhur njësoj.',
     find: 'Gjej lojtarë',
     finding: 'Po kërkoj një tavolinë…',
@@ -502,6 +502,8 @@ export const sq: Strings = {
     waitingHost: (name: string | null) => `Po pritet ${name ?? 'drejtuesi'} të kthehet në dhomë`,
     nextNow: 'Raundi tjetër tani',
     backToLobby: 'Kthehu në dhomë',
+    rematch: (asked: number, here: number) => (asked > 0 ? `Revansh · ${asked}/${here}` : 'Revansh'),
+    rematchAsked: (asked: number, here: number) => `Në pritje të të tjerëve · ${asked}/${here}`,
   },
 
   moves: {
@@ -851,6 +853,8 @@ export const sq: Strings = {
     'This game has already started': 'Kjo lojë ka filluar tashmë',
     'This lobby is full': 'Kjo dhomë është plot',
     'This table starts by itself': 'Kjo tavolinë fillon vetë',
+    'At a public table, play again at a new table': 'Në një tavolinë publike, luaj sërish në një tavolinë të re',
+    'The match is not over yet': 'Ndeshja nuk ka mbaruar ende',
     'Wait until somebody else sits down': 'Prit derisa të ulet edhe dikush tjetër',
     'Type something first': 'Shkruaj diçka së pari',
     'You are already in the lobby': 'Je tashmë në dhomë',

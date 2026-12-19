@@ -1,22 +1,32 @@
 /**
- * The 12-13-1 choice for Play online, remembered on this device. Players are only matched with
- * players who made the same choice.
+ * The choices for Play online, remembered on this device: 12-13-1, and how many rounds (1, 3
+ * or 5). Players are only matched with players who made the same choices.
  */
 const KEY = 'gur.online';
 
-export function loadOnlineAceHigh(): boolean {
+export type OnlineRounds = 1 | 3 | 5;
+export type OnlineChoice = { aceHigh: boolean; rounds: OnlineRounds };
+
+export function loadOnlineChoice(): OnlineChoice {
   try {
-    const saved = JSON.parse(globalThis.localStorage?.getItem(KEY) ?? 'null') as { aceHigh?: unknown } | null;
-    return typeof saved?.aceHigh === 'boolean' ? saved.aceHigh : true;
+    const saved = JSON.parse(globalThis.localStorage?.getItem(KEY) ?? 'null') as {
+      aceHigh?: unknown;
+      rounds?: unknown;
+    } | null;
+    return {
+      aceHigh: typeof saved?.aceHigh === 'boolean' ? saved.aceHigh : true,
+      // One round, as before the choice existed.
+      rounds: saved?.rounds === 3 || saved?.rounds === 5 ? saved.rounds : 1,
+    };
   } catch {
-    // Storage can be blocked (private browsing): allowed, like everywhere else.
-    return true;
+    // Storage can be blocked (private browsing): allowed, one round, like everywhere else.
+    return { aceHigh: true, rounds: 1 };
   }
 }
 
-export function saveOnlineAceHigh(aceHigh: boolean): void {
+export function saveOnlineChoice(choice: OnlineChoice): void {
   try {
-    globalThis.localStorage?.setItem(KEY, JSON.stringify({ aceHigh }));
+    globalThis.localStorage?.setItem(KEY, JSON.stringify(choice));
   } catch {
     // Not remembered this time.
   }

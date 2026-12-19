@@ -570,6 +570,85 @@ describe('rounds and the end of the match', () => {
     expect(lobby.stateFor(ana).game!.status).toBe('playing');
   });
 
+  /** Players with nobody moving, so the clock plays every turn, until their one-round match is over. */
+  function overMatch(names: string[], settings: { rounds?: 1 | 3 | 5; fillWithBots?: boolean } = {}) {
+    const made = makeLobby({ nextRoundDelayMs: 12_000 });
+    const ids = names.map((name) => made.lobby.join(name));
+    made.lobby.setSettings(ids[0]!, { rounds: 1, ...settings });
+    made.lobby.start(ids[0]!);
+    for (let i = 0; i < 6000 && made.lobby.stateFor(ids[0]!).game!.status !== 'matchOver'; i++) {
+      vi.advanceTimersByTime(1_000);
+    }
+    expect(made.lobby.stateFor(ids[0]!).game!.status).toBe('matchOver');
+    const chat = (id: string) => made.lobby.stateFor(id).members[made.lobby.stateFor(id).you]!.chatId;
+    return { ...made, ids, chat };
+  }
+
+  it('after the match everyone may ask for a rematch: 1/2, and the last one starts a new match with the same options', () => {
+    const { lobby, ids, chat } = overMatch(['Ana', 'Ben']);
+    const [ana, ben] = ids as [string, string];
+    expect(lobby.stateFor(ben).rematch).toEqual([]);
+    // Ben asks first (not only the leader may); asking twice counts once
+    lobby.rematch(ben);
+    lobby.rematch(ben);
+    const asked = lobby.stateFor(ana);
+    expect(asked.rematch).toEqual([chat(ben)]);
+    expect(asked.game!.status).toBe('matchOver');
+    lobby.rematch(ana);
+    const again = lobby.stateFor(ana);
+    expect(again.game!.status).toBe('playing');
+    expect(again.game!.round.number).toBe(1);
+    expect(again.game!.settings).toMatchObject({ rounds: 1 });
+    expect(again.members.map((m) => [m.name, m.bot, m.host])).toEqual([
+      ['Ana', false, true],
+      ['Ben', false, false],
+    ]);
+    expect(again.rematch).toEqual([]);
+    expect(() => lobby.rematch(ana)).toThrow('The match is not over yet');
+  });
+
+  it('a rematch is played by those still here: who went, or whose app closed, is left out', () => {
+    const { lobby, ids, chat } = overMatch(['Ana', 'Ben', 'Cem']);
+    const [ana, ben, cem] = ids as [string, string, string];
+    lobby.rematch(ana);
+    lobby.rematch(cem);
+    expect(lobby.stateFor(ana).game!.status).toBe('matchOver');
+    // Ben's app closes without his asking: Ana and Cem play on, without him
+    lobby.setConnected(ben, false);
+    const again = lobby.stateFor(ana);
+    expect(again.game!.status).toBe('playing');
+    expect(again.members.map((m) => m.name)).toEqual(['Ana', 'Cem']);
+    expect(lobby.has(ben)).toBe(false);
+    expect(lobby.stateFor(cem).members.map((m) => m.chatId)).toEqual([chat(ana), chat(cem)]);
+  });
+
+  it('alone with bots a rematch starts at once; alone without them there is nobody to play with', () => {
+    const solo = overMatch(['Ana'], { fillWithBots: true });
+    solo.lobby.rematch(solo.ids[0]!);
+    const again = solo.lobby.stateFor(solo.ids[0]!);
+    expect(again.game!.status).toBe('playing');
+    expect(again.members.map((m) => m.bot)).toEqual([false, true, true, true]);
+
+    const { lobby, ids } = overMatch(['Ana', 'Ben']);
+    lobby.leave(ids[1]!);
+    expect(() => lobby.rematch(ids[0]!)).toThrow('You need at least 2 players. Invite a friend, or turn on bots');
+    expect(lobby.stateFor(ids[0]!).game!.status).toBe('matchOver');
+  });
+
+  it('the leader can still take everyone back to the lobby, which drops the asks for a rematch', () => {
+    const { lobby, ids } = overMatch(['Ana', 'Ben']);
+    const [ana, ben] = ids as [string, string];
+    lobby.rematch(ben);
+    lobby.next(ana);
+    expect(lobby.stateFor(ben)).toMatchObject({ game: null, rematch: [] });
+    expect(() => lobby.rematch(ben)).toThrow('The match is not over yet');
+    // a public table has no rematch: Play again finds a new table
+    const open = makeLobby({ open: { aceHigh: false } }).lobby;
+    const dea = open.join('Dea');
+    expect(open.stateFor(dea).rematch).toBeUndefined();
+    expect(() => open.rematch(dea)).toThrow('At a public table, play again at a new table');
+  });
+
   it('stops its clocks when it is thrown away', () => {
     const { lobby, ana } = soloMatch(1);
     const turn = lobby.stateFor(ana).game!.round.turn;

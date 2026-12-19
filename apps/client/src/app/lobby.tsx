@@ -41,7 +41,7 @@ export default function LobbyScreen() {
     if (!lobby) return;
     const me = lobby.members[lobby.you]!;
     // A guest plays under the name they typed (their seat may say "Ana 2"); the server knows a signed-in player.
-    const answer = await online.find(online.savedName() || me.name, lobby.settings.aceHigh);
+    const answer = await online.find(online.savedName() || me.name, lobby.settings.aceHigh, lobby.settings.rounds);
     if (!answer.ok) leave();
   };
 

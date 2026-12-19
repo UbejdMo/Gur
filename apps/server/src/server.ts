@@ -259,11 +259,14 @@ export function createGameServer(config: GameServerConfig = {}): GameServer {
       answer(reply, async () => {
         const aceHigh = request?.aceHigh;
         if (typeof aceHigh !== 'boolean') throw new LobbyError('Choose whether 12-13-1 is allowed');
+        // An older app does not say how many rounds: one, as before.
+        const rounds = request?.rounds ?? 1;
+        if (rounds !== 1 && rounds !== 3 && rounds !== 5) throw new LobbyError('A match has 1, 3 or 5 rounds');
         const player = await identify(request?.token);
         // A guest's name is checked before they leave the table they were at.
         if (!player) cleanName(request?.name);
         release(socket, true);
-        const lobby = lobbies.findOpen(aceHigh, player?.userId) ?? lobbies.create({ aceHigh });
+        const lobby = lobbies.findOpen(aceHigh, player?.userId, rounds) ?? lobbies.create({ aceHigh, rounds });
         const seat = player ? lobby.seatOfAccount(player.userId) : null;
         const memberId = seat ?? lobby.join(request?.name, player, request?.theme);
         if (seat && request?.theme !== undefined) lobby.equip(seat, request.theme);
@@ -309,6 +312,13 @@ export function createGameServer(config: GameServerConfig = {}): GameServer {
       answer(reply, () => {
         const { lobby, memberId } = seatOf(socket);
         lobby.next(memberId);
+      }),
+    );
+
+    socket.on('rematch', (reply) =>
+      answer(reply, () => {
+        const { lobby, memberId } = seatOf(socket);
+        lobby.rematch(memberId);
       }),
     );
 

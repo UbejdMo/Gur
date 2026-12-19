@@ -299,7 +299,8 @@ function PublicTable({ lobby, onStart, onLeave, chat, onSay, onReport, clockOffs
         </View>
         <View style={low ? [styles.half, styles.halfRight] : styles.stack}>
           <Text style={styles.hint} testID="table-rules">
-            {lobby.settings.aceHigh ? t.lobby.rulesAceHigh : t.lobby.rulesNoAceHigh} · {t.lobby.oneRound}
+            {lobby.settings.aceHigh ? t.lobby.rulesAceHigh : t.lobby.rulesNoAceHigh} ·{' '}
+            {lobby.settings.rounds === 1 ? t.lobby.oneRound : t.lobby.roundsCount(lobby.settings.rounds)}
           </Text>
 
           <Text style={styles.hint} testID="lobby-code" accessibilityLabel={t.lobby.codeSpoken(lobby.code)}>

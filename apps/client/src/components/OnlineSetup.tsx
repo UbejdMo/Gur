@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import type { Ack } from '@gur/server/protocol';
+import type { OnlineChoice, OnlineRounds } from '@/online/onlineSettings';
 import { brassButton, colors, serif } from '@/theme';
 import { useT } from '@/i18n';
 
@@ -8,18 +9,21 @@ type Props = {
   /** A signed-in player's name; null for a guest, who types one. */
   username: string | null;
   initialName: string;
-  initialAceHigh: boolean;
-  onFind: (name: string, aceHigh: boolean) => Promise<Ack>;
+  initial: OnlineChoice;
+  onFind: (name: string, choice: OnlineChoice) => Promise<Ack>;
 };
 
+const ROUNDS: readonly OnlineRounds[] = [1, 3, 5];
+
 /**
- * Before Play online: the name a guest plays under, and 12-13-1. Players are only matched with
- * players who made the same choice.
+ * Before Play online: the name a guest plays under, 12-13-1, and how many rounds, as with
+ * friends. Players are only matched with players who made the same choices.
  */
-export function OnlineSetup({ username, initialName, initialAceHigh, onFind }: Props) {
+export function OnlineSetup({ username, initialName, initial, onFind }: Props) {
   const t = useT();
   const [typed, setTyped] = useState(initialName);
-  const [aceHigh, setAceHigh] = useState(initialAceHigh);
+  const [aceHigh, setAceHigh] = useState(initial.aceHigh);
+  const [rounds, setRounds] = useState<OnlineRounds>(initial.rounds);
   const [busy, setBusy] = useState(false);
   const [slow, setSlow] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,7 +44,7 @@ export function OnlineSetup({ username, initialName, initialAceHigh, onFind }: P
     if (!name.trim()) return setError(t.common.chooseName);
     setError(null);
     setBusy(true);
-    const answer = await onFind(name, aceHigh);
+    const answer = await onFind(name, { aceHigh, rounds });
     setBusy(false);
     if (!answer.ok) setError(answer.error);
   };
@@ -84,6 +88,27 @@ export function OnlineSetup({ username, initialName, initialAceHigh, onFind }: P
           trackColor={{ true: colors.accent, false: colors.table }}
           thumbColor={colors.accentLight}
         />
+      </View>
+      <View style={styles.option}>
+        <View style={styles.optionText}>
+          <Text style={styles.optionTitle}>{t.lobby.rounds}</Text>
+          <Text style={styles.hint}>{t.lobby.roundsHint}</Text>
+        </View>
+        <View style={styles.rounds} accessibilityRole="radiogroup" accessibilityLabel={t.lobby.rounds}>
+          {ROUNDS.map((n) => (
+            <Pressable
+              key={n}
+              accessibilityRole="radio"
+              accessibilityLabel={t.lobby.roundsCount(n)}
+              accessibilityState={{ checked: rounds === n }}
+              aria-checked={rounds === n}
+              onPress={() => setRounds(n)}
+              style={[styles.round, rounds === n && styles.roundOn]}
+            >
+              <Text style={[styles.roundText, rounds === n && styles.roundTextOn]}>{n}</Text>
+            </Pressable>
+          ))}
+        </View>
       </View>
       <Pressable
         accessibilityRole="button"
@@ -129,4 +154,18 @@ const styles = StyleSheet.create({
   dim: { opacity: 0.6 },
   pressed: { opacity: 0.8 },
   error: { color: colors.danger, fontSize: 14, textAlign: 'center' },
+  // The rounds, as in a friends lobby.
+  rounds: { flexDirection: 'row', gap: 6 },
+  round: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: colors.textMuted,
+  },
+  roundOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+  roundText: { color: colors.text, fontSize: 16, fontWeight: '800' },
+  roundTextOn: { color: '#2A2A2A' },
 });
