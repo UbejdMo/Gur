@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { LayoutChangeEvent } from 'react-native';
 import { BUBBLE_MS, isEmoji } from '@/online/tableChat';
-import { colors } from '@/theme';
+import { colors, serif } from '@/theme';
 import { BubbleMark, BubbleShape, artOf } from '@/cosmetics/designArt';
 
 type Props = {
@@ -123,7 +123,7 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   bubbleCut: { borderRadius: 6 },
-  italic: { fontStyle: 'italic', fontFamily: 'Georgia, "Times New Roman", serif' },
+  italic: { fontStyle: 'italic', fontFamily: serif },
   onOrange: { textShadowColor: 'rgba(90, 30, 0, 0.7)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 2 },
   text: { color: '#1B1B1B', fontSize: 14, fontWeight: '700', textAlign: 'center' },
   emoji: { fontSize: 28, lineHeight: 34 },

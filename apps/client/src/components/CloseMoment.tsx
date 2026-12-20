@@ -3,7 +3,6 @@ import {
   AccessibilityInfo,
   Animated,
   Easing,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -18,7 +17,9 @@ import { useT } from '@/i18n';
 
 /** How long the close is shown before the results, unless a tap skips it. */
 export const CLOSE_MOMENT_MS = 2600;
-const native = Platform.OS !== 'web';
+// Every animation runs on the JS driver, as everywhere in the app (Motion.tsx): on a phone the
+// native driver's values never came back to JavaScript, so the next redraw (the turn clock's, every
+// second) put a view back where its animation started: the hidden cards showed their backs again.
 const STAGGER = 110;
 
 /**
@@ -62,7 +63,7 @@ export function CloseMoment({ view, headline, onDone }: { view: PlayerView; head
       .catch(() => {});
     const landing = 200 + groups.length * STAGGER + 120;
     const timing = (value: Animated.Value, ms: number, delay: number, easing = Easing.out(Easing.cubic)) =>
-      Animated.timing(value, { toValue: 1, duration: ms, delay, easing, useNativeDriver: native });
+      Animated.timing(value, { toValue: 1, duration: ms, delay, easing, useNativeDriver: false });
     Animated.parallel([
       timing(fade, 220, 0),
       ...opened.map((v, i) => timing(v, 320, 200 + i * STAGGER, Easing.out(Easing.back(1.6)))),

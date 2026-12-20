@@ -4,6 +4,7 @@ import type { StyleProp, ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { getCard } from '@gur/pishpirik';
 import type { CardId } from '@gur/pishpirik';
+import { serif } from './look';
 import { usePT } from './strings';
 import { ThemedBack } from '@/cosmetics/CardBacks';
 import { themes, useThemeId } from '@/cosmetics/themes';
@@ -255,11 +256,15 @@ function CardFace({
       style={[
         styles.corner,
         flip ? { right: cornerX, bottom: cornerY, transform: [{ rotate: '180deg' }] } : { left: cornerX, top: cornerY },
-        { width: width * 0.17 },
+        // "10" needs more room than one letter: in a phone's bold digits it wrapped to "1" over "0".
+        { width: width * (label.length > 1 ? 0.25 : 0.17) },
       ]}
     >
       <Text
         selectable={false}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.7}
         style={[
           styles.cornerRank,
           serifed && styles.serifRank,
@@ -709,7 +714,7 @@ const styles = StyleSheet.create({
   noEdge: { borderWidth: 0 },
   picture: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },
   courtIndex: { position: 'absolute', alignItems: 'center' },
-  serifRank: { fontWeight: '700', fontFamily: 'Georgia, "Times New Roman", serif', letterSpacing: 0 },
+  serifRank: { fontWeight: '700', fontFamily: serif, letterSpacing: 0 },
   hovered: { boxShadow: '0px 10px 20px rgba(0, 0, 0, 0.45), 0px 0px 0px 1px rgba(227, 179, 65, 0.5)' },
   sheen: {
     ...StyleSheet.absoluteFill,
@@ -730,7 +735,7 @@ const styles = StyleSheet.create({
   },
   courtInner: { ...StyleSheet.absoluteFill, borderWidth: 1 },
   courtHalf: { alignItems: 'center' },
-  courtLetter: { fontWeight: '700', fontFamily: 'Georgia, "Times New Roman", serif' },
+  courtLetter: { fontWeight: '700', fontFamily: serif },
   courtDivider: { flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch', paddingHorizontal: 4, gap: 3 },
   courtLine: { flex: 1, height: 1, opacity: 0.5 },
   backFrame: {

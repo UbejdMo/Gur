@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useId, useState } from 'react';
-import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { ClipPath, Defs, Ellipse, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { seatsOf } from '@gur/pishpirik';
 import type { PlayerView } from '@gur/pishpirik';
@@ -13,7 +13,9 @@ import type { PishpirikStrings } from './strings';
  * glass of çaj, the deck cut before the deal, "the last cards!", and the bots' lines.
  */
 
-const native = Platform.OS !== 'web';
+// Every animation runs on the JS driver, as everywhere in the app (Motion.tsx): on a phone the
+// native driver's values never came back to JavaScript, so the next redraw (the turn clock's, every
+// second) put a view back where its animation started: the hidden cards showed their backs again.
 
 // ---------- the plis ----------
 
@@ -119,7 +121,7 @@ export function LastCardsPlate({ pt }: { pt: PishpirikStrings }) {
       toValue: 1,
       duration: 420,
       easing: Easing.out(Easing.back(1.6)),
-      useNativeDriver: native,
+      useNativeDriver: false,
     }).start();
   }, [rise]);
   return (
@@ -189,7 +191,7 @@ export function RoundEndPlate({
       duration: 420,
       delay: 350,
       easing: Easing.out(Easing.back(1.6)),
-      useNativeDriver: native,
+      useNativeDriver: false,
     }).start();
   }, [rise]);
   const who = (seat: number) => (seat === view.seat ? pt.you : names[seat]!);
@@ -330,13 +332,13 @@ export function DeckCut({
             toValue: 1,
             duration: 230,
             easing: Easing.inOut(Easing.quad),
-            useNativeDriver: native,
+            useNativeDriver: false,
           }),
           Animated.timing(riffle, {
             toValue: 0,
             duration: 230,
             easing: Easing.inOut(Easing.quad),
-            useNativeDriver: native,
+            useNativeDriver: false,
           }),
         ]),
         { iterations: 2 },
@@ -347,7 +349,7 @@ export function DeckCut({
         toValue: 1,
         duration: 520,
         easing: Easing.inOut(Easing.cubic),
-        useNativeDriver: native,
+        useNativeDriver: false,
       }).start();
     }
   }, [phase, riffle, lift]);
@@ -529,7 +531,7 @@ export function FlipIn({ index, width, children }: { index: number; width: numbe
       duration: 520,
       delay: 250 + index * 380,
       easing: Easing.inOut(Easing.quad),
-      useNativeDriver: native,
+      useNativeDriver: false,
     }).start();
   }, [turn, index]);
   return (
