@@ -1,6 +1,6 @@
 {
   "name": "@gur/client",
-  "main": "expo-router/entry",
+  "main": "index.ts",
   "dependencies": {
     "@gur/engine": "workspace:*",
     "@gur/pishpirik": "workspace:*",
@@ -12,6 +12,7 @@
     "expo-linking": "~58.0.17",
     "expo-localization": "~58.0.5",
     "expo-router": "~58.0.31",
+    "expo-sqlite": "~58.0.16",
     "expo-status-bar": "~58.0.5",
     "expo-updates": "~58.0.22",
     "react": "19.3.0",
