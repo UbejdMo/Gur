@@ -14,6 +14,14 @@ export const en = {
     names: { en: 'English', sq: 'Shqip' },
   },
 
+  /** A screen that failed (the root layout's ErrorBoundary): shown instead of the app closing. */
+  oops: {
+    title: 'Something went wrong',
+    body: 'This screen could not be shown. Try again, or go back to the games.',
+    report: 'If it keeps happening, send a screenshot of this to Gurik’s owners.',
+    retry: 'Try again',
+    home: 'Back to the games',
+  },
   common: {
     you: 'You',
     youMark: ' (you)',

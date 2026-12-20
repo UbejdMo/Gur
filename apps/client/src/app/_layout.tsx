@@ -1,8 +1,10 @@
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
+import type { ErrorBoundaryProps } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { Invites } from '@/components/Invites';
 import { RewardToast } from '@/components/RewardToast';
+import { SomethingWentWrong } from '@/components/SomethingWentWrong';
 import { wakeServer } from '@/online/config';
 import { colors } from '@/theme';
 
@@ -15,6 +17,15 @@ const roomTheme = {
   ...DarkTheme,
   colors: { ...DarkTheme.colors, background: colors.backdrop, card: colors.backdrop },
 };
+
+/**
+ * A screen that fails shows what went wrong, with a way to try again and back to the games,
+ * instead of the phone app closing at once (or a browser going blank). Expo Router shows this
+ * for an error anywhere under the root layout.
+ */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  return <SomethingWentWrong error={error} onRetry={() => void retry()} />;
+}
 
 export default function RootLayout() {
   // The game server may be asleep: start waking it now, before anyone taps to play online.
