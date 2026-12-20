@@ -8,6 +8,9 @@
     "runtimeVersion": {
       "policy": "appVersion"
     },
+    "updates": {
+      "url": "https://u.expo.dev/74d6bb98-59f1-4c62-8370-f48418a8c984"
+    },
     "orientation": "landscape",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -30,6 +33,11 @@
     "plugins": [["expo-router", { "asyncRoutes": { "web": false } }]],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "74d6bb98-59f1-4c62-8370-f48418a8c984"
+      }
     }
   }
 }

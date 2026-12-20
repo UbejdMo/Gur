@@ -5,6 +5,10 @@ Expo Go on an iPhone or an Android phone, wherever they are. No computer is need
 game, running inside Expo Go: guests only for now (bots, friends by code, online), since accounts are built for the
 web so far.
 
+Gurik's are the organization **gurpishp** and the project **@gurpishp/gur**
+([on expo.dev](https://expo.dev/accounts/gurpishp/projects/gur)). To let someone else open the app, invite them to
+the organization (step 3 below).
+
 ## Setting it up (once)
 
 1. Make a free account at [expo.dev](https://expo.dev). Everyone who should open the app makes their own.
