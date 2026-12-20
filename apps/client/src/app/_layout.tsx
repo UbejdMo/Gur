@@ -32,7 +32,9 @@ export default function RootLayout() {
   useEffect(wakeServer, []);
   return (
     <ThemeProvider value={roomTheme}>
-      <Stack screenOptions={{ headerShown: false }} />
+      {/* As in a browser: no swiping back (a tile dragged from the left edge of an iPhone went back
+          a screen) and no sliding between screens. Every screen has its own way back. */}
+      <Stack screenOptions={{ headerShown: false, gestureEnabled: false, animation: 'none' }} />
       {/* Over every screen: invitations from friends reach you wherever you are. */}
       <Invites />
       {/* What a game just paid you: coins, a new title, achievements. */}

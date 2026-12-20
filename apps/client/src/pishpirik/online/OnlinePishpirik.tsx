@@ -23,6 +23,7 @@ import {
 import { MODES, TARGETS, playerCountOf, rrezimiAllowed } from '@gur/pishpirik';
 import type { PlayerView } from '@gur/pishpirik';
 import type { PishpirikLobbySettings, PishpirikLobbyState, PublicLength } from '@gur/server/pishpirik';
+import { DepthBox } from '@/components/DepthBox';
 import { avatarColor, initialOf } from '@/components/PlayerPanel';
 import { InviteFriends } from '@/components/InviteFriends';
 import { AwayNotice, OpponentLeftOverlay } from '@/components/OpponentLeft';
@@ -437,30 +438,26 @@ function Searching() {
   return (
     <View style={styles.searching} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {[0, 1, 2].map((i) => (
-        <Animated.View
+        <DepthBox
           key={i}
-          style={{
-            transform: [
-              { perspective: 400 },
-              {
-                rotateY: t.interpolate({
-                  inputRange: [0, i, i + 0.5, i + 1, 3],
-                  outputRange: ['0deg', '0deg', '90deg', '0deg', '0deg'],
-                  extrapolate: 'clamp',
-                }),
-              },
-              {
-                translateY: t.interpolate({
-                  inputRange: [0, i, i + 0.5, i + 1, 3],
-                  outputRange: [0, 0, -10, 0, 0],
-                  extrapolate: 'clamp',
-                }),
-              },
-            ],
-          }}
+          eye={400}
+          turn={t.interpolate({
+            inputRange: [0, i, i + 0.5, i + 1, 3],
+            outputRange: ['0deg', '0deg', '90deg', '0deg', '0deg'],
+            extrapolate: 'clamp',
+          })}
+          then={[
+            {
+              translateY: t.interpolate({
+                inputRange: [0, i, i + 0.5, i + 1, 3],
+                outputRange: [0, 0, -10, 0, 0],
+                extrapolate: 'clamp',
+              }),
+            },
+          ]}
         >
           <Card width={44} rotate={(i - 1) * 8} />
-        </Animated.View>
+        </DepthBox>
       ))}
     </View>
   );

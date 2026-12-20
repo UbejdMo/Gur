@@ -5,6 +5,7 @@ import type { LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tileId, turnSeconds } from '@gur/engine';
 import type { TileId } from '@gur/engine';
+import { DepthBox } from './DepthBox';
 import { DiscardRow } from './DiscardRow';
 import { FullscreenButton } from './FullscreenButton';
 import { CloseIcon } from './icons';
@@ -251,14 +252,14 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
   };
 
   // The table: a walnut rail with a brass inlay round the baize, leaning away a little, as in Pishpirik.
+  // It leans in a box of its own, so the rack, the panels and leaving's question are drawn over it
+  // on a phone too (DepthBox); the box is what is lifted above the rack while a tile is in the air.
   const onTable = (felt: ReactNode) => (
-    <View
-      style={[
-        styles.table3d,
-        wide ? styles.tableWide : styles.tableNarrow,
-        lifted && styles.lifted,
-        { transform: [{ perspective: 1400 }, { rotateX: `${tight ? 6 : short ? 8 : wide ? 12 : 7}deg` }] },
-      ]}
+    <DepthBox
+      eye={1400}
+      lean={`${tight ? 6 : short ? 8 : wide ? 12 : 7}deg`}
+      style={[wide ? styles.tableWide : styles.tableNarrow, lifted && styles.lifted]}
+      viewStyle={styles.table3d}
     >
       <View
         style={[styles.railSide, { borderRadius: radius, backgroundImage: tableSkin.railSide }]}
@@ -280,7 +281,7 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
           {felt}
         </View>
       </View>
-    </View>
+    </DepthBox>
   );
   const feltShape = { borderRadius: radius - rail, paddingHorizontal: feltPadX, paddingVertical: feltPadY };
 
@@ -661,7 +662,7 @@ const styles = StyleSheet.create({
   // Your panel gives way to the buttons (Close makes the row fuller) rather than lying under them.
   youCell: { flex: 1, minWidth: 0 },
   // The table, leaning back from its front edge.
-  table3d: { transformOrigin: '50% 60%' },
+  table3d: { flex: 1, transformOrigin: '50% 60%' },
   tableWide: { flex: 1, minHeight: 0 },
   tableNarrow: { flex: 1, minHeight: 200 },
   railSide: {
