@@ -58,6 +58,8 @@ export function DragSource({ enabled, onTap, onDrop, onDragChange, children }: P
         else if (Platform.OS !== 'web') onTap();
       },
       onPanResponderTerminate: reset,
+      // A tile in the air stays in the hand: nothing else may take the touch over.
+      onPanResponderTerminationRequest: () => false,
     });
   }, [pan, enabled, onTap, onDrop, onDragChange]);
 

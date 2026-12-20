@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { DepthBox } from '@/components/DepthBox';
 import { Popover } from '@/components/Popover';
 import { SomethingWentWrong } from '@/components/SomethingWentWrong';
 import { Card } from '@/pishpirik/Card';
@@ -29,6 +30,18 @@ function find(node: Node | Node[] | string | null, type: string): Node[] {
   return [...(node.type === type ? [node] : []), ...(node.children ?? []).flatMap((n) => find(n as Node, type))];
 }
 
+/** Every view with its parent, depth first. */
+function withParents(node: Node, parent: Node | null = null): { node: Node; parent: Node | null }[] {
+  const kids = (node.children ?? []).filter((n): n is Node => typeof n !== 'string');
+  return [{ node, parent }, ...kids.flatMap((n) => withParents(n, node))];
+}
+
+/** Whether a view is turned in depth. */
+function turned(node: Node): boolean {
+  const transform = StyleSheet.flatten(node.props.style as never)?.transform;
+  return Array.isArray(transform) && transform.some((step) => 'perspective' in step || 'rotateX' in step);
+}
+
 describe('on a phone', () => {
   it('a panel over the screen goes whichever way the phone is held: an iPhone closes a sideways app whose panel is upright only', async () => {
     await render(
@@ -45,6 +58,29 @@ describe('on a phone', () => {
     const ten = screen.getAllByText('10');
     expect(ten.length).toBeGreaterThan(0);
     for (const text of ten) expect(text.props.numberOfLines).toBe(1);
+  });
+
+  it('a view turned in depth lies in a box of its own, so what lies over it is drawn over it (on an iPhone a panel over the table came out empty)', async () => {
+    await render(
+      <View>
+        <DepthBox eye={1400} lean="8deg" style={{ flex: 1 }}>
+          <Text>On the felt</Text>
+        </DepthBox>
+        <Text>Over the table</Text>
+      </View>,
+    );
+    const views = withParents(screen.toJSON() as unknown as Node);
+    const tilted = views.filter(({ node }) => turned(node));
+    expect(tilted).toHaveLength(1);
+    const box = tilted[0]!.parent!;
+    // A box React Native keeps, holding the turned view alone; what lies over the table is beside the box.
+    expect(box.props.collapsable).toBe(false);
+    expect(box.children).toEqual([tilted[0]!.node]);
+    expect(StyleSheet.flatten(tilted[0]!.node.props.style as never).transform).toEqual([
+      { perspective: 1400 },
+      { rotateX: '8deg' },
+    ]);
+    expect(screen.getByText('On the felt')).toBeOnTheScreen();
   });
 
   it('a screen that fails says so, with a way to try again and back to the games, instead of closing the app', async () => {
@@ -86,6 +122,35 @@ describe("the app's code, for phones", () => {
         .map((m) => `${f.split('/src/')[1]}: useNativeDriver: ${m[1]}`),
     );
     expect(native).toEqual([]);
+  });
+
+  it('turns a view in depth only through DepthBox, which keeps the depth in a box of its own', () => {
+    const turns = files
+      .filter((f) => !f.endsWith('/components/DepthBox.tsx'))
+      .flatMap((f) =>
+        [...readFileSync(f, 'utf8').matchAll(/\b(perspective|rotate[XY3d]+|translateZ|scaleZ|matrix3d)\s*[:(]/g)].map(
+          (m) => `${f.split('/src/')[1]}: ${m[0]}`,
+        ),
+      );
+    expect(turns).toEqual([]);
+  });
+
+  it('lets no swipe take a player back a screen and slides no screen in, as in a browser (a tile dragged from the left edge went back)', () => {
+    const layout = readFileSync(join(__dirname, '../src/app/_layout.tsx'), 'utf8');
+    expect(layout).toMatch(/gestureEnabled:\s*false/);
+    expect(layout).toMatch(/animation:\s*'none'/);
+  });
+
+  it('keeps a drag to the end: nothing else may take the touch from a tile or card in the air', () => {
+    const loose = files
+      .filter((f) => {
+        const source = readFileSync(f, 'utf8');
+        return (
+          /PanResponder\.create/.test(source) && !/onPanResponderTerminationRequest:\s*\(\)\s*=>\s*false/.test(source)
+        );
+      })
+      .map((f) => f.split('/src/')[1]);
+    expect(loose).toEqual([]);
   });
 
   it('names one font, not a CSS font list (an iPhone takes the whole list as one unknown name)', () => {

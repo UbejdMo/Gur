@@ -160,6 +160,8 @@ export function Rack({
         else if (target !== null && target.slot !== from.slot) onDrop(from.tile, target.slot, target.side);
       },
       onPanResponderTerminate: reset,
+      // A tile in the air stays in the hand: nothing else may take the touch over.
+      onPanResponderTerminationRequest: () => false,
     });
   }, [pan, slot, rowStride, cols, onDrop, onDropUp]);
 

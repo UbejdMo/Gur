@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MODES, TARGETS, rrezimiAllowed } from '@gur/pishpirik';
+import { DepthBox } from '@/components/DepthBox';
 import { TopBar } from '@/components/TopBar';
 import { Card } from './Card';
 import { brassButton, ink, material, serif } from './look';
@@ -48,10 +49,13 @@ export function Setup({
           <TopBar onBack={onBack} backText={pt.title} backLabel={pt.backToPishpirik} />
         </View>
         <View style={[styles.header, short && styles.headerShort]}>
-          <View
+          {/* Lying back on a big screen; on a short one only smaller. */}
+          <DepthBox
+            eye={600}
+            lean={short ? undefined : '18deg'}
+            then={short ? [{ scale: 0.7 }] : undefined}
             style={[styles.fan, short && styles.fanShort]}
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
+            picture
           >
             <DealIn index={0} from={{ x: 26, y: 10 }} style={styles.fanCard}>
               <Card id={10} width={50} rotate={-16} />
@@ -62,7 +66,7 @@ export function Setup({
             <DealIn index={2} from={{ x: -26, y: 10 }} style={[styles.fanCard, { left: 56 }]}>
               <Card id={49} width={50} rotate={16} />
             </DealIn>
-          </View>
+          </DepthBox>
           <Text style={[styles.title, short && styles.titleShort]} accessibilityRole="header">
             {pt.title}
           </Text>
@@ -236,8 +240,8 @@ const styles = StyleSheet.create({
   footerShort: { paddingVertical: 6 },
   header: { alignItems: 'center', gap: 4 },
   headerShort: { flexDirection: 'row', gap: 14, marginTop: 0 },
-  fan: { width: 108, height: 78, marginBottom: 8, transform: [{ perspective: 600 }, { rotateX: '18deg' }] },
-  fanShort: { marginBottom: 0, transform: [{ scale: 0.7 }] },
+  fan: { width: 108, height: 78, marginBottom: 8 },
+  fanShort: { marginBottom: 0 },
   fanCard: { position: 'absolute', left: 0, top: 0 },
   title: {
     color: ink.brassLight,

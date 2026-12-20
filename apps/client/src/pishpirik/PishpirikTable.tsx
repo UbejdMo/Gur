@@ -4,6 +4,7 @@ import { Animated, Image, PanResponder, Pressable, StyleSheet, Text, View, useWi
 import type { LayoutChangeEvent, ViewStyle } from 'react-native';
 import { JACK_PISHPIRIK_POINTS, PISHPIRIK_POINTS, seatsOf } from '@gur/pishpirik';
 import type { CardId, PishpirikKind, PlayerView } from '@gur/pishpirik';
+import { DepthBox } from '@/components/DepthBox';
 import { avatarColor, initialOf } from '@/components/PlayerPanel';
 import { SpeechBubble } from '@/components/SpeechBubble';
 import { TableChat } from '@/components/TableChat';
@@ -198,12 +199,14 @@ function TableInRoundDesign({ model, onLeave }: Props) {
         <Animated.View
           style={[styles.tableZone, short && styles.tableZoneShort, { transform: [{ translateX: shake }] }]}
         >
-          <View
-            ref={table}
-            style={[
-              styles.table3d,
-              { transform: [{ perspective: 1400 }, { rotateX: `${tableTilt(landscape, short)}deg` }] },
-            ]}
+          {/* The table leans back in a box of its own, so what lies over it (the hidden cards, the
+              banners, the plates) is drawn over it on a phone too (DepthBox). */}
+          <DepthBox
+            eye={1400}
+            lean={`${tableTilt(landscape, short)}deg`}
+            style={styles.tableBox}
+            viewStyle={styles.table3d}
+            viewRef={table}
           >
             {/* The front edge of the table, seen below the top: it gives the table its thickness. */}
             <View
@@ -265,7 +268,7 @@ function TableInRoundDesign({ model, onLeave }: Props) {
                 </View>
               </View>
             </View>
-          </View>
+          </DepthBox>
           <PishpirikBanner moment={moment} model={model} pt={pt} />
           <HiddenCards model={model} pt={pt} short={short} />
           {lastCards && <LastCardsPlate pt={pt} />}
@@ -1260,6 +1263,7 @@ const styles = StyleSheet.create({
   roomLight: { ...StyleSheet.absoluteFill, backgroundImage: material.roomLight },
   tableZone: { flex: 1, paddingHorizontal: '1.5%', paddingTop: 6, paddingBottom: 10 },
   tableZoneShort: { paddingTop: 0, paddingBottom: 6 },
+  tableBox: { flex: 1 },
   table3d: { flex: 1, transformOrigin: '50% 60%' },
   railSide: {
     ...StyleSheet.absoluteFill,
