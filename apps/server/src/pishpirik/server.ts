@@ -229,10 +229,10 @@ export function attachPishpirik(server: Server, config: PishpirikServerConfig = 
         try {
           lobby = lobbies.find(request?.code);
         } catch {
-          return { held: false, over: false };
+          return { held: false, over: false, waitsMs: null };
         }
         const held = typeof request?.memberId === 'string' && lobby.has(request.memberId);
-        return { held, over: held && lobby.over };
+        return { held, over: held && lobby.over, waitsMs: held ? lobby.waitsFor(request.memberId) : null };
       }),
     );
 

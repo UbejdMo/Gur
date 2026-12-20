@@ -257,7 +257,7 @@ describe("Pishpirik's first screen", () => {
 
   it('offers the way back to a table you still have a seat at', async () => {
     localStorage.setItem('gur.pishpirik.session', JSON.stringify({ code: 'PQRST', memberId: 'm1' }));
-    const peek = jest.spyOn(pishpirikOnline, 'peekSaved').mockResolvedValue('held');
+    const peek = jest.spyOn(pishpirikOnline, 'peekSaved').mockResolvedValue({ state: 'held', waitsMs: null });
     const onRejoin = jest.fn();
     await render(
       <PishpirikHome
@@ -277,7 +277,7 @@ describe("Pishpirik's first screen", () => {
 
   it('offers no way back once the server says that seat has gone', async () => {
     localStorage.setItem('gur.pishpirik.session', JSON.stringify({ code: 'PQRST', memberId: 'm1' }));
-    const peek = jest.spyOn(pishpirikOnline, 'peekSaved').mockResolvedValue('gone');
+    const peek = jest.spyOn(pishpirikOnline, 'peekSaved').mockResolvedValue({ state: 'gone', waitsMs: null });
     await render(
       <PishpirikHome
         onBots={jest.fn()}

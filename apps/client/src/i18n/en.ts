@@ -382,6 +382,9 @@ export const en = {
   friendsScreen: {
     title: 'Play with friends',
     goBack: 'Go back to your game',
+    /** The same, while the seat waits as if you never went: what the button shows, and its label. */
+    goBackIn: (left: number) => `Go back to your game · ${left}s`,
+    goBackLeft: (left: number) => `Go back to your game, ${left} second${s(left)} left`,
     create: 'Create a lobby',
     creating: 'Creating…',
     createHint: 'You choose the rules, invite friends and start the game.',

@@ -107,9 +107,14 @@ export interface PishpirikClientToServerEvents {
   /**
    * As in Gur: whether your seat from an earlier visit is still held (`held`), and if its game is over
    * (`over`), without sitting you down at it: the app offers "Go back to your game" only for a
-   * held seat whose game is still on, and you choose whether to go back.
+   * held seat whose game is still on, and you choose whether to go back. `waitsMs`: how much
+   * longer the seat waits as if you never went (the 20 seconds after your app went away), for the
+   * button's countdown; null when that is not counting down (after it the seat can still be held).
    */
-  peek: (request: { code: string; memberId: string }, reply: Reply<{ held: boolean; over: boolean }>) => void;
+  peek: (
+    request: { code: string; memberId: string },
+    reply: Reply<{ held: boolean; over: boolean; waitsMs: number | null }>,
+  ) => void;
   /**
    * The design you chose for this game's pieces (a `ThemeId`). It counts from the next round you
    * start or deal; a guest's is not used (Classic).

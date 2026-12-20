@@ -77,7 +77,7 @@ jest.mock('@/online/connection', () => ({
   online: {
     savedName: jest.fn(() => 'Typed name'),
     hasSavedSession: jest.fn(() => false),
-    peekSaved: jest.fn(async () => 'unknown'),
+    peekSaved: jest.fn(async () => ({ state: 'unknown', waitsMs: null })),
     create: jest.fn(),
     join: jest.fn(),
     setPresent: jest.fn(),

@@ -163,11 +163,11 @@ describe("the app's line to Pishpirik", () => {
     await settle();
     const socket = sockets[0]!;
     expect(socket.last('peek').payload).toEqual({ code: 'PQRST', memberId: 'key-3' });
-    socket.last('peek').reply({ ok: true, held: true, over: false });
-    expect(await held).toBe('held');
+    socket.last('peek').reply({ ok: true, held: true, over: false, waitsMs: 9_000 });
+    expect(await held).toEqual({ state: 'held', waitsMs: 9_000 });
     const gone = connection.peekSaved();
-    socket.last('peek').reply({ ok: true, held: false, over: false });
-    expect(await gone).toBe('gone');
+    socket.last('peek').reply({ ok: true, held: false, over: false, waitsMs: null });
+    expect(await gone).toEqual({ state: 'gone', waitsMs: null });
     expect(connection.hasSavedSession()).toBe(false);
   });
 

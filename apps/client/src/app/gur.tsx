@@ -45,7 +45,7 @@ export default function GurHome() {
   const { profile } = useAccount();
   // The guided first game, offered until it is played or skipped (never to someone who has played here).
   const guided = useOfferGuided('gur');
-  const held = useHeldSeat(online);
+  const seat = useHeldSeat(online);
 
   // Three in a row where they fit; two and one below on an upright phone; one under the other
   // on a very narrow screen.
@@ -81,14 +81,17 @@ export default function GurHome() {
       </View>
 
       {/* As in Pishpirik: a seat still held at a table is offered, never forced on anyone. */}
-      {held && (
+      {seat.held && (
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel={seat.seconds === null ? t.friendsScreen.goBack : t.friendsScreen.goBackLeft(seat.seconds)}
           onPress={() => router.push('/lobby')}
           style={({ pressed }) => [styles.rejoin, pressed && styles.pressed]}
           testID="rejoin"
         >
-          <Text style={styles.rejoinText}>{t.friendsScreen.goBack}</Text>
+          <Text style={styles.rejoinText}>
+            {seat.seconds === null ? t.friendsScreen.goBack : t.friendsScreen.goBackIn(seat.seconds)}
+          </Text>
         </Pressable>
       )}
 
@@ -198,7 +201,8 @@ const styles = StyleSheet.create({
   cardsStacked: { flexDirection: 'column', alignItems: 'center' },
   note: { fontSize: 13, color: colors.textMuted, textAlign: 'center', maxWidth: 340 },
   rejoin: { ...brassButton, paddingVertical: 12, paddingHorizontal: 28, borderRadius: 24 },
-  rejoinText: { color: '#2A1A08', fontSize: 16, fontWeight: '900' },
+  // Digits of one width, so the countdown does not make the button wobble.
+  rejoinText: { color: '#2A1A08', fontSize: 16, fontWeight: '900', fontVariant: ['tabular-nums'] },
   pressed: { opacity: 0.85 },
   footer: { alignItems: 'center', gap: 6, marginTop: 'auto', maxWidth: 360 },
   about: { fontSize: 13, color: colors.textMuted, textAlign: 'center' },

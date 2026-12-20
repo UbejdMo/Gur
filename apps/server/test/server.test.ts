@@ -162,10 +162,16 @@ describe('the game server', () => {
     const back = await connect(url);
     // his app opened again can ask whether the seat is still held, without sitting down at it
     const peek = (code: string, memberId: string) =>
-      ask<{ held: boolean; over: boolean }>((reply) => back.socket.emit('peek', { code, memberId }, reply));
-    expect(await peek(created.code, joined.memberId)).toEqual({ ok: true, held: true, over: false });
-    expect(await peek(created.code, 'not-the-key')).toEqual({ ok: true, held: false, over: false });
-    expect(await peek('NOPE1', joined.memberId)).toEqual({ ok: true, held: false, over: false });
+      ask<{ held: boolean; over: boolean; waitsMs: number | null }>((reply) =>
+        back.socket.emit('peek', { code, memberId }, reply),
+      );
+    const held = await peek(created.code, joined.memberId);
+    expect(held).toMatchObject({ ok: true, held: true, over: false });
+    // and for how much longer, for the countdown on his "Go back to your game"
+    expect(held.ok && held.waitsMs).toBeGreaterThan(15_000);
+    expect(held.ok && held.waitsMs).toBeLessThanOrEqual(20_000);
+    expect(await peek(created.code, 'not-the-key')).toEqual({ ok: true, held: false, over: false, waitsMs: null });
+    expect(await peek('NOPE1', joined.memberId)).toEqual({ ok: true, held: false, over: false, waitsMs: null });
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(ana.seen.state!.members[1]!.connected).toBe(false);
     // a wrong key does not get in

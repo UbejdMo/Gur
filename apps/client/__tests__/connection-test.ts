@@ -300,22 +300,30 @@ describe('the connection to the game server', () => {
     await settle();
     expect(socket.last('peek').payload).toEqual({ code: 'ABCDE', memberId: 'key-9' });
     expect(socket.sent.some((s) => s.event === 'rejoin')).toBe(false);
-    socket.last('peek').reply({ ok: true, held: true, over: false });
-    expect(await held).toBe('held');
+    socket.last('peek').reply({ ok: true, held: true, over: false, waitsMs: 14_000 });
+    // with how much longer it waits as if you never went, for the countdown on the button
+    expect(await held).toEqual({ state: 'held', waitsMs: 14_000 });
     expect(connection.hasSavedSession()).toBe(true);
+    // not counting down (after the 20 seconds), or a server from before the countdown: no seconds
+    const after = connection.peekSaved();
+    socket.last('peek').reply({ ok: true, held: true, over: false, waitsMs: null });
+    expect(await after).toEqual({ state: 'held', waitsMs: null });
+    const older = connection.peekSaved();
+    socket.last('peek').reply({ ok: true, held: true, over: false });
+    expect(await older).toEqual({ state: 'held', waitsMs: null });
 
     // no answer worth trusting (an older server, a refusal): offered anyway, kept
     const unsure = connection.peekSaved();
     socket.last('peek').reply({ ok: false, error: 'Something went wrong on the server' });
-    expect(await unsure).toBe('unknown');
+    expect(await unsure).toEqual({ state: 'unknown', waitsMs: null });
     expect(connection.hasSavedSession()).toBe(true);
 
     // its game is over: nothing to go back to, forgotten
     const over = connection.peekSaved();
-    socket.last('peek').reply({ ok: true, held: true, over: true });
-    expect(await over).toBe('gone');
+    socket.last('peek').reply({ ok: true, held: true, over: true, waitsMs: null });
+    expect(await over).toEqual({ state: 'gone', waitsMs: null });
     expect(connection.hasSavedSession()).toBe(false);
-    expect(await connection.peekSaved()).toBe('gone');
+    expect(await connection.peekSaved()).toEqual({ state: 'gone', waitsMs: null });
   });
 
   it('asked to go back twice before the server answers (the app opening, the table screen), it asks once', async () => {

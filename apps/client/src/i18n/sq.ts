@@ -380,6 +380,8 @@ export const sq: Strings = {
   friendsScreen: {
     title: 'Luaj me shokë',
     goBack: 'Kthehu te loja jote',
+    goBackIn: (left: number) => `Kthehu te loja jote · ${left}s`,
+    goBackLeft: (left: number) => `Kthehu te loja jote, edhe ${sekonda(left)}`,
     create: 'Krijo një dhomë',
     creating: 'Po krijohet…',
     createHint: 'Ti zgjedh rregullat, fton shokët dhe e nis lojën.',
