@@ -45,7 +45,7 @@ export function PishpirikHome({
   const rules = useRulebookText();
   const insets = useSafeAreaInsets();
   const screen = useWindowDimensions();
-  const saved = useHeldSeat(pishpirikOnline);
+  const seat = useHeldSeat(pishpirikOnline);
 
   // As on Gur's first screen: three in a row where they fit, two and one on an upright phone.
   const room = Math.min(screen.width, 960) - insets.left - insets.right - 40;
@@ -81,14 +81,15 @@ export function PishpirikHome({
         <Text style={styles.subtitle}>{pt.tagline}</Text>
       </View>
 
-      {saved && (
+      {seat.held && (
         <Pressable
           style={({ pressed }) => [styles.rejoin, brassButton, pressed && styles.pressed]}
           onPress={onRejoin}
           accessibilityRole="button"
+          accessibilityLabel={seat.seconds === null ? pt.goBack : pt.goBackLeft(seat.seconds)}
           testID="pp-rejoin"
         >
-          <Text style={styles.rejoinText}>{pt.goBack}</Text>
+          <Text style={styles.rejoinText}>{seat.seconds === null ? pt.goBack : pt.goBackIn(seat.seconds)}</Text>
         </Pressable>
       )}
 
@@ -219,7 +220,8 @@ const styles = StyleSheet.create({
   titleShort: { fontSize: 42 },
   subtitle: { fontSize: 16, color: ink.ivoryMuted, fontStyle: 'italic', fontFamily: serif, textAlign: 'center' },
   rejoin: { paddingVertical: 12, paddingHorizontal: 28, borderRadius: 24 },
-  rejoinText: { color: '#2A1A08', fontSize: 16, fontWeight: '900' },
+  // Digits of one width, so the countdown does not make the button wobble.
+  rejoinText: { color: '#2A1A08', fontSize: 16, fontWeight: '900', fontVariant: ['tabular-nums'] },
   pressed: { opacity: 0.85 },
   cards: { flexDirection: 'row', gap: GAP, justifyContent: 'center', alignItems: 'flex-start', paddingVertical: 8 },
   cardsTwo: { flexWrap: 'wrap', rowGap: 18 },

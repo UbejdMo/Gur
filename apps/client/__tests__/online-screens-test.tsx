@@ -19,7 +19,7 @@ jest.mock('@/online/connection', () => ({
   online: {
     savedName: jest.fn(() => 'Ana'),
     hasSavedSession: jest.fn(() => false),
-    peekSaved: jest.fn(async () => 'unknown'),
+    peekSaved: jest.fn(async () => ({ state: 'unknown', waitsMs: null })),
     create: jest.fn(),
     join: jest.fn(),
     find: jest.fn(),
@@ -296,7 +296,7 @@ describe('Play with friends', () => {
   it("Gur's first screen offers the way back to a seat still held, and never takes you there by itself", async () => {
     const { online, router } = mocks();
     online.hasSavedSession.mockReturnValue(true);
-    online.peekSaved.mockResolvedValueOnce('held');
+    online.peekSaved.mockResolvedValueOnce({ state: 'held', waitsMs: null });
     await render(<Home />);
     await act(async () => {});
     expect(router.push).not.toHaveBeenCalled();
@@ -305,10 +305,21 @@ describe('Play with friends', () => {
     online.hasSavedSession.mockReturnValue(false);
   });
 
+  it('counts down on the button the seconds the seat still waits as if you never went', async () => {
+    const { online } = mocks();
+    online.hasSavedSession.mockReturnValue(true);
+    online.peekSaved.mockResolvedValueOnce({ state: 'held', waitsMs: 14_000 });
+    await render(<Home />);
+    await act(async () => {});
+    expect(screen.getByTestId('rejoin')).toHaveTextContent('Go back to your game · 14s');
+    expect(screen.getByRole('button', { name: 'Go back to your game, 14 seconds left' })).toBeOnTheScreen();
+    online.hasSavedSession.mockReturnValue(false);
+  });
+
   it('offers nothing once the server says the seat has gone, or its game is over', async () => {
     const { online } = mocks();
     online.hasSavedSession.mockReturnValue(true);
-    online.peekSaved.mockResolvedValueOnce('gone');
+    online.peekSaved.mockResolvedValueOnce({ state: 'gone', waitsMs: null });
     await render(<Home />);
     await act(async () => {});
     expect(screen.queryByTestId('rejoin')).toBeNull();

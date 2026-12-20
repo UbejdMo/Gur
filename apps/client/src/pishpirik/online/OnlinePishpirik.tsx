@@ -145,7 +145,7 @@ function OnlineHome({
   onLobby: () => void;
 }) {
   const pt = usePT();
-  const saved = useHeldSeat(pishpirikOnline);
+  const seat = useHeldSeat(pishpirikOnline);
   const [name, setName] = useState(() => pishpirikOnline.savedName());
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -183,14 +183,17 @@ function OnlineHome({
             {mode === 'online' ? pt.onlineTitle : pt.playFriends}
           </Text>
         </Appear>
-        {saved && (
+        {seat.held && (
           <Pressable
             style={[styles.button, brassButton]}
             onPress={onLobby}
             accessibilityRole="button"
+            accessibilityLabel={seat.seconds === null ? pt.goBack : pt.goBackLeft(seat.seconds)}
             testID="pp-rejoin"
           >
-            <Text style={styles.brassText}>{pt.goBack}</Text>
+            <Text style={[styles.brassText, styles.count]}>
+              {seat.seconds === null ? pt.goBack : pt.goBackIn(seat.seconds)}
+            </Text>
           </Pressable>
         )}
         <Appear delay={80} style={styles.board}>
@@ -798,6 +801,8 @@ const styles = StyleSheet.create({
   smallButton: { borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8 },
   disabled: { opacity: 0.45 },
   brassText: { color: '#2A1E05', fontWeight: '800', fontSize: 16, letterSpacing: 0.3 },
+  // Digits of one width, so the countdown does not make the button wobble.
+  count: { fontVariant: ['tabular-nums'] },
   leatherText: { color: ink.ivory, fontWeight: '700', fontSize: 15 },
   note: { color: ink.ivoryMuted, fontSize: 13, textAlign: 'center' },
   error: { color: ink.danger, fontSize: 14, fontWeight: '700', textAlign: 'center' },

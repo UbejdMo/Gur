@@ -87,6 +87,9 @@ const en = {
   playBots: 'Play against bots',
   playBotsHint: 'Pick the players and the rules',
   goBack: 'Go back to your game',
+  /** The same, while the seat waits as if you never went: what the button shows, and its label. */
+  goBackIn: (left: number) => `Go back to your game · ${left}s`,
+  goBackLeft: (left: number) => `Go back to your game, ${left === 1 ? '1 second' : `${left} seconds`} left`,
   gettingBack: 'Getting you back to your table…',
   backToPishpirik: 'Back to Pishpirik',
   findPlayers: 'Find players',
@@ -250,6 +253,8 @@ const sq: PishpirikStrings = {
   playBots: 'Luaj kundër botëve',
   playBotsHint: 'Zgjidh lojtarët dhe rregullat',
   goBack: 'Kthehu te loja jote',
+  goBackIn: (left) => `Kthehu te loja jote · ${left}s`,
+  goBackLeft: (left) => `Kthehu te loja jote, edhe ${left === 1 ? '1 sekondë' : `${left} sekonda`}`,
   gettingBack: 'Po të kthejmë te tavolina jote…',
   backToPishpirik: 'Kthehu te Pishpiriku',
   findPlayers: 'Gjej lojtarë',

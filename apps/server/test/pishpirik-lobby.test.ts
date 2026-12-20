@@ -251,11 +251,15 @@ describe('a Pishpirik lobby: the game', () => {
     const ends = lobby.stateFor(other).turnEndsAt!;
     lobby.setConnected(away, false);
     expect(lobby.stateFor(other).members[current]).toMatchObject({ connected: false, awayUntil: Date.now() + 20_000 });
+    expect(lobby.waitsFor(away)).toBe(20_000); // what their "Go back to your game" counts down
+    expect(lobby.waitsFor(other)).toBeNull();
     expect(lobby.stateFor(other).turnEndsAt).toBe(ends);
     vi.advanceTimersByTime(10_000);
+    expect(lobby.waitsFor(away)).toBe(10_000);
     expect(lobby.stateFor(other).game!.current).toBe(current); // nothing played for them yet
     lobby.setConnected(away, true);
     expect(lobby.stateFor(other).members[current]).toMatchObject({ connected: true, awayUntil: null });
+    expect(lobby.waitsFor(away)).toBeNull();
     lobby.play(away, lobby.stateFor(away).game!.hand[0]);
     expect(lobby.stateFor(other).game!.current).toBe(1 - current);
     vi.advanceTimersByTime(30_000);
@@ -267,6 +271,8 @@ describe('a Pishpirik lobby: the game', () => {
     lobby.setConnected(ben, false);
     vi.advanceTimersByTime(20_000);
     expect(lobby.stateFor(ana).opponentLeft).toEqual({ name: 'Ben', chatId: expect.any(String), ended: false });
+    expect(lobby.waitsFor(ben)).toBeNull(); // no countdown any more, but the seat is still his
+    expect(lobby.has(ben)).toBe(true);
     expect(lobby.stateFor(ana).turnEndsAt).toBeNull();
     const before = lobby.stateFor(ana).game;
     vi.advanceTimersByTime(30_000);

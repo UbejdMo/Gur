@@ -215,10 +215,13 @@ describe('Pishpirik on the game server', () => {
     const again = await connect(url);
     // as in Gur, his app can ask whether the seat is still held, without sitting down at it
     const peek = (memberId: string, at = code) =>
-      ask<{ held: boolean; over: boolean }>((reply) => again.socket.emit('peek', { code: at, memberId }, reply));
-    expect(await peek(benKey)).toEqual({ ok: true, held: true, over: false });
-    expect(await peek('made-up')).toEqual({ ok: true, held: false, over: false });
-    expect(await peek(benKey, 'NOPE1')).toEqual({ ok: true, held: false, over: false });
+      ask<{ held: boolean; over: boolean; waitsMs: number | null }>((reply) =>
+        again.socket.emit('peek', { code: at, memberId }, reply),
+      );
+    // in the waiting room nothing counts down (the 20 seconds are for a game under way)
+    expect(await peek(benKey)).toEqual({ ok: true, held: true, over: false, waitsMs: null });
+    expect(await peek('made-up')).toEqual({ ok: true, held: false, over: false, waitsMs: null });
+    expect(await peek(benKey, 'NOPE1')).toEqual({ ok: true, held: false, over: false, waitsMs: null });
     expect(ana.seen.state!.members[1]!.connected).toBe(false);
     expect(await ask((reply) => again.socket.emit('rejoin', { code, memberId: 'made-up' }, reply))).toEqual({
       ok: false,

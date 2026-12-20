@@ -59,6 +59,22 @@ const CHAT_KEPT = 50;
 type Session = { code: string; memberId: string };
 
 /** The part of a Socket.IO socket this file uses: tests put a stand-in here. */
+/**
+ * What the server says about the seat saved from an earlier visit (`peekSaved`): 'held' (offer the
+ * way back; `waitsMs`: how much longer it waits as if you never went, for the button's countdown,
+ * or null when that is not counting down), 'gone' (the seat went, or its game is over: forgotten
+ * here), or 'unknown' (no answer: offer the way back anyway).
+ */
+export type SeatPeek = { state: 'held' | 'gone' | 'unknown'; waitsMs: number | null };
+const GONE: SeatPeek = { state: 'gone', waitsMs: null };
+const UNKNOWN: SeatPeek = { state: 'unknown', waitsMs: null };
+/** The server's answer to `peek` (an older server sends no `waitsMs`: no countdown then). */
+type SeatAnswer = { held: boolean; over: boolean; waitsMs?: number | null };
+const heldSeat = (answer: SeatAnswer): SeatPeek => ({
+  state: 'held',
+  waitsMs: typeof answer.waitsMs === 'number' && answer.waitsMs > 0 ? answer.waitsMs : null,
+});
+
 export interface SocketLike {
   connected: boolean;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each event has its own arguments
@@ -152,18 +168,17 @@ export class Connection {
 
   /**
    * Whether the seat saved from an earlier visit is still held for you and its game still on,
-   * asked without sitting you down at it: 'held' (offer the way back), 'gone' (the seat went, or
-   * its game is over: forgotten here), or 'unknown' (no answer: offer the way back anyway).
+   * asked without sitting you down at it (`SeatPeek`).
    */
-  async peekSaved(): Promise<'held' | 'gone' | 'unknown'> {
+  async peekSaved(): Promise<SeatPeek> {
     const session = this.readSession();
-    if (!session) return 'gone';
-    const answer = await this.request<{ held: boolean; over: boolean }>('peek', session);
-    if (!answer.ok) return 'unknown';
-    if (answer.held && !answer.over) return 'held';
+    if (!session) return GONE;
+    const answer = await this.request<SeatAnswer>('peek', session);
+    if (!answer.ok) return UNKNOWN;
+    if (answer.held && !answer.over) return heldSeat(answer);
     // Forgotten only while it is still the saved seat and you are not at that table now.
     if (this.readSession()?.memberId === session.memberId && !this.snapshot.lobby) this.store.set(SESSION_KEY, null);
-    return 'gone';
+    return GONE;
   }
 
   // ---------- lobbies ----------
@@ -494,19 +509,18 @@ export class PishpirikConnection {
 
   /**
    * Whether the seat saved from an earlier visit is still held for you and its game still on,
-   * asked without sitting you down at it: 'held' (offer the way back), 'gone' (the seat went, or
-   * its game is over: forgotten here), or 'unknown' (no answer: offer the way back anyway).
+   * asked without sitting you down at it (`SeatPeek`).
    */
-  async peekSaved(): Promise<'held' | 'gone' | 'unknown'> {
+  async peekSaved(): Promise<SeatPeek> {
     const session = this.readSession();
-    if (!session) return 'gone';
-    const answer = await this.request<{ held: boolean; over: boolean }>('peek', session);
-    if (!answer.ok) return 'unknown';
-    if (answer.held && !answer.over) return 'held';
+    if (!session) return GONE;
+    const answer = await this.request<SeatAnswer>('peek', session);
+    if (!answer.ok) return UNKNOWN;
+    if (answer.held && !answer.over) return heldSeat(answer);
     // Forgotten only while it is still the saved seat and you are not at that table now.
     if (this.readSession()?.memberId === session.memberId && !this.snapshot.lobby)
       this.store.set(PISHPIRIK_SESSION_KEY, null);
-    return 'gone';
+    return GONE;
   }
 
   async create(name: string, settings?: Partial<PishpirikLobbySettings>): Promise<Ack<{ code: string }>> {

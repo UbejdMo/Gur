@@ -311,6 +311,16 @@ export class Lobby {
     return this.members.some((m) => m.id === memberId && !m.bot && !m.left);
   }
 
+  /**
+   * How much longer a player whose app went away keeps their seat as if they never went (ms), or
+   * null when that is not counting down: they are here, or that time has passed (then the game
+   * plays on for them, or the other player chooses, and the seat can still be theirs).
+   */
+  waitsFor(memberId: string): number | null {
+    const until = this.members.find((m) => m.id === memberId)?.awayUntil ?? null;
+    return until === null ? null : Math.max(0, until - this.config.scheduler.now());
+  }
+
   /** Whether the match is over, by its end or because the other player went: nothing to go back to. */
   get over(): boolean {
     return this.game?.status === 'matchOver' || this.leftBy?.ended === true;

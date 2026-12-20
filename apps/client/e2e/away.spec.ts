@@ -67,9 +67,14 @@ test('Gur: Ben closes the app and comes back within 20 seconds: the game goes on
   // he opens the app again, on Gur's first screen: it offers the way back, and he chooses to go
   const back = await benContext.newPage();
   await back.goto('/gur');
-  await expect(back.getByTestId('rejoin')).toHaveText('Go back to your game');
+  // with the seconds his seat still waits, counting down
+  const rejoin = back.getByTestId('rejoin');
+  await expect(rejoin).toHaveText(/^Go back to your game · \d{1,2}s$/);
+  const secondsLeft = async () => Number((await rejoin.textContent())?.match(/(\d+)s$/)?.[1] ?? 99);
+  const first = await secondsLeft();
+  await expect.poll(secondsLeft).toBeLessThan(first);
   await expect(back).toHaveURL(/\/gur$/);
-  await back.getByRole('button', { name: 'Go back to your game' }).click();
+  await back.getByRole('button', { name: /^Go back to your game, \d+ seconds? left$/ }).click();
   await expect(back.getByTestId('rack-tile')).toHaveCount(tiles);
   await expect(ana.getByTestId('away-notice')).toHaveCount(0);
   await expect(ana.getByTestId('opponent-left')).toHaveCount(0);
@@ -85,7 +90,7 @@ test('Pishpirik: Ben closes the app and opens it again: the way back is offered,
 
   const back = await benContext.newPage();
   await back.goto('/pishpirik');
-  await expect(back.getByTestId('pp-rejoin')).toBeVisible();
+  await expect(back.getByTestId('pp-rejoin')).toHaveText(/^Go back to your game · \d{1,2}s$/);
   await expect(back).toHaveURL(/\/pishpirik$/);
   await back.getByTestId('pp-rejoin').click();
   await expect(back.getByTestId('hand-card').first()).toBeVisible();

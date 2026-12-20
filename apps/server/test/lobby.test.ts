@@ -381,12 +381,18 @@ describe('dropping out', () => {
     const ends = lobby.stateFor(ana).turnEndsAt!;
     lobby.setConnected(ben, false);
     expect(lobby.stateFor(ana).members[1]).toMatchObject({ connected: false, awayUntil: Date.now() + 20_000 });
+    // what his "Go back to your game" counts down; nothing for the one still here, or a stranger
+    expect(lobby.waitsFor(ben)).toBe(20_000);
+    expect(lobby.waitsFor(ana)).toBeNull();
+    expect(lobby.waitsFor('nobody')).toBeNull();
     // his turn is not played for him quickly: it keeps its clock
     expect(lobby.stateFor(ana).turnEndsAt).toBe(ends);
     vi.advanceTimersByTime(15_000);
+    expect(lobby.waitsFor(ben)).toBe(5_000);
     expect(lobby.stateFor(ana).game!.round.current).toBe(1);
     lobby.setConnected(ben, true);
     expect(lobby.stateFor(ana).members[1]).toMatchObject({ connected: true, awayUntil: null });
+    expect(lobby.waitsFor(ben)).toBeNull();
     expect(lobby.stateFor(ana).opponentLeft).toBeNull();
     playTurn(lobby, ids);
     expect(lobby.stateFor(ana).game!.round.current).toBe(0);
@@ -401,6 +407,9 @@ describe('dropping out', () => {
     vi.advanceTimersByTime(20_000);
     expect(lobby.stateFor(ana).opponentLeft).toEqual({ name: 'Ben', chatId: expect.any(String), ended: false });
     expect(lobby.stateFor(ana).turnEndsAt).toBeNull();
+    // the 20 seconds are over: no countdown any more, but the seat is still his until Ana chooses
+    expect(lobby.waitsFor(ben)).toBeNull();
+    expect(lobby.has(ben)).toBe(true);
     lobby.setConnected(ben, true);
     expect(lobby.stateFor(ana).opponentLeft).toBeNull();
     expect(lobby.stateFor(ana).turnEndsAt).not.toBeNull();
