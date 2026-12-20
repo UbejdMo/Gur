@@ -83,7 +83,10 @@ export interface SocketLike {
   disconnect: () => unknown;
 }
 
-/** Where the session is kept between visits. The browser's storage on the web; memory elsewhere. */
+/**
+ * Where the session is kept between visits: the device's storage (the browser's; on phones the one
+ * `phoneStorage.native.ts` installs), or memory when there is none.
+ */
 export interface SessionStore {
   get: (key: string) => string | null;
   set: (key: string, value: string | null) => void;
