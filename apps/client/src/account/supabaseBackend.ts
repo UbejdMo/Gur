@@ -1,4 +1,8 @@
 import { createClient } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import * as Linking from 'expo-linking';
+import * as WebBrowser from 'expo-web-browser';
+import { AppState, Platform } from 'react-native';
 import type { AuthBackend, Profile } from './account';
 import type { AddStatus, FriendsBackend, Person } from './friends';
 import { toBoard } from './leaderboard';
@@ -71,6 +75,46 @@ export function toCard(raw: unknown): PlayerCard | null {
   };
 }
 
+/**
+ * The phone app's own address that a sign-in comes back to: gur://signed-in in the store apps; in
+ * Expo Go one under exp:// that changes with each version. Supabase's allowed addresses must cover
+ * both (`exp://**` and `gur://**`, docs/sign-in-setup.md).
+ */
+export const PHONE_SIGNED_IN_PATH = 'signed-in';
+
+/** The one-time code in the address the sheet came back to (a phone has the standard URL: Expo's). */
+function codeIn(address: string): string | null {
+  try {
+    return new URL(address).searchParams.get('code') || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Signing in from the phone app. Google opens in the phone's sign-in sheet (Apple's or Android's,
+ * never a page of the app, so the app never sees the password), which closes when Supabase sends
+ * it back to the app's own address with a one-time code. That code, with a secret only this phone
+ * has (PKCE: phoneCrypto.native.ts), becomes the sign-in. As on the web it resolves to an error in
+ * words, or null: signed in, or the player closed the sheet.
+ */
+export async function signInOnPhone(client: Pick<SupabaseClient, 'auth'>): Promise<string | null> {
+  const failed = strings().profile.signInFailed;
+  const back = Linking.createURL(PHONE_SIGNED_IN_PATH);
+  const { data, error } = await client.auth.signInWithOAuth({
+    provider: 'google',
+    // Google always asks which account: after signing out, you can sign in as someone else.
+    options: { redirectTo: back, skipBrowserRedirect: true, queryParams: { prompt: 'select_account' } },
+  });
+  if (error || !data?.url) return failed;
+  const result = await WebBrowser.openAuthSessionAsync(data.url, back);
+  if (result.type !== 'success') return null;
+  const code = codeIn(result.url);
+  if (!code) return failed;
+  const { error: refused } = await client.auth.exchangeCodeForSession(code);
+  return refused ? failed : null;
+}
+
 export function supabaseBackend(
   url: string,
   key: string,
@@ -80,9 +124,27 @@ export function supabaseBackend(
   shop: ShopBackend;
   leaderboard: LeaderboardBackend;
 } {
+  const onWeb = Platform.OS === 'web';
   const client = createClient(url, key, {
-    auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true, autoRefreshToken: true },
+    auth: {
+      flowType: 'pkce',
+      // On the web Google comes back to the page with a code in its address; a phone app gets it
+      // from the sign-in sheet instead (signInOnPhone).
+      detectSessionInUrl: onWeb,
+      persistSession: true,
+      autoRefreshToken: true,
+      // A phone has no browser storage: the app installs one (phoneStorage.native.ts), and the
+      // sign-in is kept there, so the phone app stays signed in when it is opened again.
+      ...(onWeb ? {} : { storage: globalThis.localStorage }),
+    },
   });
+  // A phone app's clock stops in the background: the sign-in is kept fresh only while it is open.
+  if (!onWeb) {
+    AppState.addEventListener('change', (state) => {
+      if (state === 'active') void client.auth.startAutoRefresh();
+      else void client.auth.stopAutoRefresh();
+    });
+  }
   return {
     // The leaderboards (supabase/migrations/0011_leaderboards.sql): anyone may look at everyone's;
     // the friends' board is the caller's own.
@@ -171,6 +233,7 @@ export function supabaseBackend(
       return () => data.subscription.unsubscribe();
     },
     signInWithGoogle: async (returnTo) => {
+      if (!onWeb) return signInOnPhone(client);
       const { error } = await client.auth.signInWithOAuth({
         provider: 'google',
         // Google always asks which account: after signing out, you can sign in as someone else.
