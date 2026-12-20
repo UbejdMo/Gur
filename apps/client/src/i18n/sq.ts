@@ -13,6 +13,13 @@ export const sq: Strings = {
     names: { en: 'English', sq: 'Shqip' },
   },
 
+  oops: {
+    title: 'Diçka shkoi keq',
+    body: 'Kjo faqe nuk u shfaq dot. Provo përsëri, ose kthehu te lojërat.',
+    report: 'Nëse ndodh sërish, dërgoju pronarëve të Gurikut një foto të ekranit.',
+    retry: 'Provo përsëri',
+    home: 'Kthehu te lojërat',
+  },
   common: {
     you: 'Ti',
     youMark: ' (ti)',

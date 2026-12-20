@@ -1,9 +1,19 @@
 import type { ReactNode } from 'react';
+import type { ModalProps } from 'react-native';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CloseIcon } from './icons';
 import { colors, leatherPanel, serif } from '@/theme';
 import { useT } from '@/i18n';
+
+/** Every way a phone can be held (see the Modal below). */
+export const ALL_ORIENTATIONS: ModalProps['supportedOrientations'] = [
+  'portrait',
+  'portrait-upside-down',
+  'landscape',
+  'landscape-left',
+  'landscape-right',
+];
 
 type Props = {
   title: string;
@@ -35,7 +45,16 @@ export function Popover({ title, open, onClose, children, place = 'topRight', te
   // out would then flash over it on the way back.
   if (!open) return null;
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+    <Modal
+      visible
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
+      // On an iPhone a Modal allows only portrait unless told otherwise, and the app is held
+      // sideways (app.json's "orientation"): with no orientation in common iOS ends the app at
+      // once. It takes whatever way the phone is held.
+      supportedOrientations={ALL_ORIENTATIONS}
+    >
       <Pressable
         style={styles.backdrop}
         onPress={onClose}
