@@ -14,12 +14,7 @@ import { ProfilePanel } from './ProfilePanel';
 import { brassButton, colors, leatherButton } from '@/theme';
 import { CoinsButton } from './Coins';
 import { useT } from '@/i18n';
-
-/** Where the player comes back to after signing in with Google: this page, without its query. */
-function returnAddress(): string {
-  if (typeof window === 'undefined' || !window.location) return '';
-  return window.location.origin + window.location.pathname;
-}
+import { returnAddress } from '@/account/returnAddress';
 
 type Open = 'profile' | 'friends' | 'messages' | null;
 

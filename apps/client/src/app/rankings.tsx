@@ -11,6 +11,7 @@ import { TopBar } from '@/components/TopBar';
 import { usePT } from '@/pishpirik/strings';
 import { brassButton, colors, leatherButton, leatherPanel, room, serif } from '@/theme';
 import { useT } from '@/i18n';
+import { returnAddress } from '@/account/returnAddress';
 
 const GAMES: readonly BoardGame[] = ['pishpirik', 'gur'];
 const PERIODS: readonly BoardPeriod[] = ['week', 'all'];
@@ -30,12 +31,6 @@ function firstGame(asked: string | undefined): BoardGame {
     // Nothing remembered: the first game.
   }
   return GAMES[0]!;
-}
-
-/** Where Google sends you back after signing in: this page (as the top bar does, without the query). */
-function returnAddress(): string {
-  if (typeof window === 'undefined' || !window.location) return '';
-  return window.location.origin + window.location.pathname;
 }
 
 /**

@@ -2,8 +2,8 @@
 
 After every deploy, Gurik's phone app is sent to Expo. Anyone in Gurik's Expo organization can then open it in
 Expo Go on an iPhone or an Android phone, wherever they are. No computer is needed. It is the same app as the web
-game, running inside Expo Go: guests only for now (bots, friends by code, online), since accounts are built for the
-web so far.
+game, running inside Expo Go, sign-in included (Supabase must allow the phone app's addresses:
+`docs/sign-in-setup.md`, step 3).
 
 Gurik's are the organization **gurpishp** and the project **@gurpishp/gur**
 ([on expo.dev](https://expo.dev/accounts/gurpishp/projects/gur)). To let someone else open the app, invite them to

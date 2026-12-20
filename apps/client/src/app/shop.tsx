@@ -21,6 +21,7 @@ import { Showcase } from '@/cosmetics/Showcase';
 import { useT } from '@/i18n';
 import { Card } from '@/pishpirik/Card';
 import { brassButton, colors, leatherButton, leatherPanel, material, room, serif, shadow } from '@/theme';
+import { returnAddress } from '@/account/returnAddress';
 
 /**
  * The shop: every design, kind by kind (sets, cards, tiles, table, rack, avatars, frames, chat
@@ -179,7 +180,7 @@ export default function ShopScreen() {
             <Text style={styles.noteText}>{t.shop.guest}</Text>
             <Pressable
               accessibilityRole="button"
-              onPress={() => void account.signIn(typeof window === 'undefined' ? '' : window.location.href)}
+              onPress={() => void account.signIn(returnAddress(true))}
               style={({ pressed }) => [styles.brass, pressed && styles.pressed]}
             >
               <Text style={styles.brassText}>{t.shop.signIn}</Text>

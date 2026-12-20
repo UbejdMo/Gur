@@ -10,12 +10,7 @@ import { TopBar } from '@/components/TopBar';
 import { tellReward } from '@/online/rewardNews';
 import { brassButton, colors, leatherButton, leatherPanel, room, serif } from '@/theme';
 import { useT } from '@/i18n';
-
-/** Where Google sends you back after signing in: this page (as the top bar does). */
-function returnAddress(): string {
-  if (typeof window === 'undefined' || !window.location) return '';
-  return window.location.origin + window.location.pathname;
-}
+import { returnAddress } from '@/account/returnAddress';
 
 /** Whole hours until the next UTC day, when the missions change (at least 1). */
 function hoursToNewMissions(now = new Date()): number {

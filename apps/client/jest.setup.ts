@@ -30,6 +30,11 @@ class MemoryStorage {
 }
 Object.defineProperty(globalThis, 'localStorage', { value: new MemoryStorage(), configurable: true });
 
+// The accounts project: unit tests never reach it either. As in the browser tests, `null` here is
+// an app without accounts (src/account/config.ts); tests that need accounts give the screen a
+// stand-in for `@/account`.
+(globalThis as { __GUR_ACCOUNTS__?: null }).__GUR_ACCOUNTS__ = null;
+
 // The game server: unit tests never reach it (the browser tests play against a real one). A line
 // that refuses every request at once stands in, so a screen that asks the server something in a
 // test is answered straight away and leaves nothing open: a real line kept Jest from ending, and

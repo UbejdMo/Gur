@@ -30,6 +30,9 @@ In Supabase, open **Authentication > URL Configuration**:
 
 - **Site URL**: `https://ubejdmo.github.io/Gur/`
 - **Redirect URLs**: add `https://ubejdmo.github.io/Gur/**`, and `http://localhost:8081/**` for the app running on a developer's computer.
+- For the phone app, add two more: `exp://**` (the app in Expo Go, whose address changes with each version) and `gur://**` (the app from the App Store and Google Play).
+
+The phone app signs in through the phone's own sign-in sheet and comes back to one of those addresses with a one-time code, which only the phone that asked can use (PKCE). Without them in the list, Supabase sends the sheet to the web game instead and the phone app stays signed out.
 
 ## 4. Tell the app and the game server
 
