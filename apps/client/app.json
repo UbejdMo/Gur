@@ -2,6 +2,7 @@
   "expo": {
     "name": "Gurik",
     "slug": "gur",
+    "owner": "gurpishp",
     "scheme": "gur",
     "version": "0.1.0",
     "runtimeVersion": {
