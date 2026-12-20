@@ -79,6 +79,15 @@ describe("the app's code, for phones", () => {
     expect(missing).toEqual([]);
   });
 
+  it('runs every animation on the JS driver (on a phone a native-driven value never came back, and a redraw undid it)', () => {
+    const native = files.flatMap((f) =>
+      [...readFileSync(f, 'utf8').matchAll(/useNativeDriver:\s*(\w+)/g)]
+        .filter((m) => m[1] !== 'false')
+        .map((m) => `${f.split('/src/')[1]}: useNativeDriver: ${m[1]}`),
+    );
+    expect(native).toEqual([]);
+  });
+
   it('names one font, not a CSS font list (an iPhone takes the whole list as one unknown name)', () => {
     const lists = files.flatMap((f) =>
       [...readFileSync(f, 'utf8').matchAll(/fontFamily:\s*'([^']*,[^']*)'/g)]
