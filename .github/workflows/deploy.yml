@@ -104,6 +104,87 @@ jobs:
         with:
           path: apps/client/dist
 
+  phone:
+    name: Send the phone app to Expo Go
+    # Like the web game, it goes out only once the database is ready for it.
+    needs: database
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    # One at a time, so the versions arrive in order.
+    concurrency:
+      group: expo-go
+      cancel-in-progress: false
+    env:
+      # Whether the owner has set the EXPO_TOKEN secret (an Expo access token, never in the repo or
+      # a chat). The token itself is given only to the step that publishes: installing packages
+      # runs their scripts, and those never see it.
+      HAS_EXPO_TOKEN: ${{ secrets.EXPO_TOKEN != '' }}
+    defaults:
+      run:
+        working-directory: apps/client
+    steps:
+      - name: Nothing to do without an Expo token
+        if: env.HAS_EXPO_TOKEN != 'true'
+        working-directory: .
+        run: echo "::notice::The EXPO_TOKEN secret is not set, so the phone app was not sent to Expo Go."
+
+      - uses: actions/checkout@v7
+        if: env.HAS_EXPO_TOKEN == 'true'
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - uses: pnpm/action-setup@v6
+        if: env.HAS_EXPO_TOKEN == 'true'
+
+      - uses: actions/setup-node@v7
+        if: env.HAS_EXPO_TOKEN == 'true'
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        if: env.HAS_EXPO_TOKEN == 'true'
+        working-directory: .
+        run: pnpm install --frozen-lockfile
+
+      # The app uses the rules' built output.
+      - name: Build the rules
+        if: env.HAS_EXPO_TOKEN == 'true'
+        working-directory: .
+        run: pnpm exec turbo run build --filter="./packages/*"
+
+      # An update for iPhone and Android, on the branch "main", which Expo Go lists under Gurik
+      # for everyone signed in to the Expo organization in "owner" (app.json). The first time, it
+      # also makes the Expo project there and writes its id into app.json for this run only: that
+      # id then belongs in the repo, and the run says which it is.
+      - name: Publish
+        if: env.HAS_EXPO_TOKEN == 'true'
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          owner="$(node -p 'require("./app.json").expo.owner ?? ""')"
+          if [ -z "$owner" ]; then
+            echo "::notice::No Expo organization in apps/client/app.json (\"owner\"), so the phone app was not sent to Expo Go."
+            exit 0
+          fi
+          if ! node -e 'process.exit(require("./app.json").expo.extra?.eas?.projectId ? 0 : 1)'; then
+            pnpm dlx eas-cli@28.5.0 init --non-interactive --force
+            echo "::notice::Made the Expo project $(node -p 'require("./app.json").expo.extra.eas.projectId') for @$owner. Put this id in apps/client/app.json (extra.eas.projectId), with updates.url, so the next runs use it."
+          fi
+          pnpm dlx eas-cli@28.5.0 update --branch main --message "$(git log -1 --format=%s)" \
+            --environment production --non-interactive --json > "$RUNNER_TEMP/update.json"
+          node --input-type=module - "$RUNNER_TEMP/update.json" >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          import { readFileSync } from 'node:fs';
+          const updates = JSON.parse(readFileSync(process.argv[2], 'utf8'));
+          const { owner, slug } = JSON.parse(readFileSync('app.json', 'utf8')).expo;
+          console.log('### The phone app is in Expo Go');
+          console.log('');
+          console.log('Open Expo Go, signed in to Expo, then **Gurik** → **main**.');
+          if (updates[0]) console.log(`\nThis version: https://expo.dev/accounts/${owner}/projects/${slug}/updates/${updates[0].group}`);
+          EOF
+
   deploy:
     name: Publish to GitHub Pages
     needs: build
