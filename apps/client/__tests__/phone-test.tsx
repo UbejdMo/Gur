@@ -107,7 +107,7 @@ describe("the app's code, for phones", () => {
   };
   walk(join(__dirname, '../src'));
 
-  it('gives every Modal the ways it may be held (the app is sideways; an upright-only Modal closes it on an iPhone)', () => {
+  it('gives every Modal the ways it may be held (the app turns both ways; an upright-only Modal closes it sideways on an iPhone)', () => {
     const missing = files.filter((f) => {
       const source = readFileSync(f, 'utf8');
       return /<Modal\b/.test(source) && !/supportedOrientations=/.test(source);
@@ -133,6 +133,11 @@ describe("the app's code, for phones", () => {
         ),
       );
     expect(turns).toEqual([]);
+  });
+
+  it('turns both ways, upright and sideways, as the web game does (Pishpirik plays best upright)', () => {
+    const app = JSON.parse(readFileSync(join(__dirname, '../app.json'), 'utf8')) as { expo: { orientation: string } };
+    expect(app.expo.orientation).toBe('default');
   });
 
   it('lets no swipe take a player back a screen and slides no screen in, as in a browser (a tile dragged from the left edge went back)', () => {

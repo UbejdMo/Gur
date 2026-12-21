@@ -6,6 +6,7 @@ import type { GameStats, PlayerCard } from '@/account/shop';
 import { useT } from '@/i18n';
 import { brassButton, colors, leatherButton, leatherPanel, serif, shadow } from '@/theme';
 import { Avatar } from './Avatar';
+import { useInsetPadding } from '@/hooks/insets';
 import { TitleLine } from './Look';
 
 /**
@@ -201,6 +202,7 @@ export function PlayerCardSheet({
   onClose: () => void;
 }) {
   const t = useT();
+  const clear = useInsetPadding(16);
   const own = useShop().card;
   const friendship = useFriendship(publicId, you);
   const [fetched, setFetched] = useState<{ id: string; card: PlayerCard | null } | null>(null);
@@ -214,7 +216,7 @@ export function PlayerCardSheet({
   }, [publicId, you]);
   const card = you ? own : fetched?.id === publicId ? fetched.card : undefined;
   return (
-    <View style={styles.backdrop} testID="player-card">
+    <View style={[styles.backdrop, clear]} testID="player-card">
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t.common.close} />
       <View style={styles.sheet} accessibilityViewIsModal>
         {/* On a phone held sideways the stats can be taller than the screen: they scroll, the buttons stay. */}

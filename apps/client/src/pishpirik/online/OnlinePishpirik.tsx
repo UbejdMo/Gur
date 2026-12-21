@@ -20,6 +20,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MODES, TARGETS, playerCountOf, rrezimiAllowed } from '@gur/pishpirik';
 import type { PlayerView } from '@gur/pishpirik';
 import type { PishpirikLobbySettings, PishpirikLobbyState, PublicLength } from '@gur/server/pishpirik';
@@ -726,8 +727,15 @@ function LobbyRoom({
 }
 
 function Room({ children }: { children: React.ReactNode }) {
+  // Clear of a phone's notch, island and home bar, upright or sideways.
+  const insets = useSafeAreaInsets();
   return (
-    <View style={styles.root}>
+    <View
+      style={[
+        styles.root,
+        { paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right },
+      ]}
+    >
       <View style={styles.roomLight} pointerEvents="none" />
       {children}
     </View>
