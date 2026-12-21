@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { Color } from '@gur/engine';
+import { colors, material, tileInk } from '@/theme';
 
 /**
  * The designs, for every kind of item the shop sells: Classic (the game's own look, unchanged)
@@ -7,9 +8,13 @@ import type { Color } from '@gur/engine';
  * Pishpirik's cards look in each; skins.ts holds the table, the rack, the avatar frame and the
  * chat bubble. A design is only how things look: it never touches a rule.
  *
- * Each design is drawn after its design board: its pictures are in boardArt.ts, the rest of its
- * dress in designArt.tsx. Kosovo Diamond carries Kosovo's map and its six stars and Albanian Eagle
- * Diamond the double-headed eagle, both the supplied flags' own (flagPaths.ts, emblems.tsx).
+ * The cards, frames and chat bubbles are each design's board's (boardArt.ts, designArt.tsx); the
+ * racks are carved in wood and the premium tables carry one emblem (carved.ts, RackBody.tsx). Gur's
+ * tiles are plain white in every design but Obsidian Gold Elite, which is black throughout: what
+ * matters on a tile is the colour of its number, so nothing else on it has one, but for the coloured
+ * underside every design's tiles stand on. Kosovo Diamond carries Kosovo's map and its six stars and
+ * Albanian Eagle Diamond the double-headed eagle, both the supplied flags' own (flagPaths.ts,
+ * emblems.tsx).
  *
  * Every player sees their own table, tiles, cards and rack. Others see your avatar, frame, chat
  * bubble, title and #owner; your tiles when you close a Gur round, your cards when you win a
@@ -60,11 +65,11 @@ export type TilePalette = {
   ink: Record<Color, string>;
   /** The star on the printed joker. */
   star: string;
-  /** How thick the edge is (a premium tile's metal rim), and the light it gives off. */
+  /** The tile's underside, seen as a thin line at its foot and in the stacks in the middle: the design's colour. */
+  base: string;
+  /** How thick the edge is (Obsidian's gold rim), and the light it gives off. */
   ring?: number;
   glow?: string;
-  /** Each tile's face a little in its own colour, as on the coin boards. */
-  tints?: Record<Color, string>;
 };
 
 export type Theme = { card: CardPalette; tile: TilePalette };
@@ -78,71 +83,46 @@ const ivory = {
   black: '#151515',
 } as const;
 
-/**
- * Inks for a light tile face, as on the boards but deep enough to read on ivory and on every tint
- * (4.5 to 1 or more against each face, the test checks).
- */
-const onLight: Record<Color, string> = { red: '#A80D26', yellow: '#754800', blue: '#1246A0', black: '#16130F' };
-/** Inks for a dark tile face: the boards' bright four, light enough to read on black, navy or green. */
-const onDark: Record<Color, string> = { red: '#FF777D', yellow: '#FFE064', blue: '#80C5FF', black: '#FFFFFF' };
+/** Inks for Obsidian's black tiles: the same four colours, bright enough to stand out on black. */
+const onBlack: Record<Color, string> = { red: '#FF5C61', yellow: '#FFCB26', blue: '#58ADFF', black: '#FFFFFF' };
 
-/** A coin design's tile, after board 1: ivory, each face tinted by its ink. */
-const coinTile = (blue: string, blueFace: string): TilePalette => ({
-  face: '#EFEAE0',
-  faceImage: 'linear-gradient(180deg, #FFFFFF 0%, #F4EFE6 55%, #E3DCCF 100%)',
-  edge: '#CFC6B6',
-  ring: 1,
-  gone: '#D2CBBE',
-  ink: { ...onLight, blue },
-  star: '#8A5A00',
-  tints: { red: '#F6EADA', blue: blueFace, black: '#E7E6E4', yellow: '#F7E1A8' },
-});
-
-/** A dark premium tile in its rim. */
-const darkTile = (
-  top: string,
-  bottom: string,
-  edge: string,
-  glow: string,
-  gone = '#3A3530',
-  ink = onDark,
-): TilePalette => ({
-  face: bottom,
-  faceImage: `linear-gradient(180deg, ${top} 0%, ${bottom} 100%)`,
-  edge,
-  ring: 2.5,
-  glow,
-  gone,
-  ink,
-  star: ink.yellow,
+/** A plain white tile, standing on the design's colour. */
+const whiteTile = (base: string): TilePalette => ({
+  face: colors.tileFace,
+  faceImage: material.tileFace,
+  edge: colors.tileEdge,
+  base,
+  gone: colors.tileGone,
+  ink: tileInk,
+  star: colors.star,
 });
 
 export const themes: Record<Exclude<ThemeId, 'classic'>, Theme> = {
   // ---------- for coins: board 1 ----------
   emeraldFelt: {
     card: { ...ivory, edge: '#D6CDB9', gold: false, back: '#0F4A2E' },
-    tile: coinTile('#056066', '#E1ECE8'),
+    tile: whiteTile('#2F7D55'),
   },
   arcticBlue: {
     card: { ...ivory, black: '#10254A', edge: '#C9D6E4', gold: false, back: '#173E86' },
-    tile: coinTile('#0748AD', '#DDE7F1'),
+    tile: whiteTile('#7FA9D6'),
   },
   sunsetCoral: {
     card: { ...ivory, edge: '#DECBB4', gold: false, back: '#9E2B1E' },
-    tile: coinTile('#0748AD', '#E2E8EE'),
+    tile: whiteTile('#D2705A'),
   },
   walnutPlus: {
     card: { ...ivory, red: '#9A3412', edge: '#D3C1A2', gold: false, back: '#3E2414' },
-    tile: coinTile('#0748AD', '#DCE8F2'),
+    tile: whiteTile('#8A5F3C'),
   },
   // ---------- for real money: boards 2 and 3 ----------
   kosovoDiamond: {
     card: { ...ivory, edge: '#C9A04A', gold: true, back: '#102A6E' },
-    tile: darkTile('#1A2C5A', '#0A1534', '#E2B54E', 'rgba(226, 181, 78, 0.45)', '#24385B'),
+    tile: whiteTile('#2F55B0'),
   },
   eagleDiamond: {
     card: { ...ivory, red: '#C8101E', edge: '#C9A04A', gold: true, back: '#7A0A0A' },
-    tile: darkTile('#2A1C1C', '#0A0606', '#E2B54E', 'rgba(255, 60, 40, 0.45)'),
+    tile: whiteTile('#B3202A'),
   },
   obsidianElite: {
     card: {
@@ -155,34 +135,30 @@ export const themes: Record<Exclude<ThemeId, 'classic'>, Theme> = {
       black: '#FFF1C4',
       back: '#101010',
     },
-    tile: darkTile('#262626', '#0B0B0B', '#E2B54E', 'rgba(226, 181, 78, 0.35)'),
+    // The one black tile: this design is black throughout.
+    tile: {
+      face: '#0B0B0B',
+      faceImage: 'linear-gradient(180deg, #262626 0%, #0B0B0B 100%)',
+      edge: '#E2B54E',
+      base: '#A67C2E',
+      ring: 2,
+      glow: 'rgba(226, 181, 78, 0.35)',
+      gone: '#2B2826',
+      ink: onBlack,
+      star: '#D9A6FF',
+    },
   },
   royalGoldLuxe: {
     card: { ...ivory, edge: '#C9A04A', gold: true, back: '#EFE2C4' },
-    tile: {
-      face: '#F6E6CB',
-      faceImage: 'linear-gradient(180deg, #FFF9EC 0%, #F8EAD2 55%, #EED8B2 100%)',
-      edge: '#D9A63E',
-      ring: 2.5,
-      glow: 'rgba(255, 210, 120, 0.45)',
-      gone: '#E2D3B5',
-      ink: { ...onLight, blue: '#0B2F78' },
-      star: '#8A5A00',
-    },
+    tile: whiteTile('#CDA046'),
   },
   emeraldRoyal: {
     card: { ...ivory, edge: '#C9A04A', gold: true, back: '#0B4A30' },
-    tile: darkTile('#0E3B27', '#06261A', '#E2B54E', 'rgba(63, 208, 138, 0.35)', '#20352A', {
-      ...onDark,
-      black: '#FFF6DD',
-    }),
+    tile: whiteTile('#14754C'),
   },
   infernoOnyx: {
     card: { ...ivory, red: '#C2261A', edge: '#E0661E', gold: true, back: '#141110' },
-    tile: darkTile('#221E1C', '#090807', '#FF7A1A', 'rgba(255, 110, 20, 0.6)', '#3A2E28', {
-      ...onDark,
-      black: '#FFF6DD',
-    }),
+    tile: whiteTile('#D9712A'),
   },
 };
 

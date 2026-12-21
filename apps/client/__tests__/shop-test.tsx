@@ -14,12 +14,13 @@ import { PlayerPanel } from '@/components/PlayerPanel';
 import { ResultsOverlay } from '@/components/ResultsOverlay';
 import { Tile } from '@/components/Tile';
 import { ChatBubble } from '@/components/SpeechBubble';
+import { hasEmblem } from '@/components/FeltDress';
 import { pieces } from '@/cosmetics/boardArt';
+import { emblems, racks } from '@/cosmetics/carved';
 import { KosovoEmblem } from '@/cosmetics/emblems';
 import { KOSOVO_STARS } from '@/cosmetics/flagPaths';
-import { FeltArt, RackBackdrop, artOf } from '@/cosmetics/designArt';
-import { AVATAR_IDS, avatarImages, rackSkins, tableSkins } from '@/cosmetics/skins';
-import { textures } from '@/cosmetics/textures';
+import { TableEmblem, artOf } from '@/cosmetics/designArt';
+import { AVATAR_IDS, avatarImages, tableSkins } from '@/cosmetics/skins';
 import {
   COIN_DESIGNS,
   PREMIUM_DESIGNS,
@@ -33,7 +34,7 @@ import { usePracticeGame } from '@/game/usePracticeGame';
 import { Card } from '@/pishpirik/Card';
 import { playerIds } from '@/pishpirik/practice';
 import { usePishpirikPractice } from '@/pishpirik/usePishpirikPractice';
-import { tileInk } from '@/theme';
+import { colors, tileInk } from '@/theme';
 import { practiceGame } from '../test-utils/deal';
 import { deck } from '../test-utils/pishpirik';
 
@@ -202,7 +203,6 @@ describe('the designs', () => {
       // four tile colours that stay four different inks
       expect(new Set(Object.values(theme.tile.ink)).size).toBe(4);
       expect(tableSkins[id].felt).toBeTruthy();
-      expect(rackSkins[id].body).toBeTruthy();
       // each design's pictures, from its board: a back, a jack, queen and king, a frame with a hole
       const art = artOf(id)!;
       const p = pieces[id as Exclude<typeof id, 'classic'>];
@@ -212,13 +212,21 @@ describe('the designs', () => {
       expect(p.frame.hole.w).toBeGreaterThan(0);
       expect(p.frame.hole.x + p.frame.hole.w).toBeLessThanOrEqual(p.frame.w);
       expect(p.frame.hole.y + p.frame.hole.h).toBeLessThanOrEqual(p.frame.h);
-      // premium ones: a ring frame, a surface, a rack with end pieces; coin ones: a band, cloth, caps
-      expect(p.frame.round).toBe(isPremium(id));
-      expect(Boolean(art.texture)).toBe(isPremium(id));
-      if (art.texture) expect(textures[art.texture]).toBeTruthy();
-      expect(Boolean(p.rackEnd)).toBe(isPremium(id));
+      expect(p.frame.round).toBe(isPremium(id)); // premium frames are rings, coin ones a band
       expect(Boolean(p.cap)).toBe(!isPremium(id));
-      expect(art.rack.kind).toBe(isPremium(id) ? 'premium' : 'coin');
+      // a premium table is plain cloth with one emblem in its middle: a flag's, or a picture
+      expect(hasEmblem(id)).toBe(isPremium(id));
+      expect(Boolean(art.flag ?? emblems[id])).toBe(isPremium(id));
+      expect(Boolean(art.flag && emblems[id])).toBe(false);
+      // every rack is wood; a coin design's is plain, with painted sides; a premium one's sides are
+      // carved, and it has a flag on it or lines cut into it
+      const rack = racks[id];
+      expect(rack.wood).toBeTruthy();
+      expect(Boolean(art.rack)).toBe(!isPremium(id));
+      expect(Boolean(rack.post)).toBe(isPremium(id));
+      expect(Boolean(rack.flag)).toBe(art.flag !== null);
+      expect(Boolean(rack.cuts)).toBe(isPremium(id) && !art.flag);
+      if (!isPremium(id)) expect(rack.crest).toBeNull();
     }
     expect(artOf('classic')).toBeNull();
     expect(isPremium('kosovoDiamond')).toBe(true);
@@ -228,23 +236,55 @@ describe('the designs', () => {
     for (const id of AVATAR_IDS) expect(avatarImages[id]).toBeTruthy();
   });
 
-  it('keeps all four tile inks legible on each themed face and discarded face', () => {
+  it('tiles are plain white in the same four inks, in every design but the black one', () => {
+    for (const [id, { tile }] of Object.entries(themes)) {
+      if (id === 'obsidianElite') continue;
+      expect(tile.face).toBe('#FFFFFF');
+      expect(tile.ink).toEqual(tileInk);
+      // the design shows in the tile's underside only
+      expect([colors.tileFace, colors.tileEdge]).not.toContain(tile.base);
+    }
+    expect(themes.obsidianElite.tile.ink).not.toEqual(tileInk);
+  });
+
+  it('the four tile colours are far apart, and stand out on their tile, in play and discarded', () => {
+    const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
     const luminance = (hex: string) => {
-      const channels = [1, 3, 5].map((i) => {
-        const c = parseInt(hex.slice(i, i + 2), 16) / 255;
-        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-      });
-      return 0.2126 * channels[0]! + 0.7152 * channels[1]! + 0.0722 * channels[2]!;
+      const [r, g, b] = rgb(hex).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
     };
-    for (const { tile } of Object.values(themes)) {
-      const backgrounds = [tile.face, tile.gone, ...(tile.faceImage.match(/#[0-9a-f]{6}/gi) ?? [])];
-      for (const background of backgrounds) {
-        for (const ink of Object.values(tile.ink)) {
-          const a = luminance(background);
-          const b = luminance(ink);
-          expect((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)).toBeGreaterThanOrEqual(4.5);
-        }
+    const contrast = (one: string, two: string) => {
+      const [a, b] = [luminance(one), luminance(two)];
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    };
+    const hue = (hex: string) => {
+      const [r, g, b] = rgb(hex) as [number, number, number];
+      const [max, range] = [Math.max(r, g, b), Math.max(r, g, b) - Math.min(r, g, b)];
+      const sixth = max === r ? (g - b) / range : max === g ? (b - r) / range + 2 : (r - g) / range + 4;
+      return (sixth * 60 + 360) % 360;
+    };
+    const colourless = (hex: string) => Math.max(...rgb(hex)) - Math.min(...rgb(hex)) < 0.02;
+    const looks = [
+      { face: colors.tileFace, gone: colors.tileGone, ink: tileInk },
+      ...Object.values(themes).map((t) => t.tile),
+    ];
+    for (const { face, gone, ink } of looks) {
+      for (const colour of ['red', 'blue', 'black'] as const) {
+        expect(contrast(ink[colour], face)).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(ink[colour], gone)).toBeGreaterThanOrEqual(4);
       }
+      // a yellow that is still yellow: enough for numbers this big (3 to 1)
+      expect(contrast(ink.yellow, face)).toBeGreaterThanOrEqual(3);
+      // no two of the colours are neighbours, and black (white, on a black tile) has no colour at all
+      const [red, yellow, blue] = [hue(ink.red), hue(ink.yellow), hue(ink.blue)];
+      for (const [a, b] of [
+        [red, yellow],
+        [yellow, blue],
+        [blue, red],
+      ] as const) {
+        expect(Math.min(Math.abs(a - b), 360 - Math.abs(a - b))).toBeGreaterThanOrEqual(40);
+      }
+      expect(colourless(ink.black)).toBe(true);
     }
   });
 
@@ -263,15 +303,15 @@ describe('the designs', () => {
     walk(screen.toJSON());
     expect(paths).toHaveLength(7);
     expect(paths.slice(1)).toEqual([...KOSOVO_STARS]);
-    // every Kosovo piece drawn in the game draws that emblem: the chat bubble, the rack, the table
-    // (the pictures from the board, its back, court cards and frame, have it painted in from the flag)
+    // every Kosovo piece drawn in the game draws that emblem: the chat bubble and the table (the
+    // pictures have it painted in from the flag: its back, court cards and frame, and the rack's flag,
+    // which assets/carved/make.py draws from the same shapes)
     const kosovo = artOf('kosovoDiamond')!;
     expect(kosovo.flag).toBe('kosovo');
     expect(kosovo.bubble.flag).toBe('kosovo');
     for (const piece of [
       <ChatBubble key="bubble" text="Hello" chat="kosovoDiamond" />,
-      <RackBackdrop key="rack" art={kosovo} width={400} height={120} />,
-      <FeltArt key="felt" art={kosovo} size={200} />,
+      <TableEmblem key="table" art={kosovo} size={200} />,
     ]) {
       const { unmount } = await render(piece);
       const drawn: string[] = [];
@@ -308,17 +348,23 @@ describe('the designs', () => {
     expect(screen.queryByTestId('court-picture')).toBeNull();
   });
 
-  it('a tile keeps Classic ink unless a design is given, by prop or by the table', async () => {
+  it('a tile is in Classic ink unless a design with its own is given, by prop or by the table', async () => {
     const { rerender } = await render(<Tile id={tileId('blue', 7)} width={40} />);
     expect(numberColour('7')).toBe(tileInk.blue);
-    await rerender(<Tile id={tileId('blue', 7)} width={40} themeId="arcticBlue" />);
-    expect(numberColour('7')).toBe(themes.arcticBlue.tile.ink.blue);
+    await rerender(<Tile id={tileId('blue', 7)} width={40} themeId="obsidianElite" />);
+    expect(numberColour('7')).toBe(themes.obsidianElite.tile.ink.blue);
+    await rerender(
+      <ThemeContext.Provider value="obsidianElite">
+        <Tile id={tileId('blue', 7)} width={40} />
+      </ThemeContext.Provider>,
+    );
+    expect(numberColour('7')).toBe(themes.obsidianElite.tile.ink.blue);
     await rerender(
       <ThemeContext.Provider value="infernoOnyx">
         <Tile id={tileId('blue', 7)} width={40} />
       </ThemeContext.Provider>,
     );
-    expect(numberColour('7')).toBe(themes.infernoOnyx.tile.ink.blue);
+    expect(numberColour('7')).toBe(tileInk.blue);
   });
 
   it('a card has the same name and pips in every design, face and back', async () => {
@@ -522,12 +568,12 @@ describe('what others see', () => {
           view={view}
           names={['You', 'Ben']}
           onMenu={() => undefined}
-          looks={[null, look({ tiles: 'kosovoDiamond' })]}
+          looks={[null, look({ tiles: 'obsidianElite' })]}
         />
       </ThemeContext.Provider>,
     );
     await waitFor(() => expect(screen.getAllByText('8').length).toBeGreaterThan(0));
-    expect(StyleSheet.flatten(screen.getAllByText('8')[0]!.props.style).color).toBe(themes.kosovoDiamond.tile.ink.blue);
+    expect(StyleSheet.flatten(screen.getAllByText('8')[0]!.props.style).color).toBe(themes.obsidianElite.tile.ink.blue);
   });
 });
 

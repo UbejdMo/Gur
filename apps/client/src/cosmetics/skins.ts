@@ -3,35 +3,22 @@ import { colors, material } from '@/theme';
 import type { ThemeId } from './themes';
 
 /**
- * The table (rail, inlay and felt, for both games) and Gur's rack in each design, and the avatars.
- * Classic is the card room as it always was. Each player sees their own table and rack. The art on
- * top (surfaces, emblems, gems, frames, bubbles) is in designArt.tsx.
+ * The table (rail, inlay and felt, for both games) in each design, and the avatars. Classic is the
+ * card room as it always was. Every table is plain cloth under the lamp, in a rail with a line of
+ * metal round the cloth; a coin design has its glyph in the middle, faint, a premium one its emblem
+ * (`TableEmblem` in designArt.tsx). Each player sees their own table. Gur's racks are in carved.ts.
  */
 
 export type TableSkin = {
   /** The felt's colour and its light (brightest under the lamp). */
   felt: string;
   feltLit: string;
-  /** Marble veins or embers over the felt; none for plain cloth. */
-  veins: string | null;
   rail: string;
   railImage: string;
   railSide: string;
   inlay: string;
   /** A coin design's glyph in the middle of the felt, faint, in this colour; or none. */
   mark: string | null;
-};
-
-export type RackSkin = {
-  body: string;
-  bodyImage: string;
-  /** Its thickness, below. */
-  edge: string;
-  plank: string;
-  plankImage: string;
-  /** The fine line under each row. */
-  line: string;
-  bolt: string;
 };
 
 const brassInlay = material.brass;
@@ -43,14 +30,10 @@ const blackWood = 'linear-gradient(180deg, #3A3A3A 0%, #222222 30%, #141414 70%,
 
 const felt = (centre: string, mid: string, edge: string, dark: string) =>
   `radial-gradient(ellipse at 50% 42%, ${centre} 0%, ${mid} 32%, ${edge} 70%, ${dark} 100%)`;
-const marble = (vein: string) =>
-  `linear-gradient(112deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0) 22%, ${vein} 23%, rgba(0, 0, 0, 0) 24.5%, rgba(0, 0, 0, 0) 61%, ${vein} 62%, rgba(0, 0, 0, 0) 63%, rgba(0, 0, 0, 0) 100%), linear-gradient(128deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0) 40%, ${vein} 40.6%, rgba(0, 0, 0, 0) 41.4%, rgba(0, 0, 0, 0) 100%), radial-gradient(ellipse at 22% 70%, rgba(255, 255, 255, 0.05) 0%, rgba(0, 0, 0, 0) 45%), radial-gradient(ellipse at 78% 25%, rgba(255, 255, 255, 0.04) 0%, rgba(0, 0, 0, 0) 40%)`;
-
 export const tableSkins: Record<ThemeId, TableSkin> = {
   classic: {
     felt: colors.felt,
     feltLit: material.feltLit,
-    veins: null,
     rail: colors.wood,
     railImage: material.wood,
     railSide: material.woodSide,
@@ -60,7 +43,6 @@ export const tableSkins: Record<ThemeId, TableSkin> = {
   emeraldFelt: {
     felt: '#16684A',
     feltLit: felt('#2FA06C', '#1E7E52', '#13603D', '#0A3D27'),
-    veins: null,
     rail: '#5B331D',
     railImage: material.wood,
     railSide: material.woodSide,
@@ -70,7 +52,6 @@ export const tableSkins: Record<ThemeId, TableSkin> = {
   arcticBlue: {
     felt: '#1F5486',
     feltLit: felt('#3E86C4', '#2A6AA4', '#1C4E80', '#0F3258'),
-    veins: null,
     rail: '#D9E4EF',
     railImage: 'linear-gradient(180deg, #F6FAFE 0%, #D9E4EF 30%, #AFC2D6 75%, #8EA4BC 100%)',
     railSide: 'linear-gradient(180deg, #7F93A9 0%, #4E5F73 100%)',
@@ -80,7 +61,6 @@ export const tableSkins: Record<ThemeId, TableSkin> = {
   sunsetCoral: {
     felt: '#8A3A30',
     feltLit: felt('#C2604A', '#A3473A', '#7E3229', '#511E18'),
-    veins: null,
     rail: '#5B331D',
     railImage: material.wood,
     railSide: material.woodSide,
@@ -90,7 +70,6 @@ export const tableSkins: Record<ThemeId, TableSkin> = {
   walnutPlus: {
     felt: '#4A3322',
     feltLit: felt('#75523A', '#5C402C', '#45301F', '#2A1C11'),
-    veins: null,
     rail: '#3A2213',
     railImage: 'linear-gradient(180deg, #6A4024 0%, #4A2C18 22%, #351E0F 60%, #1F1007 100%)',
     railSide: material.woodSide,
@@ -98,29 +77,29 @@ export const tableSkins: Record<ThemeId, TableSkin> = {
     mark: 'rgb(226, 190, 122)',
   },
   kosovoDiamond: {
-    felt: '#173C88',
-    feltLit: felt('#3366C8', '#244FA6', '#183A80', '#0B214F'),
-    veins: marble('rgba(150, 190, 255, 0.10)'),
-    rail: '#0F2453',
-    railImage: 'linear-gradient(180deg, #2B4C94 0%, #17336F 25%, #0F2453 65%, #08173A 100%)',
+    // The flag's own blue, under its map and six stars.
+    felt: '#1F48A4',
+    feltLit: felt('#3A6BD2', '#2856B8', '#1C4193', '#0F2860'),
+    rail: '#12295C',
+    railImage: 'linear-gradient(180deg, #2F5099 0%, #1B3A78 25%, #12295C 65%, #0A1A40 100%)',
     railSide: 'linear-gradient(180deg, #0B1B40 0%, #050C1E 100%)',
     inlay: gold,
     mark: null,
   },
   eagleDiamond: {
-    felt: '#1A1616',
-    feltLit: felt('#3A2C2C', '#271F1F', '#1A1515', '#0B0909'),
-    veins: marble('rgba(230, 40, 40, 0.16)'),
-    rail: '#121010',
-    railImage: blackWood,
-    railSide: 'linear-gradient(180deg, #0B0909 0%, #000000 100%)',
-    inlay: 'linear-gradient(180deg, #FF6B6B 0%, #D2202C 45%, #8E0E16 75%, #F05A5A 100%)',
+    // The flag's red, deep as cloth, under its black eagle.
+    felt: '#9A121A',
+    feltLit: felt('#CC222C', '#AE1821', '#86101A', '#52080F'),
+    rail: '#1A1514',
+    railImage: 'linear-gradient(180deg, #423937 0%, #2A2422 28%, #1A1615 68%, #0C0A09 100%)',
+    railSide: 'linear-gradient(180deg, #0E0B0A 0%, #000000 100%)',
+    inlay: gold,
     mark: null,
   },
   obsidianElite: {
-    felt: '#151515',
-    feltLit: felt('#333333', '#222222', '#161616', '#070707'),
-    veins: marble('rgba(226, 190, 106, 0.12)'),
+    // Black, but not as black as the horse on it.
+    felt: '#262524',
+    feltLit: felt('#454341', '#343230', '#232221', '#100F0F'),
     rail: '#121212',
     railImage: blackWood,
     railSide: 'linear-gradient(180deg, #0A0A0A 0%, #000000 100%)',
@@ -128,9 +107,9 @@ export const tableSkins: Record<ThemeId, TableSkin> = {
     mark: null,
   },
   royalGoldLuxe: {
-    felt: '#4A3614',
-    feltLit: felt('#7A5E2A', '#5E461C', '#463313', '#2A1E0A'),
-    veins: marble('rgba(255, 230, 160, 0.12)'),
+    // Old gold, dark enough for the crown on it to shine.
+    felt: '#543C15',
+    feltLit: felt('#83632B', '#6A4E20', '#4C3714', '#2A1D09'),
     rail: '#EDE0C4',
     railImage: 'linear-gradient(180deg, #FFF8E6 0%, #F0E4C8 30%, #DCC79C 75%, #C4AA74 100%)',
     railSide: 'linear-gradient(180deg, #A88A52 0%, #6E5630 100%)',
@@ -139,8 +118,7 @@ export const tableSkins: Record<ThemeId, TableSkin> = {
   },
   emeraldRoyal: {
     felt: '#0D5236',
-    feltLit: felt('#1E8A5C', '#136B46', '#0C4E33', '#052A1B'),
-    veins: marble('rgba(120, 255, 190, 0.10)'),
+    feltLit: felt('#1C8056', '#126544', '#0B4C33', '#052C1D'),
     rail: '#0A3A26',
     railImage: 'linear-gradient(180deg, #17684A 0%, #0D4A31 25%, #083522 65%, #031C11 100%)',
     railSide: 'linear-gradient(180deg, #052A1B 0%, #01130B 100%)',
@@ -148,119 +126,13 @@ export const tableSkins: Record<ThemeId, TableSkin> = {
     mark: null,
   },
   infernoOnyx: {
-    felt: '#181312',
-    feltLit: 'radial-gradient(ellipse at 50% 42%, #3A2A24 0%, #251C19 32%, #181312 65%, #3A1406 90%, #5A1E06 100%)',
-    veins: marble('rgba(255, 120, 30, 0.22)'),
+    felt: '#231C19',
+    feltLit: felt('#46382F', '#332822', '#211A17', '#0F0B0A'),
     rail: '#1A1614',
     railImage: 'linear-gradient(180deg, #3C3431 0%, #26201E 30%, #171312 70%, #080606 100%)',
-    railSide: 'linear-gradient(180deg, #2A0E04 0%, #0A0302 100%)',
+    railSide: 'linear-gradient(180deg, #1C0C06 0%, #0A0302 100%)',
     inlay: ember,
     mark: null,
-  },
-};
-
-const plankFrom = (top: string, mid: string, bottom: string) =>
-  `linear-gradient(180deg, ${top} 0%, ${mid} 30%, ${bottom} 100%)`;
-
-export const rackSkins: Record<ThemeId, RackSkin> = {
-  classic: {
-    body: colors.wood,
-    bodyImage: `${material.woodGrain}, ${material.wood}`,
-    edge: colors.woodDark,
-    plank: colors.woodPlank,
-    plankImage: plankFrom('#2E180B', '#4A2817', '#5B331D'),
-    line: 'rgba(243, 218, 156, 0.35)',
-    bolt: material.brass,
-  },
-  emeraldFelt: {
-    body: '#14563A',
-    bodyImage: 'linear-gradient(180deg, #2A8A5E 0%, #1A6A46 25%, #11502F 65%, #0A3520 100%)',
-    edge: '#06251A',
-    plank: '#4A2817',
-    plankImage: plankFrom('#2E180B', '#4A2817', '#5B331D'),
-    line: 'rgba(240, 226, 180, 0.45)',
-    bolt: gold,
-  },
-  arcticBlue: {
-    body: '#DCE6F0',
-    bodyImage: 'linear-gradient(180deg, #FFFFFF 0%, #E4EDF6 25%, #C2D2E3 70%, #A3B8CE 100%)',
-    edge: '#6E8299',
-    plank: '#2A2F36',
-    plankImage: plankFrom('#14181D', '#23292F', '#30373F'),
-    line: 'rgba(111, 163, 214, 0.7)',
-    bolt: silver,
-  },
-  sunsetCoral: {
-    body: '#A83A2E',
-    bodyImage: 'linear-gradient(180deg, #D8604A 0%, #B44434 25%, #8E3126 65%, #62201A 100%)',
-    edge: '#3E120D',
-    plank: '#4A2817',
-    plankImage: plankFrom('#2E180B', '#4A2817', '#5B331D'),
-    line: 'rgba(252, 214, 160, 0.5)',
-    bolt: gold,
-  },
-  walnutPlus: {
-    body: '#4A2C18',
-    bodyImage: `${material.woodGrain}, linear-gradient(180deg, #7A4E2E 0%, #5A3720 22%, #40260F 60%, #26140A 100%)`,
-    edge: '#170B04',
-    plank: '#2C190E',
-    plankImage: plankFrom('#1E1008', '#2C190E', '#3E2516'),
-    line: 'rgba(226, 190, 122, 0.55)',
-    bolt: gold,
-  },
-  kosovoDiamond: {
-    body: '#17336F',
-    bodyImage: 'linear-gradient(180deg, #3A64B8 0%, #22479A 25%, #17336F 65%, #0B1E48 100%)',
-    edge: '#060F28',
-    plank: '#0E1F44',
-    plankImage: plankFrom('#071430', '#0E1F44', '#16306A'),
-    line: 'rgba(222, 186, 96, 0.8)',
-    bolt: gold,
-  },
-  eagleDiamond: {
-    body: '#151212',
-    bodyImage: 'linear-gradient(180deg, #3A3030 0%, #221C1C 25%, #151212 65%, #070606 100%)',
-    edge: '#5E0000',
-    plank: '#0E0C0C',
-    plankImage: plankFrom('#050404', '#0E0C0C', '#1C1818'),
-    line: 'rgba(230, 40, 40, 0.7)',
-    bolt: 'linear-gradient(180deg, #FF6B6B 0%, #D2202C 50%, #8E0E16 100%)',
-  },
-  obsidianElite: {
-    body: '#161616',
-    bodyImage: blackWood,
-    edge: '#000000',
-    plank: '#0C0C0C',
-    plankImage: plankFrom('#030303', '#0C0C0C', '#1A1A1A'),
-    line: 'rgba(222, 186, 96, 0.75)',
-    bolt: gold,
-  },
-  royalGoldLuxe: {
-    body: '#EFE3C6',
-    bodyImage: `${marble('rgba(200, 160, 80, 0.35)')}, linear-gradient(180deg, #FFFBF0 0%, #F3E8CF 30%, #E2CFA4 75%, #CDB27A 100%)`,
-    edge: '#8C6A2E',
-    plank: '#1A140C',
-    plankImage: plankFrom('#0C0904', '#1A140C', '#2A2012'),
-    line: 'rgba(201, 160, 74, 0.9)',
-    bolt: gold,
-  },
-  emeraldRoyal: {
-    body: '#0D4E33',
-    bodyImage: `${marble('rgba(120, 255, 190, 0.12)')}, linear-gradient(180deg, #1E8A5C 0%, #136B46 25%, #0C4E33 65%, #052A1B 100%)`,
-    edge: '#021209',
-    plank: '#062A1B',
-    plankImage: plankFrom('#021209', '#062A1B', '#0C3D28'),
-    line: 'rgba(222, 186, 96, 0.8)',
-    bolt: gold,
-  },
-  infernoOnyx: {
-    body: '#1C1716',
-    bodyImage: `${marble('rgba(255, 120, 30, 0.35)')}, linear-gradient(180deg, #3C3431 0%, #26201E 30%, #171312 70%, #080606 100%)`,
-    edge: '#5A1E06',
-    plank: '#0D0A09',
-    plankImage: plankFrom('#050303', '#0D0A09', '#1C1514'),
-    line: 'rgba(255, 138, 42, 0.8)',
-    bolt: ember,
   },
 };
 

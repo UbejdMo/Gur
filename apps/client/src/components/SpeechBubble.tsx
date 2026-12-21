@@ -27,7 +27,7 @@ export function SpeechBubble({ text, below, chat }: Props) {
   return (
     <View
       pointerEvents="none"
-      style={[styles.wrap, below ? styles.below : styles.above]}
+      style={[styles.wrap, artOf(chat) && styles.wrapDesigned, below ? styles.below : styles.above]}
       testID="speech"
       accessibilityLiveRegion="polite"
     >
@@ -95,6 +95,8 @@ const SHADOW = '0px 3px 8px rgba(0, 0, 0, 0.4)';
 
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: -20, right: -20, alignItems: 'center', zIndex: 40, elevation: 40 },
+  // A designed bubble starts at the panel's left edge: 20 before it would be off the screen for your own.
+  wrapDesigned: { left: 0 },
   above: { bottom: '100%', marginBottom: 6 },
   below: { top: '100%', marginTop: 6 },
   bubble: {

@@ -6,29 +6,23 @@ import { Animated, PanResponder, Pressable, StyleSheet, View } from 'react-nativ
 import type { LayoutChangeEvent } from 'react-native';
 import { faceOf, isMeld, isRealJoker } from '@gur/engine';
 import type { Joker, TileId } from '@gur/engine';
+import { RackBody, RackSides, crestRise, rackSizes } from './RackBody';
 import { Tile } from './Tile';
 import { MAX_COLS, MIN_COLS, ROWS, colsOf } from '@/game/rackLayout';
 import type { Layout, Side } from '@/game/rackLayout';
-import { colors, material } from '@/theme';
-import type { RackSkin } from '@/cosmetics/skins';
-import { RackBackdrop, RackCrest, RackTrim, artOf } from '@/cosmetics/designArt';
+import { colors } from '@/theme';
 import { useT } from '@/i18n';
 
-/** Padding at each end of the rack: room for the bolts. */
-export const RACK_PAD = 16;
-const PAD = RACK_PAD;
-const PAD_TOP = 8;
-const ROW_GAP = 6;
-const BAR = 4;
-// Each row is a wooden plank: padding and edges around the tiles.
-const PLANK_TOP = 3 + 5; // light edge + padding
-const PLANK_BOTTOM = 5 + 4; // padding + dark edge
+/** How wide the rack's sides are when nothing else is asked for: an upright phone's. */
+export const RACK_ENDS = 20;
 
 type Props = {
-  /** The rack's design (yours); Classic walnut if left out. */
-  skin?: RackSkin;
-  /** Its design's id, for its art (caps, gems, surface); Classic if left out. */
+  /** The rack's design (yours); Classic if left out. */
   design?: string;
+  /** How wide each of its sides is. */
+  ends?: number;
+  /** The free room above it: a crest higher than that pushes the rack down. */
+  above?: number;
   layout: Layout;
   joker: Joker;
   aceHigh: boolean;
@@ -61,12 +55,13 @@ export type RackHandle = {
  * slot; dropped on another tile it slides in beside it (left or right half) and the others
  * move along. Drag it up off the rack to discard it, or onto the middle to close with it. You
  * can also tap a tile, then tap a slot.
- * Tiles side by side form a group; a green bar under a group means it is a meld, which is
- * what a close needs.
+ * Tiles side by side form a group; a green light on the shelf under a group means it is a meld,
+ * which is what a close needs.
  */
 export function Rack({
-  skin,
   design,
+  ends = RACK_ENDS,
+  above = 0,
   layout,
   joker,
   aceHigh,
@@ -89,24 +84,26 @@ export function Rack({
   const [pan] = useState(() => new Animated.ValueXY());
   // A sensible phone width until the real width is known.
   const [measured, setMeasured] = useState<number | null>(null);
-  const [rackHeight, setRackHeight] = useState(0);
-  const art = artOf(design);
   const rackRef = useRef<ComponentRef<typeof View>>(null);
 
   // Tiles are as big as the screen's height allows; the rack then has as many columns as fit
   // across it, so the whole width is usable.
   const cols = colsOf(layout);
-  const avail = (measured ?? 360) - PAD * 2;
+  const width = measured ?? 360;
+  const avail = width - ends * 2;
   const ideal = Math.max(22, Math.min(maxSlot, Math.floor(avail / MIN_COLS)));
   const wantCols = Math.max(MIN_COLS, Math.min(maxCols, MAX_COLS, Math.floor(avail / ideal)));
   const slot = Math.max(14, Math.min(Math.floor(avail / cols), Math.ceil(ideal * 1.15)));
-  // Any width left over is shared between the two ends.
-  const inset = Math.max(0, Math.floor((avail - cols * slot) / 2));
+  // Any width left over goes to the two sides.
+  const side = ends + Math.max(0, Math.floor((avail - cols * slot) / 2));
   const tileW = slot - 2;
-  const rowH = Math.round(tileW * 1.4) + BAR + 2;
+  const tileH = Math.round(tileW * 1.4);
+  const sizes = rackSizes(tileH);
+  // The light under a meld lies on the shelf.
+  const bar = { height: Math.max(3, Math.round(sizes.shelf * 0.36)), marginTop: Math.round(sizes.shelf * 0.2) };
 
   const rows = Array.from({ length: ROWS }, (_, r) => layout.slice(r * cols, (r + 1) * cols));
-  const rowStride = rowH + PLANK_TOP + PLANK_BOTTOM + ROW_GAP;
+  const rowStride = sizes.stride;
 
   useEffect(() => {
     if (measured !== null && wantCols !== cols) onResize?.(wantCols);
@@ -119,11 +116,11 @@ export function Rack({
         const rack = rackRef.current;
         if (!rack) return found(null);
         rack.measureInWindow((x, y) =>
-          found(placeAt((pageX - x - PAD - inset) / slot, (pageY - y - PAD_TOP + ROW_GAP / 2) / rowStride, cols)),
+          found(placeAt((pageX - x - side) / slot, (pageY - y - sizes.rim) / rowStride, cols)),
         );
       },
     }),
-    [cols, inset, slot, rowStride],
+    [cols, side, slot, sizes.rim, rowStride],
   );
 
   // Rebuilt when a tile is pressed or the rack is resized, never during a drag.
@@ -171,112 +168,83 @@ export function Rack({
       ref={rackRef}
       style={[
         styles.rack,
-        skin && { backgroundColor: skin.body, backgroundImage: skin.bodyImage, borderBottomColor: skin.edge },
-        // a design's rack is its board's: a frame round it, no wooden edge below
-        art && styles.framedRack,
+        { height: sizes.height, paddingTop: sizes.rim, marginTop: Math.max(0, crestRise(design, tileH) - above) },
       ]}
       testID="rack"
-      onLayout={(e: LayoutChangeEvent) => {
-        setMeasured(e.nativeEvent.layout.width);
-        setRackHeight(e.nativeEvent.layout.height);
-      }}
+      onLayout={(e: LayoutChangeEvent) => setMeasured(e.nativeEvent.layout.width)}
     >
-      {art && rackHeight > 0 && measured !== null && <RackBackdrop art={art} width={measured} height={rackHeight} />}
-      {art?.pieces.crest && measured !== null && (
-        <View style={[styles.crest, { top: -crestOf(measured) * 0.17 }]} pointerEvents="none">
-          <RackCrest art={art} width={crestOf(measured)} />
-        </View>
-      )}
+      <RackBody design={design} width={width} tile={tileH} ends={side} />
       {avail > 0 &&
         rows.map((cells, r) => (
           <View
             key={r}
             style={[
-              styles.plank,
-              skin && { backgroundColor: skin.plank, backgroundImage: skin.plankImage, borderBottomColor: skin.line },
-              // On a design's rack the rows lie on its own surface: the walnut shelves, the marble.
-              art && styles.clearPlank,
+              styles.row,
+              { height: rowStride, paddingTop: sizes.wall, paddingLeft: side },
               dragging !== null && cells.includes(dragging) && styles.liftedRow,
             ]}
             testID="rack-row"
           >
-            {!art && <View style={[styles.bolt, styles.boltLeft, skin && { backgroundImage: skin.bolt }]} />}
-            {!art && <View style={[styles.bolt, styles.boltRight, skin && { backgroundImage: skin.bolt }]} />}
-            <View style={[styles.row, { height: rowH, marginLeft: inset }]}>
-              {segments(cells).map((seg) => {
-                const base = r * cols + seg.start;
-                if (seg.tiles.length === 0) {
-                  return (
-                    <Pressable
-                      key={`empty-${base}`}
-                      accessibilityRole="button"
-                      accessibilityLabel={t.table.emptySlot(base + 1)}
-                      testID="rack-slot-empty"
-                      onPress={() => selected !== null && onMoveSelected(base)}
-                      style={[
-                        styles.empty,
-                        { width: slot, height: rowH - BAR - 2 },
-                        selected !== null && styles.emptyActive,
-                      ]}
-                    />
-                  );
-                }
-                const meld =
-                  seg.tiles.length >= 3 &&
-                  isMeld(
-                    seg.tiles.map((t) => faceOf(t, joker)),
-                    aceHigh,
-                  );
+            {segments(cells).map((seg) => {
+              const base = r * cols + seg.start;
+              if (seg.tiles.length === 0) {
                 return (
-                  <View key={`run-${base}`} testID={meld ? 'rack-meld' : 'rack-group'}>
-                    <View style={styles.run}>
-                      {seg.tiles.map((t, i) => (
-                        <Animated.View
-                          key={t}
-                          onStartShouldSetResponderCapture={(e) => {
-                            pressed.current = {
-                              tile: t,
-                              slot: base + i,
-                              x: e.nativeEvent.pageX,
-                              y: e.nativeEvent.pageY,
-                            };
-                            return false;
-                          }}
-                          style={[
-                            { width: slot, alignItems: 'center' },
-                            dragging === t && [styles.dragging, { transform: pan.getTranslateTransform() }],
-                          ]}
-                        >
-                          <Tile
-                            id={t}
-                            width={tileW}
-                            testID="rack-tile"
-                            wild={isRealJoker(t, joker)}
-                            selected={selected === t}
-                            onPress={() =>
-                              selected === null || selected === t ? onSelect(t) : onMoveSelected(base + i)
-                            }
-                          />
-                        </Animated.View>
-                      ))}
-                    </View>
-                    <View style={[styles.bar, meld && styles.barMeld]} />
-                  </View>
+                  <Pressable
+                    key={`empty-${base}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={t.table.emptySlot(base + 1)}
+                    testID="rack-slot-empty"
+                    onPress={() => selected !== null && onMoveSelected(base)}
+                    style={[styles.empty, { width: slot, height: tileH }, selected !== null && styles.emptyActive]}
+                  />
                 );
-              })}
-            </View>
+              }
+              const meld =
+                seg.tiles.length >= 3 &&
+                isMeld(
+                  seg.tiles.map((t) => faceOf(t, joker)),
+                  aceHigh,
+                );
+              return (
+                <View key={`run-${base}`} testID={meld ? 'rack-meld' : 'rack-group'}>
+                  <View style={styles.run}>
+                    {seg.tiles.map((t, i) => (
+                      <Animated.View
+                        key={t}
+                        onStartShouldSetResponderCapture={(e) => {
+                          pressed.current = {
+                            tile: t,
+                            slot: base + i,
+                            x: e.nativeEvent.pageX,
+                            y: e.nativeEvent.pageY,
+                          };
+                          return false;
+                        }}
+                        style={[
+                          { width: slot, alignItems: 'center' },
+                          dragging === t && [styles.dragging, { transform: pan.getTranslateTransform() }],
+                        ]}
+                      >
+                        <Tile
+                          id={t}
+                          width={tileW}
+                          testID="rack-tile"
+                          wild={isRealJoker(t, joker)}
+                          selected={selected === t}
+                          onPress={() => (selected === null || selected === t ? onSelect(t) : onMoveSelected(base + i))}
+                        />
+                      </Animated.View>
+                    ))}
+                  </View>
+                  <View style={[styles.bar, bar, meld && styles.barMeld]} />
+                </View>
+              );
+            })}
           </View>
         ))}
-      {art && rackHeight > 0 && measured !== null && (
-        <RackTrim art={art} width={measured} height={rackHeight} ends={PAD + inset} />
-      )}
+      <RackSides design={design} width={width} tile={tileH} ends={side} />
     </View>
   );
-}
-
-/** How wide a rack's crest stands, on a rack `width` wide. */
-function crestOf(width: number): number {
-  return Math.round(Math.min(150, width * 0.3));
 }
 
 /** Splits a row into runs of tiles and single empty slots. */
@@ -323,62 +291,24 @@ export function dropTarget(
 }
 
 const styles = StyleSheet.create({
-  // A walnut rack, lit from above, its thickness showing below; each row a groove in it.
+  // The rack itself is drawn by RackBody and RackSides; this is its place and its shadow on the table.
   rack: {
     width: '100%',
-    paddingHorizontal: PAD,
-    paddingVertical: PAD_TOP,
-    gap: ROW_GAP,
-    borderRadius: 16,
-    backgroundColor: colors.wood,
-    backgroundImage: `${material.woodGrain}, ${material.wood}`,
-    borderBottomWidth: 8,
-    borderBottomColor: colors.woodDark,
-    boxShadow: '0px 14px 30px rgba(0, 0, 0, 0.55), inset 0px 2px 0px rgba(255, 220, 180, 0.22)',
+    borderRadius: 6,
+    boxShadow: '0px 14px 30px rgba(0, 0, 0, 0.55)',
   },
-  plank: {
-    marginHorizontal: -PAD + 6,
-    paddingHorizontal: PAD - 6,
-    paddingTop: 5,
-    paddingBottom: 5,
-    borderRadius: 10,
-    backgroundColor: colors.woodPlank,
-    backgroundImage: 'linear-gradient(180deg, #2E180B 0%, #4A2817 30%, #5B331D 100%)',
-    borderBottomWidth: 3,
-    borderBottomColor: 'rgba(243, 218, 156, 0.35)',
-    boxShadow: 'inset 0px 4px 8px rgba(0, 0, 0, 0.55)',
-  },
-  bolt: {
-    position: 'absolute',
-    top: '50%',
-    marginTop: -3,
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: colors.bolt,
-    backgroundImage: material.brass,
-    borderWidth: 1,
-    borderColor: colors.woodDark,
-  },
-  boltLeft: { left: 2 },
-  boltRight: { right: 2 },
   row: { flexDirection: 'row', alignItems: 'flex-start' },
   run: { flexDirection: 'row' },
-  bar: { height: BAR, marginTop: 2, marginHorizontal: 2, borderRadius: 2 },
-  barMeld: { backgroundColor: colors.meld },
+  bar: { marginHorizontal: 2, borderRadius: 2 },
+  barMeld: {
+    backgroundColor: colors.meld,
+    boxShadow: '0px 0px 6px rgba(95, 208, 138, 0.8), inset 0px 1px 0px rgba(240, 255, 245, 0.6)',
+  },
   empty: { borderRadius: 6 },
   // While a tile is picked, the free slots lighten a little: no outlines, the whole rack is in play.
-  emptyActive: { backgroundColor: 'rgba(243, 218, 156, 0.08)' },
+  emptyActive: { backgroundColor: 'rgba(255, 236, 200, 0.12)' },
   // In the air the tile lets the pointer through: letting go must not count as a click on it
   // (a browser would send one, because the tile is still under the pointer, and select it).
   dragging: { zIndex: 10, elevation: 10, opacity: 0.9, pointerEvents: 'none' },
   liftedRow: { zIndex: 10, elevation: 10 },
-  framedRack: { borderBottomWidth: 0, backgroundImage: 'none' },
-  clearPlank: {
-    backgroundColor: 'transparent',
-    backgroundImage: 'none',
-    borderBottomColor: 'transparent',
-    boxShadow: 'none',
-  },
-  crest: { position: 'absolute', left: 0, right: 0, alignItems: 'center', zIndex: 3 },
 });
