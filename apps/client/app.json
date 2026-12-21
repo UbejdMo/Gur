@@ -11,7 +11,7 @@
     "updates": {
       "url": "https://u.expo.dev/74d6bb98-59f1-4c62-8370-f48418a8c984"
     },
-    "orientation": "landscape",
+    "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {

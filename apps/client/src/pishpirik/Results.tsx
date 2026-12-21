@@ -7,6 +7,7 @@ import type { PishpirikTableModel } from './model';
 import { Appear, GoldLeaf, Pop, useCountUp } from './Motion';
 import { ScorePaper } from './ScorePaper';
 import { usePT } from './strings';
+import { useInsetPadding } from '@/hooks/insets';
 
 /**
  * The results after a round, with card points (rule 16.6), and the winner at the end of the game:
@@ -15,6 +16,7 @@ import { usePT } from './strings';
  */
 export function Results({ model, onHome }: { model: PishpirikTableModel; onHome: () => void }) {
   const pt = usePT();
+  const clear = useInsetPadding(10);
   // A sideways phone has little height: a smaller title, no crown, closer rows, so the buttons stay on screen.
   const { height, width } = useWindowDimensions();
   const short = height < 560;
@@ -68,7 +70,7 @@ export function Results({ model, onHome }: { model: PishpirikTableModel; onHome:
   return (
     <View style={styles.overlay} testID="results">
       {over && youWon && <GoldLeaf />}
-      <ScrollView contentContainerStyle={styles.scroll} style={styles.scrollBox}>
+      <ScrollView contentContainerStyle={[styles.scroll, clear]} style={styles.scrollBox}>
         <Pop from={0.88} style={[styles.panel, short && styles.panelShort]}>
           <View style={styles.frame} pointerEvents="none" />
           {over && !short && (

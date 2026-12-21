@@ -4,6 +4,7 @@ import type { PlayerView } from '@gur/engine';
 import type { SeatLook } from '@gur/server/protocol';
 import { ThemeContext, isThemeId } from '@/cosmetics/themes';
 import { CloseMoment } from './CloseMoment';
+import { useInsetPadding } from '@/hooks/insets';
 import { Tile } from './Tile';
 import { brassButton, colors, leatherButton, leatherPanel, serif } from '@/theme';
 import { strings, useT } from '@/i18n';
@@ -84,12 +85,13 @@ function Results({ view, names, primary, extra, note, menuLabel, onMenu }: Props
   // and the buttons always in view under both.
   const screen = useWindowDimensions();
   const low = screen.height < 520 && screen.width > screen.height;
+  const clear = useInsetPadding(low ? 8 : 16);
   // Someone closed: that moment first (CloseMoment), then the points.
   const [moment, setMoment] = useState(result.reason === 'close');
   if (moment) return <CloseMoment view={view} headline={resultTitle(view, names, t)} onDone={() => setMoment(false)} />;
 
   return (
-    <View style={[styles.overlay, low && styles.overlayLow]} testID="results">
+    <View style={[styles.overlay, low && styles.overlayLow, clear]} testID="results">
       <View style={[styles.card, low && styles.cardLow]}>
         <ScrollView
           style={styles.scroll}

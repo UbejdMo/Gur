@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentRef } from 'react';
 import { Animated, Image, PanResponder, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { LayoutChangeEvent, ViewStyle } from 'react-native';
 import { JACK_PISHPIRIK_POINTS, PISHPIRIK_POINTS, seatsOf } from '@gur/pishpirik';
 import type { CardId, PishpirikKind, PlayerView } from '@gur/pishpirik';
@@ -107,7 +108,15 @@ export function PishpirikTable(props: Props) {
 
 function TableInRoundDesign({ model, onLeave }: Props) {
   const pt = usePT();
-  const { width: W, height: H } = useWindowDimensions();
+  // The room fills the screen; the table and its buttons keep clear of a phone's notch, island and home bar.
+  const win = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const W = win.width - insets.left - insets.right;
+  const H = win.height - insets.top - insets.bottom;
+  const at = (top: number, side: 'left' | 'right', by: number) => ({
+    top: top + insets.top,
+    [side]: by + insets[side],
+  });
   const { view, names } = model;
   const landscape = W > H;
   const short = landscape && H < 560;
@@ -194,7 +203,18 @@ function TableInRoundDesign({ model, onLeave }: Props) {
 
   return (
     <DealingContext.Provider value={ritual?.holding ? ritual : null}>
-      <View style={styles.root} testID="pishpirik-table">
+      <View
+        style={[
+          styles.root,
+          {
+            paddingTop: 10 + insets.top,
+            paddingBottom: 10 + insets.bottom,
+            paddingLeft: 10 + insets.left,
+            paddingRight: 10 + insets.right,
+          },
+        ]}
+        testID="pishpirik-table"
+      >
         <View style={styles.roomLight} pointerEvents="none" />
         <Animated.View
           style={[styles.tableZone, short && styles.tableZoneShort, { transform: [{ translateX: shake }] }]}
@@ -287,7 +307,7 @@ function TableInRoundDesign({ model, onLeave }: Props) {
         </Animated.View>
 
         <Pressable
-          style={styles.leave}
+          style={[styles.leave, at(12, 'left', 12)]}
           onPress={() => setConfirmLeave(true)}
           accessibilityRole="button"
           accessibilityLabel={pt.leave}
@@ -295,10 +315,10 @@ function TableInRoundDesign({ model, onLeave }: Props) {
         >
           <Text style={styles.leaveText}>✕</Text>
         </Pressable>
-        <SoundButton style={styles.sound} />
-        <VibrationButton style={styles.vibration} />
+        <SoundButton style={[styles.sound, at(56, 'left', 12)]} />
+        <VibrationButton style={[styles.vibration, at(100, 'left', 12)]} />
         {model.chat && (
-          <View style={styles.chatButton}>
+          <View style={[styles.chatButton, at(12, 'right', 12)]}>
             <TableChat
               lobby={model.chat.table}
               chat={model.chat.lines}
@@ -309,7 +329,7 @@ function TableInRoundDesign({ model, onLeave }: Props) {
           </View>
         )}
         {model.notice && (
-          <View style={styles.notice} pointerEvents="none" testID="table-notice">
+          <View style={[styles.notice, { top: 14 + insets.top }]} pointerEvents="none" testID="table-notice">
             <Text style={styles.noticeText}>{model.notice}</Text>
           </View>
         )}

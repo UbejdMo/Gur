@@ -50,9 +50,9 @@ export function Popover({ title, open, onClose, children, place = 'topRight', te
       transparent
       animationType="fade"
       onRequestClose={onClose}
-      // On an iPhone a Modal allows only portrait unless told otherwise, and the app is held
-      // sideways (app.json's "orientation"): with no orientation in common iOS ends the app at
-      // once. It takes whatever way the phone is held.
+      // On an iPhone a Modal allows only portrait unless told otherwise, and the app turns both
+      // ways (app.json's "orientation"): opened sideways with no orientation in common, iOS ends
+      // the app at once. It takes whatever way the phone is held.
       supportedOrientations={ALL_ORIENTATIONS}
     >
       <Pressable
