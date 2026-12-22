@@ -117,18 +117,24 @@ test('your turn gives one long buzz, also with the sound off; the phone under th
   );
 });
 
-/** Picks a card up with the mouse and lets it go at a point, in small steps like a hand would. */
-/** Where the card lies once it has stopped moving: just after the deal the cards are still flying in from the deck. */
+/**
+ * Where the card lies once it has stopped moving in the hand. Just after the deal the cards are still
+ * flying in from the deck, and on a busy machine one can hang over the table for a moment, as still as
+ * one that has landed: let go there, it would be played.
+ */
 async function settled(card: ReturnType<Page['getByTestId']>) {
+  const hand = (await card.page().getByTestId('hand').boundingBox())!;
   let last = (await card.boundingBox())!;
   for (;;) {
     await card.page().waitForTimeout(150);
     const now = (await card.boundingBox())!;
-    if (Math.abs(now.x - last.x) < 0.5 && Math.abs(now.y - last.y) < 0.5) return now;
+    const still = Math.abs(now.x - last.x) < 0.5 && Math.abs(now.y - last.y) < 0.5;
+    if (still && now.y + now.height / 2 > hand.y) return now;
     last = now;
   }
 }
 
+/** Picks a card up with the mouse and lets it go at a point, in small steps like a hand would. */
 async function drag(page: Page, card: ReturnType<Page['getByTestId']>, to: { x: number; y: number }) {
   const box = await settled(card);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
