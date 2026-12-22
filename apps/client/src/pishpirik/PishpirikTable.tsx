@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { ComponentRef } from 'react';
+import type { ComponentRef, ReactNode } from 'react';
 import { Animated, Image, PanResponder, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { LayoutChangeEvent, ViewStyle, TextStyle } from 'react-native';
@@ -152,16 +152,24 @@ function TableInRoundDesign({ model, onLeave }: Props) {
   const { speech } = useTableChat(model.chat?.table ?? NO_TABLE, model.chat?.lines ?? NO_LINES);
   const shake = useShake(moment?.id ?? null);
 
-  // Your cards: as big as the screen allows; they overlap in a fan, so they can be large.
-  const handWidth = Math.floor(
-    short ? Math.min(88, (H * 0.27) / CARD_RATIO) : landscape ? Math.min(120, H * 0.17) : Math.min(100, (W - 40) / 3.5),
-  );
   const around = seatsAround(view.seat, view.players.length);
   const opponents = [around.left, around.across, around.right].filter((s): s is number => s !== null);
 
   // Upright with 3 or 4 players, the players to your left and right sit along the sides of the
   // table in slim upright plaques, the one across at the top: everyone around the table, not in a row.
   const tallSides = !landscape && opponents.length > 1;
+  // The smallest iPhone, upright in its browser: with so many round it the table needs the height more
+  // than your own cards and plaque do.
+  const crowded = tallSides && H < 600;
+
+  // Your cards: as big as the screen allows; they overlap in a fan, so they can be large.
+  const handWidth = Math.floor(
+    short
+      ? Math.min(88, (H * 0.27) / CARD_RATIO)
+      : landscape
+        ? Math.min(120, H * 0.17)
+        : Math.min(crowded ? 78 : 100, (W - 40) / 3.5),
+  );
   // Captured cards lie on the felt next to their player, as at a real table, wherever there is
   // room: not on short screens, and not beside the slim side plaques of an upright phone.
   const pilesOnFelt = !short;
@@ -269,7 +277,7 @@ function TableInRoundDesign({ model, onLeave }: Props) {
                           {around.across !== null && seat(around.across, 'top')}
                         </View>
                         <View style={styles.middleRow}>
-                          <View style={styles.sideCol}>{around.left !== null && seat(around.left, 'side')}</View>
+                          <Beside>{around.left !== null && seat(around.left, 'side')}</Beside>
                           <Center
                             model={model}
                             handWidth={handWidth}
@@ -277,7 +285,7 @@ function TableInRoundDesign({ model, onLeave }: Props) {
                             yourPileOnFelt={pilesOnFelt}
                             spread={spread}
                           />
-                          <View style={styles.sideCol}>{around.right !== null && seat(around.right, 'side')}</View>
+                          <Beside>{around.right !== null && seat(around.right, 'side')}</Beside>
                         </View>
                       </>
                     ) : (
@@ -285,11 +293,9 @@ function TableInRoundDesign({ model, onLeave }: Props) {
                         <View style={styles.portraitTop}>{around.across !== null && seat(around.across, 'top')}</View>
                         {tallSides ? (
                           <View style={styles.middleRow}>
-                            <View style={styles.sideColTall}>{around.left !== null && seat(around.left, 'side')}</View>
+                            <Beside tall>{around.left !== null && seat(around.left, 'side')}</Beside>
                             <Center model={model} handWidth={handWidth} pt={pt} yourPileOnFelt={pilesOnFelt} column />
-                            <View style={styles.sideColTall}>
-                              {around.right !== null && seat(around.right, 'side')}
-                            </View>
+                            <Beside tall>{around.right !== null && seat(around.right, 'side')}</Beside>
                           </View>
                         ) : (
                           <Center model={model} handWidth={handWidth} pt={pt} yourPileOnFelt={pilesOnFelt} />
@@ -358,7 +364,7 @@ function TableInRoundDesign({ model, onLeave }: Props) {
             <YouPanel
               model={model}
               pt={pt}
-              compact={short}
+              compact={short || crowded}
               pileInside={!pilesOnFelt}
               speech={speech[view.seat] ?? null}
             />
@@ -656,6 +662,18 @@ function Seat({
       </View>
       {captures(compact ? 26 : 32)}
       {turn && <ThinkingDots />}
+    </View>
+  );
+}
+
+/**
+ * The place beside the middle of the table. The player's plaque stands halfway up, or, on a table lower than
+ * the plaque, from the bottom up, over the free felt, so that it never hangs over the table's edge.
+ */
+function Beside({ tall, children }: { tall?: boolean; children: ReactNode }) {
+  return (
+    <View style={[styles.sideCol, tall && styles.sideColTall]}>
+      <View style={styles.sideSeat}>{children}</View>
     </View>
   );
 }
@@ -1418,9 +1436,11 @@ const styles = StyleSheet.create({
   topRow: { alignItems: 'center', minHeight: 40 },
   topRowShort: { minHeight: 0 },
   middleRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  sideCol: { width: '20%', alignItems: 'center' },
+  // From the bottom up; the margins take what is left of the height, if anything is.
+  sideCol: { width: '20%', alignSelf: 'stretch', flexDirection: 'column-reverse' },
+  sideSeat: { width: '100%', alignItems: 'center', marginVertical: 'auto' },
   portraitTop: { alignItems: 'center', paddingTop: 6, minHeight: 20 },
-  sideColTall: { width: 78, alignItems: 'center' },
+  sideColTall: { width: 78 },
   seatTall: {
     minWidth: 0,
     width: 76,

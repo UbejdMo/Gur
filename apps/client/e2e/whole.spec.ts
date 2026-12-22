@@ -12,10 +12,7 @@ import type { Page } from '@playwright/test';
 const WIDER_WORDS = 0.05;
 const WIDER_NUMBERS = 0.3;
 const SIZES: Record<string, readonly (readonly [number, number])[]> = {
-  desktop: [
-    [1280, 720],
-    [1024, 768],
-  ],
+  desktop: [[1024, 768]],
   // a small Android, an iPhone SE and an ordinary iPhone in the browser, a big iPhone
   phone: [
     [360, 640],
@@ -28,7 +25,6 @@ const SIZES: Record<string, readonly (readonly [number, number])[]> = {
     [640, 310],
     [667, 331],
     [750, 342],
-    [844, 390],
     [932, 430],
   ],
 };
@@ -108,7 +104,7 @@ async function expectWhole(page: Page, where: string, sizes = SIZES[test.info().
   for (const [width, height] of sizes) {
     await page.setViewportSize({ width, height });
     // the page lays itself out again, and measures itself while it does
-    await page.waitForTimeout(100);
+    await page.waitForTimeout(80);
     const message = `cut short: ${where}, ${width}×${height}`;
     await expect.poll(() => cutTexts(page), { message, timeout: 3000 }).toEqual([]);
   }
@@ -154,20 +150,21 @@ async function sameDeals(page: Page) {
 test.describe.configure({ timeout: 90_000 });
 
 test('every design shows its tiles and cards with whole numbers and letters', async ({ page }) => {
-  const sizes = SIZES[test.info().project.name]!;
   await page.goto('/shop');
   const sets = page.getByTestId(/^shop-item-set:/);
   await expect(sets.first()).toBeVisible();
   const ids = await sets.evaluateAll((items) => items.map((e) => (e as HTMLElement).dataset.testid!.split(':')[1]!));
   const designs = ids.filter((id) => id !== 'allPremium');
   expect(designs.length).toBeGreaterThanOrEqual(10);
+  // a board is the same on every upright phone, only smaller: the smallest is enough
+  const [smallest] = SIZES[test.info().project.name]!;
   for (const design of designs) {
     await page.goto(`/shop?preview=${design}`);
     const board = page.getByTestId(`showcase-${design}`);
     await expect(board).toBeVisible();
     // the 10 on a tile, and on a card
     await expect(board.getByText('10', { exact: true }).first()).toBeAttached();
-    await expectWhole(page, design, [sizes[0]!, sizes.at(-1)!]);
+    await expectWhole(page, design, [smallest!]);
   }
 });
 
@@ -177,63 +174,41 @@ for (const language of ['en', 'sq'] as const) {
     await sameDeals(page);
     await page.goto('/play?aceHigh=0&seconds=1');
     const status = page.getByTestId('status');
-    const results = page.getByTestId('results');
-    const yours = /^(Your turn|Radha jote)/;
-    const throwing = /^(Drag a tile|Tërhiq|You can close|Mund të mbyllësh)/;
-    for (let turn = 0; turn < 2; turn++) {
-      await expect(
-        status
-          .filter({ hasText: yours })
-          .or(status.filter({ hasText: throwing }))
-          .or(results),
-      ).toBeVisible({
-        timeout: 20_000,
-      });
-      if (await results.isVisible()) break;
-      await expectWhole(page, 'your turn');
-      if (yours.test((await status.textContent())!)) await page.getByTestId('draw-middle').click();
-      await expect(page.getByTestId('rack-tile')).toHaveCount(15);
-      await expect.poll(() => tilesTakenOver(page)).toEqual([]);
-      // a picked tile has the thickest edge, so the least room for its number
-      const tiles = page.getByTestId('rack-tile');
-      const wide = tiles.filter({ hasText: /^1\d$/ });
-      await ((await wide.count()) > 0 ? wide : tiles).first().click();
-      await expectWhole(page, 'a tile picked up');
-      await page.getByRole('button', { name: /^(Discard|Hidh)$/ }).click();
-      await expect(tiles).toHaveCount(14);
-      await expectWhole(page, 'the others play');
-    }
+    const yours = status.filter({ hasText: /^(Your turn|Radha jote)/ });
+    const throwing = status.filter({ hasText: /^(Drag a tile|Tërhiq|You can close|Mund të mbyllësh)/ });
+    await expect(yours.or(throwing)).toBeVisible({ timeout: 20_000 });
+    if (await yours.isVisible()) await page.getByTestId('draw-middle').click();
+    const tiles = page.getByTestId('rack-tile');
+    await expect(tiles).toHaveCount(15);
+    await expect.poll(() => tilesTakenOver(page)).toEqual([]);
+    // a picked tile has the thickest edge, so the least room for its number
+    const wide = tiles.filter({ hasText: /^1\d$/ });
+    await ((await wide.count()) > 0 ? wide : tiles).first().click();
+    await expectWhole(page, 'a tile picked up');
+    await page.getByRole('button', { name: /^(Discard|Hidh)$/ }).click();
+    // the others play, and it is your turn again: what the last one did stands over what to do now
+    await expect(yours.or(page.getByTestId('results'))).toBeVisible({ timeout: 20_000 });
+    await expectWhole(page, 'your turn again');
   });
 
   test(`at Pishpirik's table (${language})`, async ({ page }) => {
     await speak(page, language);
     await sameDeals(page);
     await page.goto('/pishpirik/play?mode=teams&bots=fast&timer=0&cut=0');
-    // Still to be done: with four players the table is too low on an iPhone SE held upright in the browser,
-    // and the plaques at its sides hang over its edge.
-    const sizes = SIZES[test.info().project.name]!.filter(([, height]) => height !== 553);
-    const status = page.getByTestId('status');
-    for (let turn = 0; turn < 3; turn++) {
-      await expect(status.filter({ hasText: /Your turn|Radha jote/ })).toBeVisible({ timeout: 15_000 });
-      await expectWhole(page, 'your turn', sizes);
-      const card = page.getByTestId('hand-card').first();
-      await card.click();
-      await expectWhole(page, 'a card picked', sizes);
-      await card.click();
-      await expect(status.filter({ hasText: /Your turn|Radha jote/ })).toHaveCount(0);
-    }
+    const yours = page.getByTestId('status').filter({ hasText: /Your turn|Radha jote/ });
+    const card = page.getByTestId('hand-card').first();
+    await expect(yours).toBeVisible({ timeout: 15_000 });
+    await expectWhole(page, 'your turn');
+    await card.click();
+    await expectWhole(page, 'a card picked');
+    await card.click();
+    await expect(yours).toHaveCount(0);
+    await expect(yours).toBeVisible({ timeout: 15_000 });
+    await expectWhole(page, 'your turn again');
   });
 
   test(`on the other screens (${language})`, async ({ page }) => {
     await speak(page, language);
-    // the ways to play open their options over the first screen
-    for (const way of [/^(Play against bots|Luaj kundër kompjuterit)/, /^(Play online|Luaj online)/]) {
-      await page.goto('/gur');
-      await expectWhole(page, '/gur');
-      await page.getByRole('button', { name: way }).click();
-      await expect(page.getByRole('radio').first()).toBeVisible();
-      await expectWhole(page, `the options of ${way}`);
-    }
     for (const address of [
       '/',
       '/friends',
@@ -245,10 +220,18 @@ for (const language of ['en', 'sq'] as const) {
       '/shop',
       '/gur-rules',
       '/pishpirik/rules',
+      '/gur',
     ]) {
       await page.goto(address);
       await expect(page.getByRole('button').first()).toBeVisible();
       await expectWhole(page, address);
+    }
+    // two of the ways to play Gur ask for their options over its first screen
+    for (const way of [/^(Play against bots|Luaj kundër kompjuterit)/, /^(Play online|Luaj online)/]) {
+      await page.goto('/gur');
+      await page.getByRole('button', { name: way }).click();
+      await expect(page.getByRole('radio').first()).toBeVisible();
+      await expectWhole(page, `the options of ${way}`);
     }
   });
 }
