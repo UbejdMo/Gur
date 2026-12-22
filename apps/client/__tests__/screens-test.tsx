@@ -4,6 +4,7 @@ import Home from '@/app/gur';
 import { CLOSE_MOMENT_MS } from '@/components/CloseMoment';
 import { Table } from '@/components/Table';
 import { Linking, StyleSheet } from 'react-native';
+import type * as ReactNative from 'react-native';
 import { DiscardRow } from '@/components/DiscardRow';
 import { botSeconds, loadBotSettings, playAddress, saveBotSettings } from '@/game/botSettings';
 import { colors, tileInk } from '@/theme';
@@ -167,6 +168,24 @@ describe('Table', () => {
     expect(screen.getByRole('button', { name: 'Close' })).toBeOnTheScreen();
     // the middle glows and says so: the closing tile is laid there
     expect(screen.getByTestId('close-here')).toHaveTextContent('Close here');
+  });
+
+  it('beside the rack of a phone held sideways, says the same in fewer words, and cuts none short', async () => {
+    const rn = jest.requireActual<typeof ReactNative>('react-native');
+    const size = jest
+      .spyOn(rn, 'useWindowDimensions')
+      .mockReturnValue({ width: 844, height: 390, scale: 3, fontScale: 1 });
+    try {
+      await renderTable(practiceGame({ you: READY }));
+      expect(screen.getByTestId('status')).toHaveTextContent(/^You can close! Put your extra tile on the middle$/);
+      await fireEvent.press(screen.getAllByTestId('rack-tile')[0]!);
+      await fireEvent.press(screen.getByRole('button', { name: 'Discard' }));
+      // what just happened is there whole or not at all, so it has no limit of lines that would end it in "…"
+      expect(screen.getByTestId('log')).toHaveTextContent(/^You discarded /);
+      expect(screen.getByTestId('log').props.numberOfLines).toBeUndefined();
+    } finally {
+      size.mockRestore();
+    }
   });
 
   it('hides Close while tiles that could close are not connected on the rack', async () => {

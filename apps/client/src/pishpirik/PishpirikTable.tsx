@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { ComponentRef } from 'react';
+import type { ComponentRef, ReactNode } from 'react';
 import { Animated, Image, PanResponder, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { LayoutChangeEvent, ViewStyle, TextStyle } from 'react-native';
@@ -9,6 +9,7 @@ import { DepthBox } from '@/components/DepthBox';
 import { avatarColor, initialOf } from '@/components/PlayerPanel';
 import { SpeechBubble } from '@/components/SpeechBubble';
 import { TableChat } from '@/components/TableChat';
+import { WholeLines } from '@/components/WholeLines';
 import type { TableLine } from '@/online/connection';
 import { useTableChat } from '@/online/tableChat';
 import type { ChatTable } from '@/online/tableChat';
@@ -151,16 +152,24 @@ function TableInRoundDesign({ model, onLeave }: Props) {
   const { speech } = useTableChat(model.chat?.table ?? NO_TABLE, model.chat?.lines ?? NO_LINES);
   const shake = useShake(moment?.id ?? null);
 
-  // Your cards: as big as the screen allows; they overlap in a fan, so they can be large.
-  const handWidth = Math.floor(
-    short ? Math.min(88, (H * 0.27) / CARD_RATIO) : landscape ? Math.min(120, H * 0.17) : Math.min(100, (W - 40) / 3.5),
-  );
   const around = seatsAround(view.seat, view.players.length);
   const opponents = [around.left, around.across, around.right].filter((s): s is number => s !== null);
 
   // Upright with 3 or 4 players, the players to your left and right sit along the sides of the
   // table in slim upright plaques, the one across at the top: everyone around the table, not in a row.
   const tallSides = !landscape && opponents.length > 1;
+  // The smallest iPhone, upright in its browser: with so many round it the table needs the height more
+  // than your own cards and plaque do.
+  const crowded = tallSides && H < 600;
+
+  // Your cards: as big as the screen allows; they overlap in a fan, so they can be large.
+  const handWidth = Math.floor(
+    short
+      ? Math.min(88, (H * 0.27) / CARD_RATIO)
+      : landscape
+        ? Math.min(120, H * 0.17)
+        : Math.min(crowded ? 78 : 100, (W - 40) / 3.5),
+  );
   // Captured cards lie on the felt next to their player, as at a real table, wherever there is
   // room: not on short screens, and not beside the slim side plaques of an upright phone.
   const pilesOnFelt = !short;
@@ -268,7 +277,7 @@ function TableInRoundDesign({ model, onLeave }: Props) {
                           {around.across !== null && seat(around.across, 'top')}
                         </View>
                         <View style={styles.middleRow}>
-                          <View style={styles.sideCol}>{around.left !== null && seat(around.left, 'side')}</View>
+                          <Beside>{around.left !== null && seat(around.left, 'side')}</Beside>
                           <Center
                             model={model}
                             handWidth={handWidth}
@@ -276,7 +285,7 @@ function TableInRoundDesign({ model, onLeave }: Props) {
                             yourPileOnFelt={pilesOnFelt}
                             spread={spread}
                           />
-                          <View style={styles.sideCol}>{around.right !== null && seat(around.right, 'side')}</View>
+                          <Beside>{around.right !== null && seat(around.right, 'side')}</Beside>
                         </View>
                       </>
                     ) : (
@@ -284,11 +293,9 @@ function TableInRoundDesign({ model, onLeave }: Props) {
                         <View style={styles.portraitTop}>{around.across !== null && seat(around.across, 'top')}</View>
                         {tallSides ? (
                           <View style={styles.middleRow}>
-                            <View style={styles.sideColTall}>{around.left !== null && seat(around.left, 'side')}</View>
+                            <Beside tall>{around.left !== null && seat(around.left, 'side')}</Beside>
                             <Center model={model} handWidth={handWidth} pt={pt} yourPileOnFelt={pilesOnFelt} column />
-                            <View style={styles.sideColTall}>
-                              {around.right !== null && seat(around.right, 'side')}
-                            </View>
+                            <Beside tall>{around.right !== null && seat(around.right, 'side')}</Beside>
                           </View>
                         ) : (
                           <Center model={model} handWidth={handWidth} pt={pt} yourPileOnFelt={pilesOnFelt} />
@@ -357,7 +364,7 @@ function TableInRoundDesign({ model, onLeave }: Props) {
             <YouPanel
               model={model}
               pt={pt}
-              compact={short}
+              compact={short || crowded}
               pileInside={!pilesOnFelt}
               speech={speech[view.seat] ?? null}
             />
@@ -659,6 +666,18 @@ function Seat({
   );
 }
 
+/**
+ * The place beside the middle of the table. The player's plaque stands halfway up, or, on a table lower than
+ * the plaque, from the bottom up, over the free felt, so that it never hangs over the table's edge.
+ */
+function Beside({ tall, children }: { tall?: boolean; children: ReactNode }) {
+  return (
+    <View style={[styles.sideCol, tall && styles.sideColTall]}>
+      <View style={styles.sideSeat}>{children}</View>
+    </View>
+  );
+}
+
 /** Three dots that light up in turn while a player thinks. */
 function ThinkingDots() {
   const [t] = useState(() => new Animated.Value(0));
@@ -758,7 +777,7 @@ function Center({
             <Deck view={view} width={deckW} pt={pt} />
           </View>
         ) : (
-          <Deck view={view} width={deckW} pt={pt} />
+          <Deck view={view} width={deckW} pt={pt} narrow={column} />
         )}
         <Pile
           model={model}
@@ -782,8 +801,18 @@ function Center({
   );
 }
 
-/** The deck: a real stack, as thick as the cards left in it. */
-function Deck({ view, width, pt }: { view: PlayerView; width: number; pt: PishpirikStrings }) {
+/** The deck: a real stack, as thick as the cards left in it. In a narrow place how many is said in fewer words. */
+function Deck({
+  view,
+  width,
+  pt,
+  narrow = false,
+}: {
+  view: PlayerView;
+  width: number;
+  pt: PishpirikStrings;
+  narrow?: boolean;
+}) {
   const layers = Math.min(7, Math.ceil(view.stockCount / 6));
   const height = width * CARD_RATIO;
   const depth = layers * 1.2;
@@ -807,7 +836,7 @@ function Deck({ view, width, pt }: { view: PlayerView; width: number; pt: Pishpi
           ))
         )}
       </View>
-      <Text style={styles.deckText}>{pt.deck(view.stockCount)}</Text>
+      <Text style={styles.deckText}>{(narrow ? pt.deckShort : pt.deck)(view.stockCount)}</Text>
     </View>
   );
 }
@@ -1008,12 +1037,15 @@ function Status({ model, pt, compact }: { model: PishpirikTableModel; pt: Pishpi
       : model.yourTurn
         ? selected !== null
           ? pt.playIt(cardShort(selected))
-          : pt.yourTurn
+          : compact
+            ? pt.yourTurnShort
+            : pt.yourTurn
         : pt.waitingFor(names[view.current]!);
   return (
-    <View style={[styles.status, compact && styles.statusCompact]} testID="status">
+    // Beside the hand of a phone held sideways its height is given: what fits there is shown whole.
+    <WholeLines fit={compact} style={[styles.status, compact && styles.statusCompact]} testID="status">
       {log && (
-        <Text style={styles.statusLog} numberOfLines={1}>
+        <Text style={[styles.statusLog, compact && styles.statusCentered]} numberOfLines={compact ? undefined : 1}>
           {log}
         </Text>
       )}
@@ -1022,8 +1054,8 @@ function Status({ model, pt, compact }: { model: PishpirikTableModel; pt: Pishpi
           {main}
         </Text>
       )}
-      {model.message && <Text style={styles.statusError}>{model.message}</Text>}
-    </View>
+      {model.message && <Text style={[styles.statusError, compact && styles.statusCentered]}>{model.message}</Text>}
+    </WholeLines>
   );
 }
 
@@ -1328,6 +1360,7 @@ const feltNote: TextStyle = {
   fontWeight: '700',
   letterSpacing: 0.8,
   textTransform: 'uppercase',
+  textAlign: 'center',
   paddingHorizontal: 8,
   paddingVertical: 1,
   borderRadius: 9,
@@ -1403,9 +1436,11 @@ const styles = StyleSheet.create({
   topRow: { alignItems: 'center', minHeight: 40 },
   topRowShort: { minHeight: 0 },
   middleRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  sideCol: { width: '20%', alignItems: 'center' },
+  // From the bottom up; the margins take what is left of the height, if anything is.
+  sideCol: { width: '20%', alignSelf: 'stretch', flexDirection: 'column-reverse' },
+  sideSeat: { width: '100%', alignItems: 'center', marginVertical: 'auto' },
   portraitTop: { alignItems: 'center', paddingTop: 6, minHeight: 20 },
-  sideColTall: { width: 78, alignItems: 'center' },
+  sideColTall: { width: 78 },
   seatTall: {
     minWidth: 0,
     width: 76,
@@ -1543,12 +1578,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(212, 174, 98, 0.25)',
     boxShadow: 'inset 0px 2px 6px rgba(0, 0, 0, 0.6)',
-    gap: 2,
+    rowGap: 2,
     alignItems: 'center',
     justifyContent: 'center',
     flexGrow: 1,
   },
-  statusCompact: { paddingVertical: 4 },
+  // Room for three lines on the smallest phone, whatever is said, so the table never moves with the words.
+  statusCompact: { paddingVertical: 3, flexBasis: 62 },
+  statusCentered: { textAlign: 'center' },
   statusLog: { color: ink.ivoryMuted, fontSize: 13, fontStyle: 'italic' },
   statusMain: { color: ink.ivory, fontSize: 16, fontWeight: '700', textAlign: 'center', fontFamily: serif },
   statusMainCompact: { fontSize: 14 },

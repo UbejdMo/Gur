@@ -17,6 +17,7 @@ import type { RackHandle } from './Rack';
 import { RACK_HIGH } from './RackBody';
 import { Tile } from './Tile';
 import { VibrateButton } from './VibrateButton';
+import { WholeLines } from './WholeLines';
 import { SIDEWAYS_RACK_COLS, discardRowHeight, feltLayout, pileHeight, sidewaysRack } from '@/game/feltLayout';
 import type { RowBadge } from '@/game/feltLayout';
 import { MIDDLE_REACH, MIDDLE_REACH_LOW, seatsAround, within } from '@/game/tableModel';
@@ -132,19 +133,21 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
     [drawMiddle, takeDiscard, takeIndicator],
   );
 
+  // Beside the rack of a phone held sideways there is less room for words, so there they are shorter.
+  const says = low ? { ...t.table, ...t.table.beside } : t.table;
   const status = !playing
-    ? t.table.roundOver
+    ? says.roundOver
     : !p.yourTurn
-      ? t.table.playing(names[round.current]!)
+      ? says.playing(names[round.current]!)
       : round.phase === 'draw'
-        ? t.table.yourTurn
+        ? says.yourTurn
         : p.canClose
-          ? t.table.canClose
+          ? says.canClose
           : p.tookIndicator
-            ? t.table.tookIndicator
+            ? says.tookIndicator
             : p.selected === null
-              ? t.table.dragToDiscard
-              : t.table.discardOrMove;
+              ? says.dragToDiscard
+              : says.discardOrMove;
 
   // A phone held sideways: 300 to 400 points of height (less inside a browser, where the
   // address bar takes its share), so everything around the rack is squeezed to the minimum.
@@ -265,7 +268,7 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
   const leftFor = (seat: number | null, badge: RowBadge = 'full', side?: 'left' | 'right') =>
     seat === null ? null : (
       <DiscardRow
-        key={seat}
+        key={`left for ${seat}`}
         name={names[seat]!}
         seat={seat}
         you={seat === YOU}
@@ -408,19 +411,23 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
     </View>
   );
 
+  // What just happened, what to do now and, when a move was refused, why. Beside the rack there is only so
+  // much room, so there what fits is shown whole and the rest left out.
   const statusPanel = (
-    <View
+    <WholeLines
+      fit={wide}
       style={[
         styles.statusPanel,
         wide ? styles.statusPanelSide : styles.statusPanelLine,
+        low && styles.statusPanelLow,
         tight && styles.statusPanelTight,
         snug && styles.statusPanelSnug,
       ]}
     >
       {p.log && (
         <Text
-          style={[styles.log, tight && styles.logTight]}
-          numberOfLines={2}
+          style={[styles.log, low && styles.logLow, tight && styles.logTight]}
+          numberOfLines={wide ? undefined : 2}
           maxFontSizeMultiplier={tableTextMax}
           testID="log"
         >
@@ -428,7 +435,7 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
         </Text>
       )}
       <Text
-        style={[styles.status, tight && styles.statusTight, p.canClose && styles.statusClose]}
+        style={[styles.status, low && styles.statusLow, tight && styles.statusTight, p.canClose && styles.statusClose]}
         maxFontSizeMultiplier={tableTextMax}
         testID="status"
         accessibilityLiveRegion="polite"
@@ -436,11 +443,15 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
         {status}
       </Text>
       {p.message && (
-        <Text style={styles.message} maxFontSizeMultiplier={tableTextMax} testID="message">
+        <Text
+          style={[styles.message, tight && styles.messageTight]}
+          maxFontSizeMultiplier={tableTextMax}
+          testID="message"
+        >
           {translateRefusal(p.message)}
         </Text>
       )}
-    </View>
+    </WholeLines>
   );
 
   const controls = (
@@ -825,21 +836,26 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: 14,
-    gap: 2,
+    rowGap: 2,
     ...leatherPanel,
   },
   // Room for what just happened over whose turn it is, so the table keeps its size when a line comes.
   statusPanelLine: { flex: 1, minWidth: 0, minHeight: 52 },
   statusPanelSnug: { minHeight: 44, paddingVertical: 4 },
-  // Beside the rack it fills the space under your panel.
-  statusPanelSide: { flex: 1, minHeight: 0, paddingHorizontal: 8, overflow: 'hidden' },
-  statusPanelTight: { paddingVertical: 3, paddingHorizontal: 5 },
-  statusTight: { fontSize: 11 },
-  logTight: { fontSize: 10 },
+  // Beside the rack it fills the space under your panel, however little that is.
+  statusPanelSide: { flex: 1, minHeight: 0, paddingHorizontal: 8 },
+  // The heights of the lines are given, as every phone's font has its own.
+  statusPanelLow: { paddingVertical: 4 },
+  statusPanelTight: { paddingVertical: 0, paddingHorizontal: 5 },
+  statusLow: { fontSize: 13, lineHeight: 15 },
+  statusTight: { fontSize: 11, lineHeight: 13 },
+  logLow: { fontSize: 11, lineHeight: 13 },
+  logTight: { fontSize: 10, lineHeight: 12 },
   log: { color: colors.textMuted, fontSize: 12, textAlign: 'center' },
   status: { color: colors.accentLight, fontSize: 15, fontWeight: '700', textAlign: 'center', fontFamily: serif },
   statusClose: { color: colors.meld },
   message: { color: colors.danger, fontSize: 12, textAlign: 'center' },
+  messageTight: { fontSize: 11, lineHeight: 13 },
   button: { justifyContent: 'center', paddingHorizontal: 16, borderRadius: 14, ...brassButton },
   buttonSide: { alignItems: 'center', paddingVertical: 9 },
   closeButton: {

@@ -1,10 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet, Text, View } from 'react-native';
+import type { TextStyle } from 'react-native';
 import { tileId } from '@gur/engine';
 import { DepthBox } from '@/components/DepthBox';
 import { Popover } from '@/components/Popover';
 import { SomethingWentWrong } from '@/components/SomethingWentWrong';
 import { Tile } from '@/components/Tile';
+import { WholeLines } from '@/components/WholeLines';
+import { themeIds } from '@/cosmetics/themes';
 import { Card } from '@/pishpirik/Card';
 import { setLanguage } from '@/i18n';
 import { c } from '../test-utils/pishpirik';
@@ -44,6 +47,109 @@ function turned(node: Node): boolean {
   return Array.isArray(transform) && transform.some((step) => 'perspective' in step || 'rotateX' in step);
 }
 
+/** The text's own style, all its parts together. */
+const styleOf = (text: { props: Record<string, unknown> }): TextStyle =>
+  StyleSheet.flatten(text.props.style as TextStyle) ?? {};
+
+// Every phone draws with a font of its own, and none of them is this computer's. On 22 December 2026 a 10 that fitted
+// here ended in "…" on an iPhone. So what is printed on a tile or a card must be whole however wide its digits are.
+// (e2e/whole.spec.ts looks at whole screens in a wider font.)
+describe('in any font', () => {
+  /** The widest digits of a phone, as a part of the letter's size: two of an iPhone's boldest take 1.16. */
+  const TWO_DIGITS = 1.16;
+
+  it.each(themeIds)("a tile's number is never cut short: %s", async (themeId) => {
+    for (const width of [24, 29, 36, 52]) {
+      for (const state of [{}, { wild: true }, { selected: true }]) {
+        const { unmount } = await render(
+          <View>
+            {[1, 10, 13].map((n) => (
+              <Tile key={n} id={tileId('red', n)} width={width} themeId={themeId} {...state} />
+            ))}
+          </View>,
+        );
+        for (const n of ['1', '10', '13']) {
+          const number = screen.getByText(n);
+          const box = number.parent!;
+          // nothing shortens it, and its box is far wider than any two digits, so it does not break over two lines
+          expect(number.props.numberOfLines).toBeUndefined();
+          expect(styleOf(box).width).toBeGreaterThanOrEqual(1.5 * TWO_DIGITS * styleOf(number).fontSize!);
+          // that box lies over the tiles beside it, so touches go through it: a view, not the text itself,
+          // which on Android catches them whatever it is told
+          expect(box.type).toBe('View');
+          expect(box.props.pointerEvents).toBe('none');
+          // it is part of the picture: it does not grow on a phone set to larger text
+          expect(number.props.allowFontScaling).toBe(false);
+        }
+        // and a 10 is clear of the thickest edge a tile has while it lies on the rack (Obsidian's gold ring)
+        const ten = styleOf(screen.getByText('10'));
+        expect(TWO_DIGITS * ten.fontSize! + 2 * ten.letterSpacing!).toBeLessThanOrEqual(width - 2 * 2);
+        await unmount();
+      }
+    }
+  });
+
+  it.each(['classic', 'obsidianElite'] as const)(
+    "a card's letter or number is never cut short: %s",
+    async (themeId) => {
+      // the queen and the king are a design's widest letters
+      for (const [card, label] of [
+        ['10H', '10'],
+        ['QS', 'Q'],
+        ['KD', 'K'],
+      ] as const) {
+        for (const width of [27, 53, 73, 95]) {
+          const { unmount } = await render(<Card id={c(card)} width={width} themeId={themeId} />);
+          const printed = screen.getAllByText(label);
+          expect(printed.length).toBeGreaterThan(0);
+          for (const text of printed) {
+            expect(text.props.numberOfLines).toBeUndefined();
+            expect(text.props.allowFontScaling).toBe(false);
+            const { width: box, fontSize } = styleOf(text);
+            if (box !== undefined) expect(box).toBeGreaterThanOrEqual(1.5 * TWO_DIGITS * fontSize!);
+          }
+          await unmount();
+        }
+      }
+    },
+  );
+
+  it('words in a box of a given height are whole or left out, the least important first', async () => {
+    const lines = [<Text key="log">what happened</Text>, <Text key="do">what to do</Text>];
+    const { rerender } = await render(
+      <WholeLines fit testID="words">
+        {lines}
+      </WholeLines>,
+    );
+    const words = () => screen.getByTestId('words');
+    const texts = () => screen.getAllByText(/^what/).map((text) => text.props.children as string);
+    // stacked from the bottom up, what matters most first: it keeps its place, and what finds no room
+    // goes to a second column, outside the box
+    expect(texts()).toEqual(['what to do', 'what happened']);
+    expect(StyleSheet.flatten(words().props.style as never)).toMatchObject({
+      flexDirection: 'column-reverse',
+      flexWrap: 'wrap',
+      overflow: 'hidden',
+    });
+    // where the box grows with its words, they are just there, from the top down
+    await rerender(
+      <WholeLines fit={false} testID="words">
+        {lines}
+      </WholeLines>,
+    );
+    expect(texts()).toEqual(['what happened', 'what to do']);
+  });
+
+  it('nothing printed on a tile or a card is limited to a line: that is what cuts it short in a browser', () => {
+    for (const file of ['components/Tile.tsx', 'pishpirik/Card.tsx']) {
+      const code = readFileSync(join(__dirname, '..', 'src', file), 'utf8');
+      expect(code).not.toMatch(/numberOfLines=|ellipsizeMode=/);
+      // and every text on it keeps its size on a phone set to larger text
+      expect(code.match(/allowFontScaling=\{false\}/g)).toHaveLength(code.match(/<Text\b/g)!.length);
+    }
+  });
+});
+
 describe('on a phone', () => {
   it('a panel over the screen goes whichever way the phone is held: an iPhone closes a sideways app whose panel is upright only', async () => {
     await render(
@@ -53,20 +159,6 @@ describe('on a phone', () => {
     );
     const [modal] = find(screen.toJSON() as never, 'Modal');
     expect(modal?.props.supportedOrientations).toEqual(expect.arrayContaining(['portrait', 'landscape']));
-  });
-
-  it("a tile's number keeps its size on a phone set to larger text, or 13 would no longer fit on it", async () => {
-    await render(<Tile id={tileId('red', 13)} width={34} />);
-    const number = screen.getByText('13');
-    expect(number.props.allowFontScaling).toBe(false);
-    expect(number.props.numberOfLines).toBe(1);
-  });
-
-  it('a 10 keeps its two digits on one line in the corner, with more room than one letter', async () => {
-    await render(<Card id={c('10H')} width={80} />);
-    const ten = screen.getAllByText('10');
-    expect(ten.length).toBeGreaterThan(0);
-    for (const text of ten) expect(text.props.numberOfLines).toBe(1);
   });
 
   it('a view turned in depth lies in a box of its own, so what lies over it is drawn over it (on an iPhone a panel over the table came out empty)', async () => {

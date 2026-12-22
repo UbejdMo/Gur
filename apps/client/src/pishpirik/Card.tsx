@@ -256,24 +256,34 @@ function CardFace({
       style={[
         styles.corner,
         flip ? { right: cornerX, bottom: cornerY, transform: [{ rotate: '180deg' }] } : { left: cornerX, top: cornerY },
-        // "10" needs more room than one letter: in a phone's bold digits it wrapped to "1" over "0".
         { width: width * (label.length > 1 ? 0.25 : 0.17) },
       ]}
     >
+      {/* Its box is far wider than the corner: in one that just fitted, a phone's own font broke "10" over two
+          lines, and a browser cut a design's Q to "…". So never `numberOfLines` here. */}
       <Text
         selectable={false}
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.7}
+        allowFontScaling={false}
         style={[
           styles.cornerRank,
           serifed && styles.serifRank,
-          { color: ink, fontSize: cornerRank, lineHeight: Math.round(cornerRank * 1.02) },
+          {
+            width: width * 0.5,
+            color: ink,
+            fontSize: cornerRank,
+            lineHeight: Math.round(cornerRank * 1.02),
+            // A little closer, by the size of the letters: by a whole point, a small card's 1 and 0 lay over each other.
+            letterSpacing: serifed ? 0 : -cornerRank * 0.06,
+          },
         ]}
       >
         {label}
       </Text>
-      <Text selectable={false} style={{ color: ink, fontSize: cornerSuit, lineHeight: Math.round(cornerSuit * 1.05) }}>
+      <Text
+        selectable={false}
+        allowFontScaling={false}
+        style={{ color: ink, fontSize: cornerSuit, lineHeight: Math.round(cornerSuit * 1.05) }}
+      >
         {symbol}
       </Text>
     </View>
@@ -286,6 +296,7 @@ function CardFace({
       <View style={[styles.center, { paddingTop: width * 0.14 }]}>
         <Text
           selectable={false}
+          allowFontScaling={false}
           style={{
             color: ink,
             fontSize: Math.round(width * 0.4),
@@ -297,6 +308,7 @@ function CardFace({
         </Text>
         <Text
           selectable={false}
+          allowFontScaling={false}
           style={{ color: ink, fontSize: Math.round(width * 0.34), lineHeight: Math.round(width * 0.38) }}
         >
           {symbol}
@@ -320,12 +332,14 @@ function CardFace({
         <View style={[styles.courtIndex, { left: width * 0.075, top: width * 0.045, width: width * 0.22 }]}>
           <Text
             selectable={false}
+            allowFontScaling={false}
             style={[styles.serifRank, { color: ink, fontSize: letter, lineHeight: Math.round(letter * 1.08) }]}
           >
             {label}
           </Text>
           <Text
             selectable={false}
+            allowFontScaling={false}
             style={{ color: ink, fontSize: pip, lineHeight: Math.round(pip * 1.05), marginTop: -width * 0.01 }}
           >
             {symbol}
@@ -360,6 +374,7 @@ function CardFace({
         />
         <Text
           selectable={false}
+          allowFontScaling={false}
           style={{ color: ink, fontSize: Math.round(width * 0.5), lineHeight: Math.round(width * 0.58) }}
         >
           {symbol}
@@ -377,6 +392,7 @@ function CardFace({
           <Text
             key={i}
             selectable={false}
+            allowFontScaling={false}
             style={{
               position: 'absolute',
               left: area.left + x * areaW - pip / 2,
@@ -482,12 +498,14 @@ function CourtPanel({
       <Crest rank={rank} color={jack ? pal.goldDeep : ink} size={width * 0.16} />
       <Text
         selectable={false}
+        allowFontScaling={false}
         style={[styles.courtLetter, { color: ink, fontSize: letter, lineHeight: Math.round(letter * 1.05) }]}
       >
         {label}
       </Text>
       <Text
         selectable={false}
+        allowFontScaling={false}
         style={{ color: jack ? pal.goldDeep : ink, fontSize: suitSize, lineHeight: Math.round(suitSize * 1.1) }}
       >
         {symbol}
@@ -722,7 +740,7 @@ const styles = StyleSheet.create({
       'linear-gradient(125deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.04) 28%, rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, 0.12) 100%)',
   },
   corner: { position: 'absolute', alignItems: 'center' },
-  cornerRank: { fontWeight: '800', letterSpacing: -1 },
+  cornerRank: { fontWeight: '800', textAlign: 'center' },
   ring: { position: 'absolute', borderWidth: 1 },
   upsideDown: { transform: [{ rotate: '180deg' }] },
   center: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
