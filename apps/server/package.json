@@ -28,13 +28,13 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.3",
-    "@electric-sql/pglite-socket": "0.3.3",
+    "@electric-sql/pglite-socket": "0.3.4",
     "@types/node": "22.20.8",
     "@vitest/coverage-v8": "5.1.2",
     "esbuild": "0.28.2",
     "socket.io-client": "4.8.4",
-    "tsx": "4.23.15",
-    "vite": "8.4.2",
+    "tsx": "4.23.16",
+    "vite": "8.4.4",
     "vitest": "5.1.2"
   }
 }
