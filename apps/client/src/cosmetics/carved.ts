@@ -5,16 +5,16 @@ import type { ThemeId } from './themes';
 /**
  * Gur's racks and the premium tables' emblems: wood, carving and paint, drawn by
  * assets/carved/make.py (run it to change them). A rack is wood in every design, with two rows and a
- * shelf under each; a design shows in its sides, in lines cut into the wood, or in a flag painted on
- * it. Sizes are the files' own, in pixels. RackBody.tsx puts a rack together.
+ * shelf under each; a design shows in its sides, in lines cut into the wood, or in its flag's emblem
+ * marked in it. Sizes are the files' own, in pixels. RackBody.tsx puts a rack together.
  */
 export type RackLook = {
   /** The body: both rows with their shelves, the light already on it. */
   wood: ImageSourcePropType;
   /** Lines cut into the walls behind the back and the front row: strips that repeat. */
   cuts: { back: Sprite; front: Sprite } | null;
-  /** A flag painted on the right, over both rows. */
-  flag: Sprite | null;
+  /** A flag's emblem cut into the wood on the right, over both rows: the wood's own colour, a little darker. */
+  mark: Sprite | null;
   /** The left side, as tall as the rack (the right one is its mirror image). A coin design has painted caps instead. */
   post: ImageSourcePropType | null;
   /** What stands on the middle of the top edge. */
@@ -23,9 +23,11 @@ export type RackLook = {
 
 /* eslint-disable @typescript-eslint/no-require-imports -- images are bundled with require */
 const walnut = require('../../assets/carved/rack-walnut.webp') as ImageSourcePropType;
+/** A little lighter, so what is marked in it shows. */
+const chestnut = require('../../assets/carved/rack-chestnut.webp') as ImageSourcePropType;
 
 /** A coin design's rack: plain walnut, only its sides in the design's colours. */
-const plain: RackLook = { wood: walnut, cuts: null, flag: null, post: null, crest: null };
+const plain: RackLook = { wood: walnut, cuts: null, mark: null, post: null, crest: null };
 
 export const racks: Record<ThemeId, RackLook> = {
   classic: { ...plain, post: require('../../assets/carved/post-classic.webp') },
@@ -35,12 +37,14 @@ export const racks: Record<ThemeId, RackLook> = {
   walnutPlus: plain,
   kosovoDiamond: {
     ...plain,
-    flag: { source: require('../../assets/carved/flag-kosovo.webp'), w: 462, h: 330 },
+    wood: chestnut,
+    mark: { source: require('../../assets/carved/mark-kosovo.webp'), w: 389, h: 430 },
     post: require('../../assets/carved/post-kosovoDiamond.webp'),
   },
   eagleDiamond: {
     ...plain,
-    flag: { source: require('../../assets/carved/flag-eagle.webp'), w: 462, h: 330 },
+    wood: chestnut,
+    mark: { source: require('../../assets/carved/mark-eagle.webp'), w: 389, h: 430 },
     post: require('../../assets/carved/post-eagleDiamond.webp'),
   },
   obsidianElite: {
@@ -49,7 +53,7 @@ export const racks: Record<ThemeId, RackLook> = {
       back: { source: require('../../assets/carved/cut-obsidianElite-back.webp'), w: 464, h: 168 },
       front: { source: require('../../assets/carved/cut-obsidianElite-front.webp'), w: 309, h: 168 },
     },
-    flag: null,
+    mark: null,
     post: require('../../assets/carved/post-obsidianElite.webp'),
     crest: null,
   },
@@ -59,7 +63,7 @@ export const racks: Record<ThemeId, RackLook> = {
       back: { source: require('../../assets/carved/cut-royalGoldLuxe-back.webp'), w: 444, h: 168 },
       front: { source: require('../../assets/carved/cut-royalGoldLuxe-front.webp'), w: 370, h: 168 },
     },
-    flag: null,
+    mark: null,
     post: require('../../assets/carved/post-royalGoldLuxe.webp'),
     crest: { source: require('../../assets/carved/crest-royalGoldLuxe.webp'), w: 336, h: 84 },
   },
@@ -69,7 +73,7 @@ export const racks: Record<ThemeId, RackLook> = {
       back: { source: require('../../assets/carved/cut-emeraldRoyal-back.webp'), w: 403, h: 168 },
       front: { source: require('../../assets/carved/cut-emeraldRoyal-front.webp'), w: 336, h: 168 },
     },
-    flag: null,
+    mark: null,
     post: require('../../assets/carved/post-emeraldRoyal.webp'),
     crest: { source: require('../../assets/carved/crest-emeraldRoyal.webp'), w: 336, h: 84 },
   },
@@ -79,7 +83,7 @@ export const racks: Record<ThemeId, RackLook> = {
       back: { source: require('../../assets/carved/cut-infernoOnyx-back.webp'), w: 376, h: 168 },
       front: { source: require('../../assets/carved/cut-infernoOnyx-front.webp'), w: 383, h: 168 },
     },
-    flag: null,
+    mark: null,
     post: require('../../assets/carved/post-infernoOnyx.webp'),
     crest: { source: require('../../assets/carved/crest-infernoOnyx.webp'), w: 336, h: 84 },
   },

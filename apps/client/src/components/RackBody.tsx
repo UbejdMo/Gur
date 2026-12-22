@@ -22,9 +22,11 @@ const RIM = 0.12;
 const WALL = 0.16;
 const SHELF = 0.27;
 const FRONT = 0.36;
-/** Where a flag begins, and how tall it is: over both rows, clear of the rim and the front shelf. */
-const FLAG_TOP = 0.27;
-const FLAG_HIGH = 2.3;
+/** Where a flag's emblem begins, and how tall its picture is: over both rows, clear of the rim and the front shelf. */
+const MARK_TOP = 0.26;
+const MARK_HIGH = 2.32;
+/** How far it keeps from the right side: with that, three free slots of a phone's rack show all of it. */
+const MARK_RIGHT = 0.05;
 /** A crest's height. It stands on the rim: nothing of it reaches down to the tiles. */
 const CREST = 0.42;
 /** How far the sides stand out past the wood, above, below and at the ends. */
@@ -72,12 +74,12 @@ type Props = {
   ends: number;
 };
 
-/** Behind the tiles: the wood, what is cut into it and what is painted on it. */
+/** Behind the tiles: the wood and what is cut into it. */
 export function RackBody({ design, width, tile, ends }: Props) {
   const look = rackLook(design);
   const s = rackSizes(tile);
   const inner = Math.max(0, width - ends * 2);
-  const flag = look.flag && { height: tile * FLAG_HIGH, width: (tile * FLAG_HIGH * look.flag.w) / look.flag.h };
+  const mark = look.mark && { height: tile * MARK_HIGH, width: (tile * MARK_HIGH * look.mark.w) / look.mark.h };
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none" testID="rack-body">
       {/* The wood ends under the sides. */}
@@ -93,12 +95,12 @@ export function RackBody({ design, width, tile, ends }: Props) {
           <Cut strip={look.cuts.front} top={s.rim + s.stride} left={ends} width={inner} height={s.wall + tile} />
         </>
       )}
-      {look.flag && flag && (
+      {look.mark && mark && (
         <Image
-          source={look.flag.source}
-          style={[styles.picture, flag, { top: tile * FLAG_TOP, right: ends + Math.round(tile * 0.14) }]}
+          source={look.mark.source}
+          style={[styles.picture, mark, { top: tile * MARK_TOP, right: ends + Math.round(tile * MARK_RIGHT) }]}
           resizeMode="stretch"
-          testID="rack-flag"
+          testID="rack-mark"
           accessibilityIgnoresInvertColors
         />
       )}
@@ -212,15 +214,15 @@ export function RackPicture({
 }) {
   const slot = Math.floor((width - ends * 2) / cols);
   const side = Math.floor((width - cols * slot) / 2);
-  const tile = Math.round((slot - 2) * 1.4);
+  const tile = Math.round((slot - 1) * 1.4);
   const s = rackSizes(tile);
   return (
     <View style={[styles.standing, { width, height: s.height, paddingTop: s.rim }]} testID="rack-picture">
       <RackBody design={design} width={width} tile={tile} ends={side} />
       {rows.map((row, r) => (
-        <View key={r} style={[styles.row, { height: s.stride, paddingTop: s.wall, paddingLeft: side + 1 }]}>
+        <View key={r} style={[styles.row, { height: s.stride, paddingTop: s.wall, paddingLeft: side }]}>
           {row.map(([color, number], i) => (
-            <Tile key={i} id={tileId(color, number)} width={slot - 2} themeId={tiles} />
+            <Tile key={i} id={tileId(color, number)} width={slot - 1} themeId={tiles} />
           ))}
         </View>
       ))}
@@ -231,7 +233,7 @@ export function RackPicture({
 
 const styles = StyleSheet.create({
   standing: { borderRadius: 6, boxShadow: '0px 10px 22px rgba(0, 0, 0, 0.55)' },
-  row: { flexDirection: 'row', gap: 2, alignItems: 'flex-start' },
+  row: { flexDirection: 'row', gap: 1, alignItems: 'flex-start' },
   picture: { position: 'absolute' },
   mirror: { transform: [{ scaleX: -1 }] },
   over: { zIndex: 1 },
