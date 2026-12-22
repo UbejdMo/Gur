@@ -147,7 +147,7 @@ function Results({ view, names, primary, extra, note, menuLabel, onMenu }: Props
                   {(view.players[winner]!.groups ?? []).map((g) => (
                     <View key={g.join('-')} style={styles.group}>
                       {g.map((t) => (
-                        <Tile key={t} id={t} size="small" />
+                        <Tile key={t} id={t} width={32} />
                       ))}
                     </View>
                   ))}

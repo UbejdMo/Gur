@@ -9,8 +9,12 @@ import type { TileId } from '@gur/engine';
  * ROWS x columns slots, so its length says how many columns it has.
  */
 export const ROWS = 2;
-/** The narrowest rack (a phone held upright). Wider screens get more columns. */
-export const MIN_COLS = 12;
+/**
+ * The narrowest rack (a phone held upright). Wider screens get more columns. Ten is as few as will do:
+ * every closing hand and its 15th tile fit on two rows of ten with a gap between the groups (a run
+ * longer than seven can always lie as two), and the fewer the columns, the bigger the tiles.
+ */
+export const MIN_COLS = 10;
 export const MAX_COLS = 24;
 
 export type Layout = (TileId | null)[];
@@ -56,25 +60,26 @@ export function reconcile(layout: Layout, hand: readonly TileId[]): Layout {
   return next;
 }
 
+/** The two rows of a layout. */
+function rowsOf(layout: Layout): Layout[] {
+  const cols = colsOf(layout);
+  return Array.from({ length: ROWS }, (_, r) => layout.slice(r * cols, (r + 1) * cols));
+}
+
+/** The groups of one row: runs of tiles side by side. */
+function rowGroups(cells: Layout): TileId[][] {
+  const groups: TileId[][] = [];
+  cells.forEach((t, i) => {
+    if (t === null) return;
+    if (i > 0 && cells[i - 1] !== null) groups.at(-1)!.push(t);
+    else groups.push([t]);
+  });
+  return groups;
+}
+
 /** Groups are runs of tiles side by side in a row. */
 export function layoutGroups(layout: Layout): TileId[][] {
-  const cols = colsOf(layout);
-  const groups: TileId[][] = [];
-  let current: TileId[] = [];
-  layout.forEach((t, s) => {
-    if (s % cols === 0 && current.length) {
-      groups.push(current);
-      current = [];
-    }
-    if (t === null) {
-      if (current.length) groups.push(current);
-      current = [];
-    } else {
-      current.push(t);
-    }
-  });
-  if (current.length) groups.push(current);
-  return groups;
+  return rowsOf(layout).flatMap(rowGroups);
 }
 
 /**
@@ -137,40 +142,69 @@ export function placeTile(layout: Layout, tile: TileId, slot: number, side: Side
   return next;
 }
 
+type Placed = { tiles: TileId[]; row: number };
+
+/**
+ * Packs groups onto two rows, kept apart by one empty slot, or null when they cannot be. Of all the
+ * ways that fit it takes the one that moves the fewest tiles to the other row.
+ */
+function pack(groups: readonly Placed[], cols: number): Layout | null {
+  let best = -1;
+  let fewest = Infinity;
+  // Each number is one way: its bits say which row each group goes on.
+  for (let way = 0; way < 2 ** groups.length; way++) {
+    const taken = [-1, -1];
+    let moved = 0;
+    groups.forEach((g, i) => {
+      const row = (way >> i) & 1;
+      taken[row]! += g.tiles.length + 1;
+      if (row !== g.row) moved += g.tiles.length;
+    });
+    if (taken.every((slots) => slots <= cols) && moved < fewest) [best, fewest] = [way, moved];
+  }
+  if (best === -1) return null;
+  const next = emptyLayout(cols);
+  const at = [0, cols];
+  groups.forEach((g, i) => {
+    const row = (best >> i) & 1;
+    g.tiles.forEach((t) => (next[at[row]!++] = t));
+    at[row]!++;
+  });
+  return next;
+}
+
 /**
  * Changes how many columns the rack has (the screen was resized or turned).
- * Tiles stay where they are when they still fit; otherwise the groups are packed
- * together, kept apart by one empty slot whenever there is room.
+ * Tiles stay where they are when they still fit. Otherwise the groups are packed together, on the row
+ * they were on where possible, still apart by one empty slot: what was a meld stays one, so a rack that
+ * closes still closes. Where there is no room for every gap, the smallest groups (loose tiles) are put
+ * side by side first; a group longer than a whole row is cut in the middle, which leaves two runs.
  */
 export function resizeLayout(layout: Layout, cols: number): Layout {
-  const old = colsOf(layout);
-  if (cols === old) return layout;
+  if (cols === colsOf(layout)) return layout;
   if (ROWS * cols < layout.filter((t) => t !== null).length) throw new Error('The rack is too small');
-  const rows = Array.from({ length: ROWS }, (_, r) => layout.slice(r * old, (r + 1) * old));
+  const rows = rowsOf(layout);
 
   if (rows.every((row) => row.slice(cols).every((t) => t === null))) {
     return rows.flatMap((row) => Array.from({ length: cols }, (_, c) => row[c] ?? null));
   }
 
-  // Pack the groups in order, a row at a time, with one empty slot between them.
-  const next = emptyLayout(cols);
-  let row = 0;
-  let col = 0;
-  let fits = true;
-  for (const group of layoutGroups(layout)) {
-    if (col > 0 && col + 1 + group.length > cols) {
-      row++;
-      col = 0;
-    }
-    if (col > 0) col++;
-    if (row >= ROWS || group.length > cols) {
-      fits = false;
-      break;
-    }
-    group.forEach((t, i) => (next[row * cols + col + i] = t));
-    col += group.length;
+  let groups: Placed[] = rows.flatMap((cells, row) =>
+    rowGroups(cells).flatMap((tiles) => {
+      const middle = Math.ceil(tiles.length / 2);
+      const parts = tiles.length > cols ? [tiles.slice(0, middle), tiles.slice(middle)] : [tiles];
+      return parts.map((part) => ({ tiles: part, row }));
+    }),
+  );
+  for (;;) {
+    const packed = pack(groups, cols);
+    if (packed) return packed;
+    const [a, b] = [...groups].sort((x, y) => x.tiles.length - y.tiles.length) as [Placed, Placed];
+    if (a.tiles.length + b.tiles.length > cols) break;
+    const [first, second] = groups.indexOf(a) < groups.indexOf(b) ? [a, b] : [b, a];
+    const joined = { tiles: [...first.tiles, ...second.tiles], row: first.row };
+    groups = groups.filter((g) => g !== second).map((g) => (g === first ? joined : g));
   }
-  if (fits) return next;
 
   // Too tight even for that: fill the slots in order.
   const tight = emptyLayout(cols);

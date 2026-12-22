@@ -89,7 +89,7 @@ describe('the guided game on screen', () => {
   it('the coach explains, a card is played by tapping it twice, and Skip ends it for good', async () => {
     const { router } = jest.requireMock('expo-router') as { router: { replace: jest.Mock } };
     await render(<PishpirikLearn />);
-    expect(screen.getByTestId('coach')).toHaveTextContent(/1 of 10.*Welcome to Pishpirik!/);
+    expect(screen.getByTestId('coach')).toHaveTextContent(/Welcome to Pishpirik!.*1 of 10/);
     await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByTestId('coach-text')).toHaveTextContent(/one face up on them, the 7 of hearts/);
     await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
@@ -101,7 +101,7 @@ describe('the guided game on screen', () => {
     expect(screen.getByTestId('coach-note')).toHaveTextContent('Play your 7: it matches the 7 on top.');
     await fireEvent.press(screen.getByRole('button', { name: '7 of clubs' }));
     await fireEvent.press(screen.getByRole('button', { name: '7 of clubs' }));
-    expect(screen.getByTestId('coach')).toHaveTextContent(/4 of 10.*Bot 1 plays a card/);
+    expect(screen.getByTestId('coach')).toHaveTextContent(/Bot 1 plays a card.*4 of 10/);
     await fireEvent.press(screen.getByRole('button', { name: 'Skip the guided game' }));
     expect(router.replace).toHaveBeenCalledWith('/pishpirik');
     expect(offerGuided('pishpirik')).toBe(false);
@@ -110,7 +110,7 @@ describe('the guided game on screen', () => {
   it('in Albanian', async () => {
     setLanguage('sq');
     await render(<PishpirikLearn />);
-    expect(screen.getByTestId('coach')).toHaveTextContent(/1 nga 10.*Mirë se erdhe në Pishpirik!/);
+    expect(screen.getByTestId('coach')).toHaveTextContent(/Mirë se erdhe në Pishpirik!.*1 nga 10/);
   });
 });
 

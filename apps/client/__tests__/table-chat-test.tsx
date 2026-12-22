@@ -1,3 +1,4 @@
+import { StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { Ack, LobbyState } from '@gur/server/protocol';
 import { SpeechBubble } from '@/components/SpeechBubble';
@@ -200,6 +201,18 @@ describe('the chat at a table', () => {
 describe('the speech bubble', () => {
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
+
+  it('lines up with a side of the panel, so that it never runs off the edge of the screen', async () => {
+    const at = async (align: 'left' | 'right') => {
+      const view = await render(<SpeechBubble text="Good luck everybody" align={align} chat="eagleDiamond" below />);
+      const { left, right } = StyleSheet.flatten(screen.getByTestId('speech').props.style);
+      await view.unmount();
+      return { left, right };
+    };
+    // the player at the right edge has it grow to the left, the one at the left edge to the right
+    expect(await at('right')).toEqual({ left: undefined, right: 0 });
+    expect(await at('left')).toEqual({ left: 0, right: undefined });
+  });
 
   it('shows what was just said for a few seconds', async () => {
     await render(<SpeechBubble text="🔥" />);

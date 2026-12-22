@@ -275,6 +275,14 @@ export function frameRadius(art: DesignArt, size: number): number {
   return art.pieces.frame.round ? size / 2 : size * 0.14;
 }
 
+/** How far a design's frame reaches past a picture `size` wide, to its right and below it (0 without a frame). */
+export function frameReach(design: string | null | undefined, size: number): { right: number; below: number } {
+  const art = artOf(design);
+  if (!art) return { right: 0, below: 0 };
+  const box = frameBox(art, size);
+  return { right: box.left + box.width - size, below: box.top + box.height - size };
+}
+
 /** A design's frame from its board, round a picture `size` wide. */
 export function FrameArt({ art, size }: { art: DesignArt; size: number }) {
   return (

@@ -27,6 +27,8 @@ type Props = {
   maxStacks?: number;
   /** Less padding, for very short screens. */
   dense?: boolean;
+  /** Little room to its left and right (an upright table with tiles at its sides): the count is set closer. */
+  narrow?: boolean;
   /** Your rack closes: the tile laid on the middle is how a close is made, so it glows to say so. */
   closeHere?: boolean;
   /** The middle as it lies on the screen, for telling a tile let go on it from one thrown away. */
@@ -57,6 +59,7 @@ export function MiddlePile({
   tileWidth,
   maxStacks = 8,
   dense = false,
+  narrow = false,
   closeHere = false,
   ref,
 }: Props) {
@@ -118,11 +121,15 @@ export function MiddlePile({
         </View>
       </Pressable>
       {closeHere ? (
-        <Text style={[styles.count, styles.closeHere, dense && styles.countDense]} testID="close-here">
+        <Text
+          style={[styles.count, styles.closeHere, dense && styles.countDense, narrow && styles.countNarrow]}
+          numberOfLines={1}
+          testID="close-here"
+        >
           {t.table.closeHere}
         </Text>
       ) : (
-        <Text style={[styles.count, dense && styles.countDense]}>
+        <Text style={[styles.count, dense && styles.countDense, narrow && styles.countNarrow]} numberOfLines={1}>
           <Text testID="middle-count">{count}</Text>
           {t.table.inTheMiddle}
         </Text>
@@ -138,6 +145,7 @@ const styles = StyleSheet.create({
   wrapDense: { gap: 1 },
   rowDense: { padding: 3 },
   countDense: { fontSize: 9, letterSpacing: 1, paddingVertical: 0 },
+  countNarrow: { fontSize: 10, letterSpacing: 0.1, paddingHorizontal: 7 },
   row: {
     flexDirection: 'row',
     alignItems: 'flex-start',

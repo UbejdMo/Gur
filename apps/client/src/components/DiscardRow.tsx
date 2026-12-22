@@ -7,7 +7,8 @@ import { Tile } from './Tile';
 import {
   DISCARDS_SHOWN,
   DISCARD_BADGE,
-  DISCARD_BADGE_COMPACT,
+  discardBlockHeight,
+  discardBlockWidth,
   discardRowHeight,
   discardRowWidth,
 } from '@/game/feltLayout';
@@ -31,6 +32,12 @@ type Props = {
   tileWidth: number;
   /** The name badge at the start of the row; 'none' when the player's panel is right beside it. */
   badge?: RowBadge;
+  /** How many tiles across, for a player at the side whose tiles lie in a block rather than a row. */
+  cols?: number;
+  /** Where a block's badge sits on its top edge: at the table's edge, whichever side that is. */
+  badgeAt?: 'left' | 'right';
+  /** The table has an emblem in its middle: the tiles' place is only outlined, so it shows through. */
+  clear?: boolean;
   onTake: () => void;
   /** The last tile was dragged and let go at this point on the screen. */
   onDropAt: (pageX: number, pageY: number) => void;
@@ -53,33 +60,31 @@ export function DiscardRow({
   joker,
   tileWidth,
   badge = 'full',
+  cols = DISCARDS_SHOWN,
+  badgeAt = 'left',
+  clear = false,
   onTake,
   onDropAt,
   onDragChange,
 }: Props) {
   const t = useT();
   const shown = discards.slice(-DISCARDS_SHOWN);
+  const block = cols < DISCARDS_SHOWN;
+  const mark = badge !== 'none' && <SeatBadge name={name} seat={seat} you={you} />;
   return (
     <View
-      style={[styles.wrap, { width: discardRowWidth(tileWidth, badge), height: discardRowHeight(tileWidth) }]}
+      style={[
+        styles.wrap,
+        block
+          ? { width: discardBlockWidth(tileWidth, cols), height: discardBlockHeight(tileWidth, cols) }
+          : { width: discardRowWidth(tileWidth, badge), height: discardRowHeight(tileWidth) },
+      ]}
       testID="discards"
       accessibilityLabel={t.table.discardsOf(you ? null : name)}
     >
-      {badge !== 'none' && (
-        <View
-          style={[
-            styles.badge,
-            badge === 'compact' && styles.badgeCompact,
-            { backgroundColor: avatarColor(seat), backgroundImage: medallion(avatarColor(seat)) },
-          ]}
-        >
-          <Text style={[styles.badgeText, badge === 'compact' && styles.badgeTextCompact]} selectable={false}>
-            {you ? t.common.you : initialOf(name)}
-          </Text>
-        </View>
-      )}
-      {/* Always six tiles wide, so the table doesn't shift as tiles arrive. */}
-      <View style={styles.row}>
+      {!block && mark}
+      {/* Always room for six tiles, so the table doesn't shift as tiles arrive. */}
+      <View style={[styles.row, block && styles.block, clear && styles.clear]}>
         {shown.map((id) =>
           id === last ? (
             <DragSource key={id} enabled={takeable} onTap={onTake} onDrop={onDropAt} onDragChange={onDragChange}>
@@ -100,6 +105,21 @@ export function DiscardRow({
           ),
         )}
       </View>
+      {block && mark && (
+        <View style={[styles.onEdge, badgeAt === 'left' ? styles.onLeft : styles.onRight]}>{mark}</View>
+      )}
+    </View>
+  );
+}
+
+/** The small badge that says whose row it is: "You", or the player's initial in their colour. */
+export function SeatBadge({ name, seat, you }: { name: string; seat: number; you?: boolean }) {
+  const t = useT();
+  return (
+    <View style={[styles.badge, { backgroundColor: avatarColor(seat), backgroundImage: medallion(avatarColor(seat)) }]}>
+      <Text style={styles.badgeText} selectable={false}>
+        {you ? t.common.you : initialOf(name)}
+      </Text>
     </View>
   );
 }
@@ -115,9 +135,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.accent,
   },
-  badgeCompact: { width: DISCARD_BADGE_COMPACT },
   badgeText: { color: '#FFFFFF', fontSize: 10, fontWeight: '800', fontFamily: serif },
-  badgeTextCompact: { fontSize: 8 },
   row: {
     flex: 1,
     alignSelf: 'stretch',
@@ -131,6 +149,13 @@ const styles = StyleSheet.create({
     borderStyle: 'dashed',
     borderColor: 'rgba(243, 218, 156, 0.22)',
   },
+  // With its dashed edge the padding comes to ROW_PAD: a block is exactly as many tiles across as it should be.
+  block: { flexWrap: 'wrap', alignContent: 'flex-start', alignItems: 'flex-start', padding: 3, paddingHorizontal: 3 },
+  clear: { backgroundColor: 'rgba(0, 0, 0, 0.1)' },
+  // On the block's top edge, half over it, so it takes no room from the tiles.
+  onEdge: { position: 'absolute', top: -10 },
+  onLeft: { left: 5 },
+  onRight: { right: 5 },
   frame: { borderRadius: 6, borderWidth: 1, borderColor: 'transparent' },
   takeable: {
     borderColor: colors.accentLight,

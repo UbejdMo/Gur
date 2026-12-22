@@ -115,3 +115,40 @@ test('a signed-in player reports another from the table chat', async ({ browser,
   await ana.page.context().close();
   await ben.page.context().close();
 });
+
+test('what a player says is all on the screen, wherever they sit', async ({ browser }, testInfo) => {
+  // three browsers at one table
+  testInfo.setTimeout(60_000);
+  const [ana, ...others] = [
+    await guest(browser, testInfo.project.use),
+    await guest(browser, testInfo.project.use),
+    await guest(browser, testInfo.project.use),
+  ];
+  await ana!.getByRole('button', { name: 'Play with friends' }).click();
+  await ana!.getByLabel('Your name').fill('Ana');
+  await ana!.getByRole('button', { name: 'Create a lobby' }).click();
+  const code = (await ana!.getByTestId('lobby-code').textContent())!;
+  for (const [i, page] of others.entries()) {
+    await page.getByRole('button', { name: 'Play with friends' }).click();
+    await page.getByLabel('Your name').fill(['Ben', 'Cem'][i]!);
+    await page.getByRole('button', { name: 'Join a lobby' }).click();
+    await page.getByLabel('Lobby code').fill(code);
+    await page.getByRole('button', { name: 'Join', exact: true }).click();
+    await expect(ana!.getByTestId('members')).toContainText(['Ben', 'Cem'][i]!);
+  }
+  await ana!.getByRole('button', { name: 'Start the game' }).click();
+  await expect(ana!.getByTestId('rack-row')).toHaveCount(2);
+
+  // Ben sits at Ana's right and Cem at her left: both at an edge of her screen.
+  for (const page of others) {
+    await expect(page.getByTestId('rack-row')).toHaveCount(2);
+    await page.getByRole('button', { name: /^Chat/ }).click();
+    await page.getByLabel('Message to the table').fill('Good luck everybody, I am ready');
+  }
+  await Promise.all(others.map((page) => page.getByLabel('Message to the table').press('Enter')));
+  await expect(ana!.getByTestId('speech')).toHaveCount(2);
+  for (const i of [0, 1]) {
+    await expect(ana!.getByTestId('speech').nth(i).getByText('Good luck everybody')).toBeInViewport({ ratio: 1 });
+  }
+  await testInfo.attach('bubbles', { body: await ana!.screenshot(), contentType: 'image/png' });
+});

@@ -9,6 +9,9 @@ type Props = {
   text: string;
   /** Below the panel (for players along the top of the screen) rather than above it. */
   below?: boolean;
+  /** The side of the panel it lines up with, so that it stays on the screen and has room for its
+      words whatever the panel's width. Left out: over the panel, about as wide as it is. */
+  align?: 'left' | 'middle' | 'right';
   /** The speaker's chat bubble from the shop; Classic when left out. */
   chat?: string | null;
 };
@@ -17,7 +20,7 @@ type Props = {
  * What a player just said, popping up over their place at the table for a few seconds.
  * Give it the line's id as its key: a new line shows a new bubble.
  */
-export function SpeechBubble({ text, below, chat }: Props) {
+export function SpeechBubble({ text, below, align, chat }: Props) {
   const [shown, setShown] = useState(true);
   useEffect(() => {
     const timer = setTimeout(() => setShown(false), BUBBLE_MS);
@@ -27,11 +30,21 @@ export function SpeechBubble({ text, below, chat }: Props) {
   return (
     <View
       pointerEvents="none"
-      style={[styles.wrap, artOf(chat) && styles.wrapDesigned, below ? styles.below : styles.above]}
+      style={[
+        styles.wrap,
+        align ? styles[align] : [styles.over, artOf(chat) && styles.overDesigned],
+        below ? styles.below : styles.above,
+      ]}
       testID="speech"
       accessibilityLiveRegion="polite"
     >
-      <ChatBubble text={text} chat={chat} />
+      {align ? (
+        <View>
+          <ChatBubble text={text} chat={chat} />
+        </View>
+      ) : (
+        <ChatBubble text={text} chat={chat} />
+      )}
     </View>
   );
 }
@@ -92,15 +105,23 @@ export function ChatBubble({ text, chat }: { text: string; chat?: string | null 
 /** How far a designed bubble's tail hangs below it. */
 const TAIL = 7;
 const SHADOW = '0px 3px 8px rgba(0, 0, 0, 0.4)';
+/** The widest a bubble gets; longer words go on a second line. */
+const WIDEST = 220;
+/** The room for one lined up with a side of its panel: wider than a small panel, clear of the player beside it. */
+const ALIGNED = 170;
 
 const styles = StyleSheet.create({
-  wrap: { position: 'absolute', left: -20, right: -20, alignItems: 'center', zIndex: 40, elevation: 40 },
+  wrap: { position: 'absolute', zIndex: 40, elevation: 40 },
+  over: { left: -20, right: -20, alignItems: 'center' },
   // A designed bubble starts at the panel's left edge: 20 before it would be off the screen for your own.
-  wrapDesigned: { left: 0 },
+  overDesigned: { left: 0 },
+  left: { left: 0, width: ALIGNED, alignItems: 'flex-start' },
+  middle: { left: -30, right: -30, alignItems: 'center' },
+  right: { right: 0, width: ALIGNED, alignItems: 'flex-end' },
   above: { bottom: '100%', marginBottom: 6 },
   below: { top: '100%', marginTop: 6 },
   bubble: {
-    maxWidth: 220,
+    maxWidth: WIDEST,
     backgroundColor: colors.tile,
     borderRadius: 14,
     paddingVertical: 6,
@@ -115,7 +136,7 @@ const styles = StyleSheet.create({
   bubbleEmoji: { paddingVertical: 2, paddingHorizontal: 8 },
   designed: { alignSelf: 'flex-start', paddingBottom: TAIL },
   bubbleDesigned: {
-    maxWidth: 220,
+    maxWidth: WIDEST,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,

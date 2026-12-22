@@ -58,18 +58,18 @@ export function guidedGame(): Game {
 /**
  * Your rack as the guided game starts, already in groups (the dealt rows of a normal game are
  * one long group each):
- *   top:     yellow 3 4 5 joker 7 · red, blue and yellow 11 · blue 1
- *   bottom:  red 5 6 7 · blue 6 7 · (room for the 8) · black 2
+ *   top:     yellow 3 4 5 joker 7 · red, blue and yellow 11
+ *   bottom:  red 5 6 7 · blue 6 7 · (room for the 8) · blue 1 and black 2, which fit nowhere
  */
 export function guidedLayout(cols = MIN_COLS): Layout {
   const layout: Layout = new Array<TileId | null>(2 * cols).fill(null);
   const put = (slot: number, code: string) => (layout[slot] = tile(code));
   ['Y3', 'Y4', 'Y5', 'K10', 'Y7'].forEach((c, i) => put(i, c));
   ['R11', 'B11', 'Y11'].forEach((c, i) => put(6 + i, c));
-  put(10, 'B1');
   ['R5', 'R6', 'R7'].forEach((c, i) => put(cols + i, c));
   ['B6', 'B7'].forEach((c, i) => put(cols + 4 + i, c));
-  put(cols + 8, 'K2');
+  put(cols + 8, 'B1');
+  put(cols + 9, 'K2');
   return layout;
 }
 

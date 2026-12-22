@@ -16,75 +16,98 @@ type Props = {
   onSkip: () => void;
   /** The last step's ways on, in place of Next and Skip (the first is the main one). */
   actions?: readonly { label: string; onPress: () => void }[];
+  /** On a phone held sideways, in the place Gur's table keeps for it (`COACH_LOW`): from the very top,
+      as the felt has no buttons in its corner there. */
+  kept?: boolean;
 };
+
+/** Below this height a wide screen is a phone held sideways. */
+const LOW = 500;
+/** Where the coach is on a low table of Gur: the felt's left side, which `GameTable` then keeps free. */
+export const COACH_LOW = { top: 8, left: 16, share: 0.38 };
 
 /**
  * The coach of a guided game: a leather plaque saying what to do next, where it hides nothing the
  * lesson needs: across the top of an upright phone (over the far player), and on a wide screen in
- * the felt's left side, which a two-player table leaves empty, clear of the middle. The table
- * under it stays playable. Skip is always there.
+ * the felt's left side, which a two-player table leaves empty (`GameTable`'s `coached` keeps it
+ * empty on a low one). The table under it stays playable. Skip is always there.
  */
-export function Coach({ step, total, text, note, onNext, onSkip, actions }: Props) {
+export function Coach({ step, total, text, note, onNext, onSkip, actions, kept = false }: Props) {
   const t = useT();
   const insets = useSafeAreaInsets();
   const screen = useWindowDimensions();
   const wide = screen.width >= 560 && screen.width > screen.height;
-  const place = wide
-    ? {
-        top: insets.top + (screen.height < 500 ? 56 : 72),
-        left: insets.left + 16,
-        width: Math.min(380, screen.width * 0.34),
-      }
-    : { top: insets.top + 8, left: 10, right: 10 };
+  const low = wide && screen.height < LOW;
+  // A step tighter where the table under it needs the room.
+  const small = low || (!wide && screen.height < 700);
+  const tiny = low && screen.height < 345;
+  const place =
+    low && kept
+      ? { top: insets.top + COACH_LOW.top, left: insets.left + COACH_LOW.left, width: screen.width * COACH_LOW.share }
+      : wide
+        ? { top: insets.top + (low ? 56 : 72), left: insets.left + 16, width: Math.min(380, screen.width * 0.34) }
+        : { top: insets.top + 8, left: 10, right: 10 };
+
+  const words = (
+    <View style={styles.words}>
+      <Text style={[styles.text, small && styles.textSmall, tiny && styles.textTiny]} testID="coach-text">
+        {text}
+      </Text>
+      {note ? (
+        <Text style={styles.note} testID="coach-note">
+          {note}
+        </Text>
+      ) : null}
+    </View>
+  );
+  const count = <Text style={styles.count}>{t.guided.step(step, total)}</Text>;
+  const buttons = (
+    <View style={styles.buttons}>
+      {actions ? (
+        actions.map((a, i) => (
+          <Pressable
+            key={a.label}
+            accessibilityRole="button"
+            onPress={a.onPress}
+            style={({ pressed }) => [i === 0 ? styles.next : styles.skip, styles.action, pressed && styles.pressed]}
+          >
+            <Text style={i === 0 ? styles.nextText : styles.skipText}>{a.label}</Text>
+          </Pressable>
+        ))
+      ) : (
+        <>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t.guided.skipLabel}
+            onPress={onSkip}
+            style={({ pressed }) => [styles.skip, pressed && styles.pressed]}
+            testID="coach-skip"
+          >
+            <Text style={styles.skipText}>{t.guided.skip}</Text>
+          </Pressable>
+          {onNext && (
+            <Pressable
+              accessibilityRole="button"
+              onPress={onNext}
+              style={({ pressed }) => [styles.next, pressed && styles.pressed]}
+              testID="coach-next"
+            >
+              <Text style={styles.nextText}>{t.guided.next}</Text>
+            </Pressable>
+          )}
+        </>
+      )}
+    </View>
+  );
+
   return (
     <View style={[styles.layer, place, wide && styles.layerWide]} pointerEvents="box-none">
       <View style={styles.plaque} testID="coach" accessibilityLiveRegion="polite">
-        <View style={styles.head}>
-          <Text style={styles.count}>{t.guided.step(step, total)}</Text>
-          {!actions && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t.guided.skipLabel}
-              onPress={onSkip}
-              style={({ pressed }) => [styles.skip, pressed && styles.pressed]}
-              testID="coach-skip"
-            >
-              <Text style={styles.skipText}>{t.guided.skip}</Text>
-            </Pressable>
-          )}
+        {words}
+        <View style={styles.foot}>
+          {count}
+          {buttons}
         </View>
-        <Text style={styles.text} testID="coach-text">
-          {text}
-        </Text>
-        {note ? (
-          <Text style={styles.note} testID="coach-note">
-            {note}
-          </Text>
-        ) : null}
-        {onNext && !actions && (
-          <Pressable
-            accessibilityRole="button"
-            onPress={onNext}
-            style={({ pressed }) => [styles.next, pressed && styles.pressed]}
-            testID="coach-next"
-          >
-            <Text style={styles.nextText}>{t.guided.next}</Text>
-          </Pressable>
-        )}
-        {actions && (
-          <View style={styles.actions}>
-            {actions.map((a, i) => (
-              <Pressable
-                key={a.label}
-                accessibilityRole="button"
-                onPress={a.onPress}
-                style={({ pressed }) => [i === 0 ? styles.next : styles.skip, styles.action, pressed && styles.pressed]}
-              >
-                <Text style={i === 0 ? styles.nextText : styles.skipText}>{a.label}</Text>
-              </Pressable>
-            ))}
-          </View>
-        )}
       </View>
     </View>
   );
@@ -105,15 +128,19 @@ const styles = StyleSheet.create({
     gap: 6,
     boxShadow: '0px 8px 22px rgba(0, 0, 0, 0.55)',
   },
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  words: { gap: 4 },
+  // The step and the buttons on one line under the words.
+  foot: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: 8 },
   count: { color: colors.accentLight, fontSize: 12, fontWeight: '800', fontFamily: serif, letterSpacing: 0.4 },
   skip: { ...leatherButton, paddingVertical: 4, paddingHorizontal: 12, borderRadius: 12 },
   skipText: { color: colors.text, fontWeight: '700', fontSize: 13 },
   text: { color: colors.text, fontSize: 15, lineHeight: 21 },
+  textSmall: { fontSize: 14, lineHeight: 19 },
+  textTiny: { fontSize: 13, lineHeight: 17 },
   note: { color: colors.danger, fontSize: 13, fontWeight: '700' },
-  next: { ...brassButton, alignSelf: 'flex-end', paddingVertical: 7, paddingHorizontal: 22, borderRadius: 12 },
+  next: { ...brassButton, paddingVertical: 7, paddingHorizontal: 22, borderRadius: 12 },
   nextText: { color: colors.cardText, fontWeight: '800', fontSize: 14 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'flex-end' },
-  action: { alignSelf: 'auto', paddingVertical: 8, paddingHorizontal: 16 },
+  action: { paddingVertical: 8, paddingHorizontal: 16 },
   pressed: { opacity: 0.85 },
 });

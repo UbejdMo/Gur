@@ -1,7 +1,7 @@
 import { createGameWithDeal, discard, draw, nextRoundWithDeal, playerView, timeoutMove } from '@gur/engine';
 import type { Deal, Game } from '@gur/engine';
 import { FILLER, NEEDS_K13, NORMAL, t, ts } from '../test-utils/deal';
-import { colsOf, layoutGroups } from '@/game/rackLayout';
+import { MIN_COLS, colsOf, layoutGroups } from '@/game/rackLayout';
 import { seatsAround, tableFlags } from '@/game/tableModel';
 import { describeChange, initialOnlineTable, onlineTableReducer } from '@/online/onlineTable';
 import type { OnlineTableState } from '@/online/onlineTable';
@@ -25,6 +25,9 @@ function game(starter = 1, you = NORMAL, indicator = 'R12'): Game {
 const follow = (state: OnlineTableState, g: Game) =>
   onlineTableReducer(state, { type: 'server', view: playerView(g, 0), names: NAMES });
 
+/** The rack's last slot: the end of its bottom row. */
+const LAST = 2 * MIN_COLS - 1;
+
 describe('seats around the table', () => {
   it('puts the next player on your right, whatever your seat', () => {
     expect(seatsAround(0, 4)).toEqual({ right: 1, across: 2, left: 3 });
@@ -39,7 +42,7 @@ describe('the online table follows the server', () => {
   it('deals your tiles 7 on top and 7 below', () => {
     const s = initialOnlineTable(playerView(game(), 0), NAMES);
     expect(s.layout.slice(0, 7)).toEqual(ts(NORMAL).slice(0, 7));
-    expect(s.layout.slice(12, 19)).toEqual(ts(NORMAL).slice(7));
+    expect(s.layout.slice(MIN_COLS, MIN_COLS + 7)).toEqual(ts(NORMAL).slice(7));
     expect(s.names).toEqual(NAMES);
   });
 
@@ -48,10 +51,10 @@ describe('the online table follows the server', () => {
     g = timeoutMove(g); // Cem
     let s = follow(initialOnlineTable(playerView(game(), 0), NAMES), g);
     expect(tableFlags(s.view, layoutGroups(s.layout), null).yourTurn).toBe(true);
-    s = onlineTableReducer(s, { type: 'pending', at: { slot: 22, side: 'left' } });
+    s = onlineTableReducer(s, { type: 'pending', at: { slot: LAST, side: 'left' } });
     const top = g.round.middle[0]!;
     s = follow(s, draw(g, 0, 'middle'));
-    expect(s.layout[22]).toBe(top);
+    expect(s.layout[LAST]).toBe(top);
     expect(s.pending).toBeNull();
     expect(s.log).toBe('You drew from the middle');
   });
@@ -67,7 +70,7 @@ describe('the online table follows the server', () => {
 
   it('your own tiles stay where you put them while others play', () => {
     let s = initialOnlineTable(playerView(game(), 0), NAMES);
-    s = onlineTableReducer(s, { type: 'drop', tile: t('K11'), slot: 22 });
+    s = onlineTableReducer(s, { type: 'drop', tile: t('K11'), slot: LAST });
     s = onlineTableReducer(s, { type: 'select', tile: t('B11') });
     const before = s.layout;
     s = follow(s, discard(game(), 1, t('R9b')));
@@ -103,11 +106,11 @@ describe('the online table follows the server', () => {
 
   it('tap moves, messages and resizing work as on the practice table', () => {
     let s = initialOnlineTable(playerView(game(), 0), NAMES);
-    expect(onlineTableReducer(s, { type: 'moveSelected', slot: 10 })).toBe(s);
-    expect(onlineTableReducer(s, { type: 'drop', tile: 999, slot: 10 })).toBe(s);
+    expect(onlineTableReducer(s, { type: 'moveSelected', slot: LAST })).toBe(s);
+    expect(onlineTableReducer(s, { type: 'drop', tile: 999, slot: LAST })).toBe(s);
     s = onlineTableReducer(s, { type: 'select', tile: t('K11') });
-    s = onlineTableReducer(s, { type: 'moveSelected', slot: 10 });
-    expect(s.layout[10]).toBe(t('K11'));
+    s = onlineTableReducer(s, { type: 'moveSelected', slot: LAST });
+    expect(s.layout[LAST]).toBe(t('K11'));
     expect(s.selected).toBeNull();
     s = onlineTableReducer(s, { type: 'select', tile: t('B11') });
     expect(onlineTableReducer(s, { type: 'select', tile: t('B11') }).selected).toBeNull();

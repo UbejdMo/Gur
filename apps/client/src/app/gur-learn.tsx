@@ -58,6 +58,7 @@ export default function GurLearn() {
       table={g.table}
       onLeave={leave}
       leaveNote={t.table.botsLeaveNote}
+      coached={g.step !== 'done'}
       overlay={
         g.step === 'done' ? (
           <ResultsOverlay
@@ -77,6 +78,7 @@ export default function GurLearn() {
             note={g.note ? notes[g.note] : null}
             onNext={intro ? g.next : undefined}
             onSkip={leave}
+            kept
           />
         )
       }

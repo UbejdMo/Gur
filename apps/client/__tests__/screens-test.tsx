@@ -227,19 +227,18 @@ describe('Table', () => {
     await renderTable();
     expect(screen.queryAllByTestId('rack-meld')).toHaveLength(0);
     const tile = (name: string) => screen.getAllByRole('button', { name })[0]!;
-    // the bottom row's last five slots (21 to 24) are empty; put yellow 7, 8, 9 side by side there
-    const moves: [string, string][] = [
-      ['yellow 7', 'Empty slot 21'],
-      ['yellow 8', 'Empty slot 22'],
-    ];
-    for (const [name, slot] of moves) {
+    // Yellow 7, 8 and 9 lie beside the four 11s in the top row: move them, one by one, to its other end
+    // (the red 9, dealt there on its own, goes to the end of the bottom row first).
+    const move = async (name: string, slot: string) => {
       await fireEvent.press(tile(name));
       await fireEvent.press(screen.getByRole('button', { name: slot }));
-    }
-    // moving the yellow 7 and 8 away leaves the four 11s side by side: already a meld
-    expect(screen.getAllByTestId('rack-meld')).toHaveLength(1);
-    await fireEvent.press(tile('yellow 9'));
-    await fireEvent.press(screen.getByRole('button', { name: 'Empty slot 23' }));
+    };
+    await move('red 9', 'Empty slot 20');
+    await move('yellow 9', 'Empty slot 10');
+    await move('yellow 8', 'Empty slot 9');
+    expect(screen.queryAllByTestId('rack-meld')).toHaveLength(0);
+    // the last one makes the run, and leaves the four 11s on their own: two melds
+    await move('yellow 7', 'Empty slot 8');
     expect(screen.getAllByTestId('rack-meld')).toHaveLength(2);
   });
 });

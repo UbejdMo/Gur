@@ -219,12 +219,12 @@ describe('the designs', () => {
       expect(Boolean(art.flag ?? emblems[id])).toBe(isPremium(id));
       expect(Boolean(art.flag && emblems[id])).toBe(false);
       // every rack is wood; a coin design's is plain, with painted sides; a premium one's sides are
-      // carved, and it has a flag on it or lines cut into it
+      // carved, and it has its flag's emblem marked in it or lines cut into it
       const rack = racks[id];
       expect(rack.wood).toBeTruthy();
       expect(Boolean(art.rack)).toBe(!isPremium(id));
       expect(Boolean(rack.post)).toBe(isPremium(id));
-      expect(Boolean(rack.flag)).toBe(art.flag !== null);
+      expect(Boolean(rack.mark)).toBe(art.flag !== null);
       expect(Boolean(rack.cuts)).toBe(isPremium(id) && !art.flag);
       if (!isPremium(id)) expect(rack.crest).toBeNull();
     }
@@ -304,8 +304,8 @@ describe('the designs', () => {
     expect(paths).toHaveLength(7);
     expect(paths.slice(1)).toEqual([...KOSOVO_STARS]);
     // every Kosovo piece drawn in the game draws that emblem: the chat bubble and the table (the
-    // pictures have it painted in from the flag: its back, court cards and frame, and the rack's flag,
-    // which assets/carved/make.py draws from the same shapes)
+    // pictures have it from the flag too: its back, court cards and frame, and the marks in the rack's
+    // wood, which assets/carved/make.py cuts from the same shapes)
     const kosovo = artOf('kosovoDiamond')!;
     expect(kosovo.flag).toBe('kosovo');
     expect(kosovo.bubble.flag).toBe('kosovo');
@@ -533,6 +533,21 @@ describe('what others see', () => {
     expect(screen.getByTestId('avatar-1')).toBeOnTheScreen();
     expect(screen.getByTestId('frame-royalGoldLuxe')).toBeOnTheScreen();
     expect(screen.getByTestId('title-line')).toHaveTextContent('#ownerLegend');
+  });
+
+  it('the words beside a picture keep clear of a wide frame, which reaches out past it', async () => {
+    const room = async (frame: string) => {
+      const panel = (
+        <PlayerPanel name="Ubejd" seat={1} tileCount={14} points={0} isTurn={false} small look={look({ frame })} />
+      );
+      const view = await render(panel);
+      const { marginLeft } = StyleSheet.flatten(screen.getByText('Ubejd').parent!.props.style);
+      await view.unmount();
+      return marginLeft;
+    };
+    expect(await room('classic')).toBe(0);
+    // the Albanian wreath reaches 11 points past a 34-point picture, and the words stand 8 from it
+    expect(await room('eagleDiamond')).toBe(5);
   });
 
   it('a beginner without #owner shows no title line', async () => {
