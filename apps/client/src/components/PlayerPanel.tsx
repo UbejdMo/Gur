@@ -3,7 +3,7 @@ import type { SeatLook } from '@gur/server/protocol';
 import { Framed, TitleLine, pictureOf } from './Look';
 import { SpeechBubble } from './SpeechBubble';
 import { frameReach } from '@/cosmetics/designArt';
-import { colors, material, medallion, serif, shadow } from '@/theme';
+import { colors, material, medallion, serif, shadow, tableTextMax } from '@/theme';
 import { useT } from '@/i18n';
 
 type Props = {
@@ -125,6 +125,7 @@ export function PlayerPanel({
           ) : (
             <Text
               style={[styles.initial, (compact || small || slim) && styles.initialCompact, tiny && styles.initialTiny]}
+              allowFontScaling={false}
             >
               {you ? t.common.you : initialOf(name)}
             </Text>
@@ -134,11 +135,15 @@ export function PlayerPanel({
       <View style={[styles.info, tiny && styles.infoTiny, slim && styles.infoSlim, clear]}>
         {/* Your own one-line panel skips the name: the badge already says "You". */}
         {!(tiny && you) && (
-          <Text style={[styles.name, (tiny || slim) && styles.nameTiny]} numberOfLines={1}>
+          <Text
+            style={[styles.name, (tiny || slim) && styles.nameTiny]}
+            numberOfLines={1}
+            maxFontSizeMultiplier={tableTextMax}
+          >
             {name}
           </Text>
         )}
-        <Text style={[styles.detail, tiny && styles.detailTiny]} numberOfLines={1}>
+        <Text style={[styles.detail, tiny && styles.detailTiny]} numberOfLines={1} maxFontSizeMultiplier={tableTextMax}>
           {/* On the slim panel only the points: everybody holds 14 tiles, 15 on their turn. */}
           {slim
             ? t.table.seatPoints(points)

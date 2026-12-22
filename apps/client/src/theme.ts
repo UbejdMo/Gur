@@ -58,6 +58,12 @@ export const colors = {
   cardText: '#2A1A08',
 } as const;
 
+/**
+ * A phone can be set to larger text. The words round the tiles follow it only this far, as the room at
+ * the table is the tiles'; what is drawn on a tile keeps its size (`allowFontScaling={false}`).
+ */
+export const tableTextMax = 1.2;
+
 /** A serif for titles and names, from the device: Georgia on Apple and the web, the system serif on Android. */
 export const serif = Platform.select({
   ios: 'Georgia',

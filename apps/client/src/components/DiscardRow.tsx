@@ -117,7 +117,7 @@ export function SeatBadge({ name, seat, you }: { name: string; seat: number; you
   const t = useT();
   return (
     <View style={[styles.badge, { backgroundColor: avatarColor(seat), backgroundImage: medallion(avatarColor(seat)) }]}>
-      <Text style={styles.badgeText} selectable={false}>
+      <Text style={styles.badgeText} selectable={false} allowFontScaling={false}>
         {you ? t.common.you : initialOf(name)}
       </Text>
     </View>

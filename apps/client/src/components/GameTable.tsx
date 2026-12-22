@@ -23,7 +23,7 @@ import { MIDDLE_REACH, MIDDLE_REACH_LOW, seatsAround, within } from '@/game/tabl
 import { vibration } from '@/hooks/vibration';
 import { useTurnBuzz } from '@/hooks/useTurnBuzz';
 import type { TableModel } from '@/game/tableModel';
-import { brassButton, colors, leatherButton, leatherPanel, material, room, serif, shadow } from '@/theme';
+import { brassButton, colors, leatherButton, leatherPanel, material, room, serif, shadow, tableTextMax } from '@/theme';
 import { tileName, translateRefusal, useT } from '@/i18n';
 import { ThemeContext } from '@/cosmetics/themes';
 import { useShop } from '@/account';
@@ -412,19 +412,25 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
       ]}
     >
       {p.log && (
-        <Text style={[styles.log, tight && styles.logTight]} numberOfLines={2} testID="log">
+        <Text
+          style={[styles.log, tight && styles.logTight]}
+          numberOfLines={2}
+          maxFontSizeMultiplier={tableTextMax}
+          testID="log"
+        >
           {p.log}
         </Text>
       )}
       <Text
         style={[styles.status, tight && styles.statusTight, p.canClose && styles.statusClose]}
+        maxFontSizeMultiplier={tableTextMax}
         testID="status"
         accessibilityLiveRegion="polite"
       >
         {status}
       </Text>
       {p.message && (
-        <Text style={styles.message} testID="message">
+        <Text style={styles.message} maxFontSizeMultiplier={tableTextMax} testID="message">
           {translateRefusal(p.message)}
         </Text>
       )}
@@ -439,7 +445,9 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
         onPress={() => p.canDiscard && p.discard()}
         style={[styles.button, wide && styles.buttonSide, !p.canDiscard && styles.dim]}
       >
-        <Text style={[styles.buttonText, !p.canDiscard && styles.dimText]}>{t.table.discard}</Text>
+        <Text style={[styles.buttonText, !p.canDiscard && styles.dimText]} maxFontSizeMultiplier={tableTextMax}>
+          {t.table.discard}
+        </Text>
       </Pressable>
       {/* Close only appears once the rack shows a closing hand: every tile connected, one to spare. */}
       {p.canClose && (
@@ -448,14 +456,18 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
           onPress={() => p.close()}
           style={[styles.button, wide && styles.buttonSide, styles.closeButton]}
         >
-          <Text style={styles.buttonText}>{t.table.close}</Text>
+          <Text style={styles.buttonText} maxFontSizeMultiplier={tableTextMax}>
+            {t.table.close}
+          </Text>
         </Pressable>
       )}
       <View
         style={[styles.jokerBox, tight && styles.jokerBoxTight, snug && styles.jokerBoxSnug]}
         accessibilityLabel={t.table.jokerIs(tileName(tileId(round.joker.color, round.joker.number), t))}
       >
-        <Text style={[styles.jokerLabel, snug && styles.jokerLabelSnug]}>{t.table.joker}</Text>
+        <Text style={[styles.jokerLabel, snug && styles.jokerLabelSnug]} allowFontScaling={false}>
+          {t.table.joker}
+        </Text>
         <Tile
           id={tileId(round.joker.color, round.joker.number)}
           width={tight ? Math.min(28, Math.round(height / 14)) : snug ? 28 : 30}

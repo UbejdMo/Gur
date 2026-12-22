@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { TileId } from '@gur/engine';
 import { DragSource } from './DragSource';
 import { Tile } from './Tile';
-import { colors, material, shadow } from '@/theme';
+import { colors, material, shadow, tableTextMax } from '@/theme';
 import { useT } from '@/i18n';
 import { themes, useThemeId } from '@/cosmetics/themes';
 
@@ -124,12 +124,17 @@ export function MiddlePile({
         <Text
           style={[styles.count, styles.closeHere, dense && styles.countDense, narrow && styles.countNarrow]}
           numberOfLines={1}
+          maxFontSizeMultiplier={tableTextMax}
           testID="close-here"
         >
           {t.table.closeHere}
         </Text>
       ) : (
-        <Text style={[styles.count, dense && styles.countDense, narrow && styles.countNarrow]} numberOfLines={1}>
+        <Text
+          style={[styles.count, dense && styles.countDense, narrow && styles.countNarrow]}
+          numberOfLines={1}
+          maxFontSizeMultiplier={tableTextMax}
+        >
           <Text testID="middle-count">{count}</Text>
           {t.table.inTheMiddle}
         </Text>

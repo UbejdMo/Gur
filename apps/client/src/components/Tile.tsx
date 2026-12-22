@@ -51,10 +51,13 @@ export function Tile({
     paddingBottom: width * 0.09,
     borderRadius: Math.min(6, Math.round(width * 0.18)),
   };
+  const tighter = width * 0.02;
   const text = {
     fontSize: Math.round(width * 0.71),
     lineHeight: Math.round(width * 0.8),
-    letterSpacing: -width * 0.02,
+    // The digits are set a little closer; the last one gets its room back, or its edge would be cut off.
+    letterSpacing: -tighter,
+    paddingRight: tighter,
   };
 
   // The dot under the number is filled with the tile's colour: a second, bigger patch of
@@ -62,7 +65,14 @@ export function Tile({
   const ink = tile.printedJoker ? (palette?.star ?? colors.star) : (palette?.ink ?? tileInk)[tile.color!];
   const face = (
     <>
-      <Text selectable={false} style={[styles.number, text, { color: ink }]}>
+      {/* Part of the drawn tile: it keeps its size on a phone set to larger text, or "13" would no longer fit. */}
+      <Text
+        selectable={false}
+        allowFontScaling={false}
+        numberOfLines={1}
+        ellipsizeMode="clip"
+        style={[styles.number, text, { color: ink }]}
+      >
         {tile.printedJoker ? '★' : tile.number}
       </Text>
       <View style={{ width: dot, height: dot, borderRadius: dot / 2, backgroundColor: ink }} />
