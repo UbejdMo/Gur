@@ -1,4 +1,13 @@
-import { discardRowHeight, discardRowWidth, feltLayout, pileHeight, pileWidth, sidewaysRack } from '@/game/feltLayout';
+import {
+  discardBlockHeight,
+  discardBlockWidth,
+  discardRowHeight,
+  discardRowWidth,
+  feltLayout,
+  pileHeight,
+  pileWidth,
+  sidewaysRack,
+} from '@/game/feltLayout';
 
 describe('feltLayout, sideways', () => {
   it('on a desktop lays the table out as a cross, with your tiles under the pile', () => {
@@ -10,23 +19,35 @@ describe('feltLayout, sideways', () => {
     expect(2 * discardRowHeight(l.discardTile) + pileHeight(44)).toBeLessThanOrEqual(490);
   });
 
-  it('on a phone puts your tiles beside the pile, so the tiles stay readable on a low table', () => {
-    // 800 x 300, a phone inside a browser: the felt is about 772 x 118 inside its rim
-    const l = feltLayout(772, 118, 18, { wide: true, dense: true, panelWidth: 128, maxDiscard: 25 });
+  it('on a phone lays only two rows, with the pile beside them, so the tiles stay readable on a low table', () => {
+    // 800 x 300, a phone inside a browser: the felt is about 736 x 114 inside its rim
+    const l = feltLayout(736, 114, 23, { wide: true, dense: true, panelWidth: 128, maxDiscard: 36 });
     expect(l.arrangement).toBe('crossFlat');
-    expect(l.discardTile).toBeGreaterThanOrEqual(22);
-    // two lines: the row across, then the pile with your row beside it
-    const line2 = Math.max(pileHeight(18, true), discardRowHeight(l.discardTile));
-    expect(discardRowHeight(l.discardTile) + line2).toBeLessThanOrEqual(118);
-    // three rows side by side, with the pile and your badge in the middle
-    const centre = 772 - 2 * discardRowWidth(l.discardTile, 'none');
-    expect(pileWidth(l.stacks, 18) + discardRowWidth(l.discardTile, 'full')).toBeLessThanOrEqual(centre);
+    expect(l.discardTile).toBeGreaterThanOrEqual(25);
+    // the row across over yours; beside them the pile, under the panel of the player across
+    expect(2 * discardRowHeight(l.discardTile) + 8).toBeLessThanOrEqual(114);
+    expect(34 + 8 + pileHeight(23, true)).toBeLessThanOrEqual(114);
+    // the players at the sides, with the pile and the two rows in the middle
+    const centre = 736 - 2 * (discardBlockWidth(l.discardTile, l.sideCols) + 8);
+    const beside = Math.max(128, pileWidth(l.stacks, 23));
+    expect(beside + 8 + discardRowWidth(l.discardTile, 'none')).toBeLessThanOrEqual(centre);
   });
 
-  it('keeps the cross when there is height for it', () => {
-    const l = feltLayout(816, 182, 21, { wide: true, dense: true, panelWidth: 128, maxDiscard: 29 });
-    expect(l.arrangement).toBe('cross');
-    expect(l.discardTile).toBeGreaterThanOrEqual(26);
+  it("lays the tiles of the players at the sides in two short lines when that makes everyone's bigger", () => {
+    // an iPhone held sideways in the app: six in a row at each side left room for 25 points
+    const l = feltLayout(695, 152, 28, { wide: true, dense: true, panelWidth: 128, maxDiscard: 36 });
+    expect(l.sideCols).toBe(3);
+    expect(l.discardTile).toBeGreaterThanOrEqual(33);
+    expect(34 + discardBlockHeight(l.discardTile, 3)).toBeLessThanOrEqual(152);
+    // on a big screen they keep their row
+    expect(feltLayout(1216, 490, 44, { wide: true, panelWidth: 154, panelHeight: 50 }).sideCols).toBe(6);
+  });
+
+  it('gives the room of an empty seat to the tiles', () => {
+    const at = (seats: number) =>
+      feltLayout(612, 127, 24, { wide: true, dense: true, panelWidth: 128, maxDiscard: 60, seats }).discardTile;
+    expect(at(2)).toBeGreaterThan(at(4)); // nobody at the sides
+    expect(at(3)).toBeGreaterThanOrEqual(at(4)); // nobody across
   });
 
   it('never makes tiles smaller than 12 points or larger than asked', () => {
@@ -36,19 +57,30 @@ describe('feltLayout, sideways', () => {
 });
 
 describe('feltLayout, upright', () => {
-  it('gives each player a line when there is height for it', () => {
-    const tall = feltLayout(338, 420, 24, { wide: false });
-    expect(tall.arrangement).toBe('stack');
-    expect(tall.discardTile).toBeGreaterThanOrEqual(26);
-    expect(4 * discardRowHeight(tall.discardTile) + pileHeight(24)).toBeLessThanOrEqual(420);
-    expect(discardRowWidth(tall.discardTile)).toBeLessThanOrEqual(338);
+  /** Everything on the felt, from what the layout says, has to be inside it. */
+  const fits = (width: number, height: number, tile: number, seats: number) => {
+    const l = feltLayout(width, height, tile, { wide: false, maxDiscard: 38, seats });
+    const n = l.discardTile;
+    const sides = seats > 2 ? 2 * (discardBlockWidth(n, 2) + 8) : 0;
+    const middle = Math.max(pileHeight(tile), seats > 2 ? discardBlockHeight(n, 2) : 0);
+    expect(l.arrangement).toBe('ring');
+    expect(discardRowWidth(n)).toBeLessThanOrEqual(width);
+    expect(pileWidth(l.stacks, tile) + sides).toBeLessThanOrEqual(width);
+    expect((seats === 3 ? 1 : 2) * (discardRowHeight(n) + 8) + middle).toBeLessThanOrEqual(height);
+    return n;
+  };
+
+  it("lays everyone's tiles round the pile, big enough to read on every phone", () => {
+    // the felt inside its rim on an iPhone: in Safari, in the app; and on a small Android phone
+    expect(fits(332, 274, 30, 4)).toBeGreaterThanOrEqual(30);
+    expect(fits(328, 295, 30, 4)).toBeGreaterThanOrEqual(33);
+    expect(fits(301, 228, 27, 4)).toBeGreaterThanOrEqual(23);
   });
 
-  it('and two to a line, with narrow badges, when there is not', () => {
-    const squat = feltLayout(338, 220, 24, { wide: false });
-    expect(squat.arrangement).toBe('grid');
-    expect(2 * discardRowWidth(squat.discardTile, 'compact')).toBeLessThanOrEqual(338);
-    expect(squat.discardTile).toBeGreaterThanOrEqual(16);
+  it('with fewer players the tiles are at least as big', () => {
+    const [two, three, four] = [2, 3, 4].map((seats) => fits(301, 228, 27, seats));
+    expect(three).toBeGreaterThanOrEqual(four!);
+    expect(two).toBeGreaterThanOrEqual(four!);
   });
 });
 
@@ -57,15 +89,17 @@ describe('sidewaysRack', () => {
     expect(sidewaysRack(580, 29, 16)).toEqual({ cols: 14, slot: 29, width: 14 * 29 + 32 });
   });
 
-  it('shrinks the slots a little before it gives up columns', () => {
+  it('on a big screen shrinks the slots a little before it gives up columns: they are easy to read anyway', () => {
     // a desktop: 64-point slots would need 928 points; 852 are free
     expect(sidewaysRack(852, 64, 16)).toEqual({ cols: 14, slot: 58, width: 14 * 58 + 32 });
   });
 
-  it('falls back to 12 columns on a small phone, and never overflows its room', () => {
-    const r = sidewaysRack(371, 35, 16);
-    expect(r.cols).toBe(12);
-    expect(r.width).toBeLessThanOrEqual(371);
-    expect(r.slot).toBe(28);
+  it('on a phone gives up columns, never the size of the tiles, down to 10, and never overflows its room', () => {
+    // an iPhone held sideways: 14 columns would have made the slots 38 points instead of 43
+    expect(sidewaysRack(588, 43, 22)).toEqual({ cols: 12, slot: 43, width: 12 * 43 + 44 });
+    const small = sidewaysRack(371, 35, 16);
+    expect(small.cols).toBe(10);
+    expect(small.slot).toBe(33);
+    expect(small.width).toBeLessThanOrEqual(371);
   });
 });

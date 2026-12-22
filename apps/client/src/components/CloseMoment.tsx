@@ -35,7 +35,9 @@ export function CloseMoment({ view, headline, onDone }: { view: PlayerView; head
   const winner = result.winners[0]!;
   const groups = view.players[winner]!.groups ?? [];
   const joker = view.round.joker;
-  const tileW = Math.max(20, Math.min(38, Math.floor((width - 80) / 16)));
+  // Sideways the whole hand on a line; upright on two, so its tiles are as big as on the rack.
+  const across = Math.max(width < 560 ? 9 : 16, ...groups.map((g) => g.length));
+  const tileW = Math.max(18, Math.min(38, Math.floor((width - 80) / across)));
 
   const [fade] = useState(() => new Animated.Value(0));
   const [opened] = useState(() => groups.map(() => new Animated.Value(0)));

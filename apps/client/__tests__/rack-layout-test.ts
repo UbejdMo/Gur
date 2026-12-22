@@ -55,7 +55,7 @@ describe('rack layout', () => {
 
   it('an empty slot splits a row into groups, and rows never join', () => {
     const layout = initialLayout(hand14);
-    const moved = placeTile(layout, 4, 10);
+    const moved = placeTile(layout, 4, 8);
     expect(layoutGroups(moved)).toEqual([[1, 2, 3], [5, 6, 7], [4], [8, 9, 10, 11, 12, 13, 14]]);
     // last slot of the top row and first of the bottom row are not neighbours
     const edge = placeTile(layout, 7, COLS - 1);
@@ -113,11 +113,11 @@ describe('dropping a tile on another tile', () => {
   });
 
   it('at the end of a row the tiles shift the other way', () => {
-    const end = rack('. . . . . . . . . 1 2 3', '9');
-    expect(placeTile(end, 9, COLS - 1, 'right')).toEqual(rack('. . . . . . . . 1 2 3 9'));
-    expect(placeTile(end, 9, COLS - 1, 'left')).toEqual(rack('. . . . . . . . 1 2 9 3'));
-    const start = rack('1 2 3 4 5 6 7 8 9 10 11 .', '99');
-    expect(placeTile(start, 99, 0, 'left')).toEqual(rack('99 1 2 3 4 5 6 7 8 9 10 11'));
+    const end = rack('. . . . . . . 1 2 3', '9');
+    expect(placeTile(end, 9, COLS - 1, 'right')).toEqual(rack('. . . . . . 1 2 3 9'));
+    expect(placeTile(end, 9, COLS - 1, 'left')).toEqual(rack('. . . . . . 1 2 9 3'));
+    const start = rack('1 2 3 4 5 6 7 8 9 .', '99');
+    expect(placeTile(start, 99, 0, 'left')).toEqual(rack('99 1 2 3 4 5 6 7 8 9'));
   });
 
   it('places a newly drawn tile the same way', () => {
@@ -126,13 +126,13 @@ describe('dropping a tile on another tile', () => {
   });
 
   it('in a full row, where nothing can shift, the two trade places', () => {
-    const full = rack('1 2 3 4 5 6 7 8 9 10 11 12', '99');
+    const full = rack('1 2 3 4 5 6 7 8 9 10', '99');
     const next = placeTile(full, 99, 3, 'left');
     expect(next[3]).toBe(99);
     expect(next[COLS]).toBe(4);
     // a new tile that cannot fit there goes to a free slot instead
-    const drawn = placeTile(rack('1 2 3 4 5 6 7 8 9 10 11 12'), 50, 3, 'left');
-    expect(drawn.slice(0, COLS)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    const drawn = placeTile(rack('1 2 3 4 5 6 7 8 9 10'), 50, 3, 'left');
+    expect(drawn.slice(0, COLS)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(drawn).toContain(50);
   });
 });
@@ -146,21 +146,74 @@ describe('resizing the rack', () => {
   });
 
   it('keeps tiles in place when it gets narrower and they still fit', () => {
-    expect(resizeLayout(rack('1 2 . 4', '. 9', 18), 12)).toEqual(rack('1 2 . 4', '. 9'));
+    expect(resizeLayout(rack('1 2 . 4', '. 9', 18), COLS)).toEqual(rack('1 2 . 4', '. 9'));
   });
 
-  it('packs the groups together, still apart, when they no longer fit', () => {
+  it('packs the groups together, still apart and on their own rows, when they no longer fit', () => {
     const wide = rack('1 2 3 . . . . . . . . . . 4 5', '. . . . . . . . . . . . . . . 6', 18);
-    const narrow = resizeLayout(wide, 12);
-    expect(layoutGroups(narrow)).toEqual([[1, 2, 3], [4, 5], [6]]);
-    expect(narrow).toEqual(rack('1 2 3 . 4 5 . 6'));
+    expect(resizeLayout(wide, COLS)).toEqual(rack('1 2 3 . 4 5', '6'));
+  });
+
+  it('moves a group to the other row when that is what it takes, the fewest tiles it can', () => {
+    // 4 and 4 fill the top row, 3 does not fit beside them; below there is room
+    const wide = rack('1 2 3 4 . 5 6 7 8 . 9 10 11', '12 13 14', 14);
+    expect(resizeLayout(wide, COLS)).toEqual(rack('1 2 3 4 . 5 6 7 8', '9 10 11 . 12 13 14'));
+    // in the order they lie (3, 3, 4, 4, 1) they do not fit two rows of ten: 3 with 4 does
+    const tricky = rack('1 2 3 . 4 5 6 . 7 8 9 10', '11 12 13 14 . . 15', 14);
+    expect(layoutGroups(resizeLayout(tricky, COLS)).map((g) => g.length)).toEqual(
+      expect.arrayContaining([3, 3, 4, 4, 1]),
+    );
+  });
+
+  it('whatever closed before the phone was turned still closes: no meld is cut or joined to another tile', () => {
+    // every way 14 tiles can lie in melds of 3 to 7, and the 15th on its own, on a rack of 14 columns
+    const ways: number[][] = [];
+    const split = (left: number, most: number, so: number[]) => {
+      if (left === 0) ways.push(so);
+      for (let n = Math.min(left, most); n >= 3; n--) split(left - n, n, [...so, n]);
+    };
+    split(14, 7, []);
+    expect(ways).toContainEqual([4, 4, 3, 3]);
+    for (const way of ways) {
+      let next = 1;
+      const groups = [...way, 1].map((n) => Array.from({ length: n }, () => next++));
+      // laid out one after the other, on to the second row when the first is full
+      const layout: Layout = new Array<number | null>(28).fill(null);
+      let at = 0;
+      for (const g of groups) {
+        if (at < 14 && at + g.length > 14) at = 14;
+        g.forEach((t, i) => (layout[at + i] = t));
+        at += g.length + 1;
+      }
+      const narrow = resizeLayout(layout, COLS);
+      expect(sameGroups(layoutGroups(narrow), groups)).toBe(true);
+    }
+  });
+
+  it('cuts a run longer than a row in the middle, so both halves are still runs', () => {
+    const wide = rack('1 2 3 4 5 6 7 8 9 10 11', '12 13 14', 14);
+    expect(resizeLayout(wide, COLS)).toEqual(rack('1 2 3 4 5 6', '7 8 9 10 11 . 12 13 14'));
+  });
+
+  it('without room for every gap, puts the loose tiles side by side first and leaves the groups whole', () => {
+    // three groups of three and six loose tiles: 15 tiles in nine groups need 22 slots, there are 20
+    const wide = rack('1 2 3 . 4 5 6 . 7 8 9 . 10', '11 . 12 . 13 . 14 . 15', 14);
+    const groups = layoutGroups(resizeLayout(wide, COLS));
+    for (const meld of [
+      [1, 2, 3],
+      [4, 5, 6],
+      [7, 8, 9],
+    ]) {
+      expect(groups).toContainEqual(meld);
+    }
+    expect(groups.flat().sort((a, b) => a - b)).toEqual(Array.from({ length: 15 }, (_, i) => i + 1));
   });
 
   it('as a last resort fills the slots in order, and never loses a tile', () => {
     const tiles = Array.from({ length: 15 }, (_, i) => i + 1);
     const wide = rack(tiles.join(' '), '', 18);
-    const narrow = resizeLayout(wide, 12);
-    expect(narrow.filter((t) => t !== null)).toEqual(tiles);
+    const narrow = resizeLayout(wide, 8);
+    expect(narrow.filter((t) => t !== null).sort((a, b) => a - b)).toEqual(tiles);
     expect(() => resizeLayout(wide, 5)).toThrow();
   });
 });

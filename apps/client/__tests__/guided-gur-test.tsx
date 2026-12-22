@@ -35,10 +35,9 @@ describe("Gur's guided first game", () => {
     expect(groups).toEqual([
       'yellow 3 yellow 4 yellow 5 black 10 yellow 7',
       'red 11 blue 11 yellow 11',
-      'blue 1',
       'red 5 red 6 red 7',
       'blue 6 blue 7',
-      'black 2',
+      'blue 1 black 2',
     ]);
   });
 
@@ -111,7 +110,7 @@ describe('the guided game on screen', () => {
   it('the coach counts the steps, explains, and Skip ends it for good', async () => {
     const { router } = jest.requireMock('expo-router') as { router: { replace: jest.Mock } };
     await render(<GurLearn />);
-    expect(screen.getByTestId('coach')).toHaveTextContent(/1 of 8.*Welcome to Gur!/);
+    expect(screen.getByTestId('coach')).toHaveTextContent(/Welcome to Gur!.*1 of 8/);
     await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByTestId('coach-text')).toHaveTextContent(/Tiles side by side on your rack make a group/);
     await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
@@ -131,7 +130,7 @@ describe('the guided game on screen', () => {
   it('in Albanian', async () => {
     setLanguage('sq');
     await render(<GurLearn />);
-    expect(screen.getByTestId('coach')).toHaveTextContent(/1 nga 8.*Mirë se erdhe në Gur!/);
+    expect(screen.getByTestId('coach')).toHaveTextContent(/Mirë se erdhe në Gur!.*1 nga 8/);
     expect(screen.getByRole('button', { name: 'Vazhdo' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Kalo lojën me udhëzime' })).toBeOnTheScreen();
   });

@@ -480,6 +480,7 @@ export const sq: Strings = {
       `${name}, ${tiles} gurë, ${points} pikë${now ? ', po luan tani' : ''}`,
     seatShort: (tiles: number, points: number) => `${tiles} · ${points} pikë`,
     seatLong: (tiles: number, points: number) => `${tiles} gurë · ${points} pikë`,
+    seatPoints: (points: number) => `${points} pikë`,
     inTheMiddle: ' gurë në mes',
     emptySlot: (n: number) => `Vend bosh ${n}`,
     middle: (count: number) => `Merr nga mesi, kanë mbetur ${count} gurë`,

@@ -72,6 +72,8 @@ export type TableModel = {
 
 /** How far outside the middle a tile let go still counts as laid on it, in points: a finger is not a pin. */
 export const MIDDLE_REACH = 24;
+/** On a low table the middle is close to the rack: a tile thrown up off the rack must not count as laid on it. */
+export const MIDDLE_REACH_LOW = 8;
 
 /** Whether a point lies in a box, or no further than `reach` outside it. */
 export function within(

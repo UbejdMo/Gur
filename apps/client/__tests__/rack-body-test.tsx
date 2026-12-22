@@ -81,18 +81,18 @@ describe('the rack', () => {
     expect(crestRise('nothing we know', 50)).toBe(0);
   });
 
-  it("Kosovo's and Albania's flags lie on the right, over both rows; other racks have none", async () => {
+  it("Kosovo's and Albania's emblems are marked in the wood on the right, over both rows; other racks have none", async () => {
     for (const design of themeIds) {
       const { unmount } = await render(<RackPicture design={design} width={360} cols={12} ends={20} rows={rows} />);
-      const flagged = design === 'kosovoDiamond' || design === 'eagleDiamond';
-      expect(Boolean(screen.queryByTestId('rack-flag'))).toBe(flagged);
-      if (flagged) {
-        const flag = style(screen.getByTestId('rack-flag'));
+      const marked = design === 'kosovoDiamond' || design === 'eagleDiamond';
+      expect(Boolean(screen.queryByTestId('rack-mark'))).toBe(marked);
+      if (marked) {
+        const mark = style(screen.getByTestId('rack-mark'));
         const s = rackSizes(style(screen.getAllByTestId('tile')[0]!).height as number);
-        expect(360 - (flag.right as number) - (flag.width as number)).toBeGreaterThan(180); // the right half
-        expect(flag.top as number).toBeGreaterThanOrEqual(s.rim);
-        expect((flag.top as number) + (flag.height as number)).toBeLessThanOrEqual(s.height - s.front + 1);
-        expect((flag.top as number) + (flag.height as number)).toBeGreaterThan(s.rim + s.stride);
+        expect(360 - (mark.right as number) - (mark.width as number)).toBeGreaterThan(180); // the right half
+        expect(mark.top as number).toBeGreaterThanOrEqual(s.rim);
+        expect((mark.top as number) + (mark.height as number)).toBeLessThanOrEqual(s.height - s.front + 1);
+        expect((mark.top as number) + (mark.height as number)).toBeGreaterThan(s.rim + s.stride);
       }
       await unmount();
     }

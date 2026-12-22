@@ -7,8 +7,9 @@ Everything is drawn once here, with its light on it, and the app only lays the p
                       wall and the front shelf. The bands are in tile heights (BANDS), the same as in
                       src/components/RackBody.tsx; the app stretches the picture to the rack.
   cut-<design>-*.webp the lines cut into a row's wall: a strip that repeats along it.
-  flag-*.webp         Kosovo's and Albania's flags painted on the wood, over both rows. The map, the
-                      stars and the eagle are the supplied flags' own paths (src/cosmetics/flagPaths.ts).
+  mark-*.webp         Kosovo's map and six stars, and Albania's eagle, cut into the wood over both rows:
+                      no colour of their own, only the wood's, a little darker. They are the supplied
+                      flags' own paths (src/cosmetics/flagPaths.ts).
   post-<design>.webp  a rack's side, as tall as the rack (the other side is its mirror image).
   crest-<design>.webp what stands on the middle of a rack's top edge.
   emblem-*.webp       what lies in the middle of a premium table.
@@ -58,6 +59,7 @@ def ramp(v, stops):
 
 
 WALNUT = [(0, '#1E0F06'), (0.25, '#3A2011'), (0.5, '#5E3A20'), (0.72, '#7D5231'), (1, '#A67548')]
+CHESTNUT = [(0, '#2E170A'), (0.25, '#57321A'), (0.5, '#83522D'), (0.72, '#A16D40'), (1, '#C08E5E')]
 ROSEWOOD = [(0, '#1C0B07'), (0.25, '#371810'), (0.5, '#5A2C1C'), (0.72, '#7A4029'), (1, '#A5633F')]
 EBONY = [(0, '#040303'), (0.25, '#100E0D'), (0.5, '#1E1B19'), (0.72, '#2E2926'), (1, '#4A423C')]
 CHARRED = [(0, '#050404'), (0.25, '#15100E'), (0.5, '#2A201B'), (0.72, '#3C2C24'), (1, '#5C4032')]
@@ -238,10 +240,11 @@ def lit(rgb, f):
 
 def rack(stops, seed, w=1440, h=400, gain=1.0, polish=0.0, inlay=None):
     """A rack's body. A black wood needs less shade (`gain`) and more shine on its shelves (`polish`) for the
-    two rows to stand apart; `inlay` is a line of metal let into the edge of each shelf."""
+    two rows to stand apart, and one with marks in it a little less shade for them to show; `inlay` is a
+    line of metal let into the edge of each shelf."""
     base = wood(seed, w, h, stops)
     f = np.repeat(light_down(h)[:, None], w, 1)
-    f = np.where(f < 1, 1 - (1 - f) / gain, f)  # a black wood needs less shade
+    f = np.where(f < 1, 1 - (1 - f) / gain, f)
     # the shelves' polish is not even, and it is darker towards the sides
     rng = np.random.default_rng(seed + 1)
     f = np.where(f > 1, 1 + (f - 1) * (1 + 0.16 * noise(rng, h, w, 6, 90)), f)
@@ -361,7 +364,7 @@ def strip(svg, long, seed, fill, h=168, ss=3):
     return shrink(rgb, a * (1 - g) + g, ss)
 
 
-# ---------- the flags ----------
+# ---------- the flags' emblems, marked in the wood ----------
 
 EAGLE = re.search(r"EAGLE_HALF =\s*'([^']+)'", FLAGS).group(1)
 MAP = re.search(r"KOSOVO_MAP =\s*'([^']+)'", FLAGS).group(1)
@@ -369,45 +372,40 @@ STARS = re.findall(r"'([^']+)'", re.search(r'KOSOVO_STARS = \[(.*?)\]', FLAGS, r
 assert len(STARS) == 6, "Kosovo's flag has six stars"
 EAGLE_SVG = f'<path d="{EAGLE}"/><path d="{EAGLE}" transform="matrix(-1,0,0,1,700,0)"/>'
 
-# Where a flag lies on the rack, in tile heights from its top (RackBody.tsx has the same).
-FLAG_TOP, FLAG_HIGH = 0.27, 2.30
+# How big a mark's picture is on the rack, in tile heights (RackBody.tsx has the same height).
+MARK_HIGH, MARK_WIDE = 2.32, 2.10
 
 
-def flag(kind, seed, w=462, ss=2):
-    """A flag painted on the rack over both rows, its emblem cut in; lit as the wood under it."""
-    vw, vh = (840, 600) if kind == 'kosovo' else (700, 500)
-    W, Hh = w * ss, int(round(w * vh / vw)) * ss
-    rng = np.random.default_rng(seed)
-    f = np.ones((Hh, W), np.float32)
-    f[: 3 * ss] = f[-3 * ss :] = 0
-    f[:, : 3 * ss] = f[:, -3 * ss :] = 0
-    f = gf(by_hand(f, seed, 0.9 * ss), 0.7 * ss)  # a brush's edge, not a ruler's
-    if kind == 'kosovo':
-        field = '#2450B4'
-        parts = ((shape(MAP), '#E0B045', 0.85), (''.join(shape(d) for d in STARS), '#FFFFFF', 0.40))
-    else:
-        field = '#C8111C'
-        parts = ((EAGLE_SVG, '#0B0808', 0.85),)
-    grain = wood(seed + 60, W, Hh, WALNUT, rings=6)
-    lum = grain.mean(-1, keepdims=True)
-    lum = lum / lum.mean()
-    H = noise(rng, Hh, W, 1.2 * ss, 26 * ss) * 0.15 * ss
-    paint = C(field) * (0.76 + 0.24 * lum)
-    emblem = np.zeros((Hh, W), np.float32)
-    for svg, col, slope in parts:
-        m = mask(svg, vw, vh, W, Hh)
-        emblem = np.maximum(emblem, m)
-        H = H - np.minimum(edt(m > 0.5) * slope, 3.0 * ss)  # sloping sides, a flat floor
-        paint = paint * (1 - m[..., None]) + C(col) * (0.84 + 0.16 * lum) * m[..., None]
-    G, light, _ = normals(H, 0.8, LIGHT)
-    s = light / LIGHT[2] * np.clip(1 - 0.09 * np.clip(gf(H, 2 * ss) - H, 0, 6 * ss) / ss, 0.6, 1)
-    # rubbed by tiles and hands: a little wood shows through the field, never through the emblem
-    rub = noise(rng, Hh, W, 2.2 * ss, 9 * ss) * 0.5 + noise(rng, Hh, W, 0.8 * ss, 14 * ss) * 0.5 - 2.0
-    rub = (np.clip(rub, 0, 1) * (1 - gf(emblem, 2 * ss)) * 0.55)[..., None]
-    paint = paint * (1 - rub) + grain * rub
-    down = light_down(Hh, FLAG_TOP, FLAG_TOP + FLAG_HIGH)
-    down = np.where(down < 1, down * 0.62 + 0.42, 1 + (down - 1) * 0.36)  # paint is lighter than old wood
-    return shrink(lit(paint, s * down[:, None]), f * 0.98, ss)
+def mark(svg, vw, vh, fill, seed, h=430, ss=3):
+    """An emblem cut into the wood over both rows by a steady hand: sloping sides, a floor with the
+    gouge's strokes on it, the knife's line darkest. Light and shade only, so the wood's own colour and
+    grain show through, a little darker. `fill` is how much of the picture's height the emblem takes."""
+    w = int(round(h * MARK_WIDE / MARK_HIGH))
+    W, Hh = w * ss, h * ss
+    big = mask(svg, vw, vh, vw * 2, vh * 2) > 0.5
+    ys, xs = np.nonzero(big)
+    x0, x1, y0, y1 = xs.min() / 2, xs.max() / 2, ys.min() / 2, ys.max() / 2
+    k = fill * h / (y1 - y0)
+    at = f'translate({(w - (x1 - x0) * k) / 2},{(h - fill * h) / 2}) scale({k}) translate({-x0},{-y0})'
+    m = by_hand(mask(f'<g transform="{at}">{svg}</g>', w, h, W, Hh), seed, Hh * 0.0026)
+    u = h * ss / 430  # a unit: about a third of a point on a phone
+    rng = np.random.default_rng(seed + 5)
+    d = edt(m > 0.5) / u
+    floor = np.clip((d - 5) / 3, 0, 1)
+    strokes = noise(rng, Hh, W, 2.2 * u, 26 * u) * floor
+    _, light, _ = normals(-np.minimum(d, 5) * u + strokes * 0.15 * u, 0.9 * u, LIGHT)
+    s = light / LIGHT[2]
+    cover = np.clip(gf(m, 0.6 * u) * 1.5 - 0.25, 0, 1)
+    knife = np.exp(-np.maximum(d - 0.5, 0) / 3.2) * (m > 0.5)
+    dark = cover * np.clip(0.54 + 0.25 * knife + 0.025 * strokes, 0, 0.95)
+    dark = 1 - (1 - dark) * (1 - np.clip((1 - s) * 0.80, 0, 0.85) * cover)
+    glow = np.clip((s - 1) * 1.15, 0, 0.50) * cover
+    a = dark * (1 - glow) + glow
+    rgb = (C('#160A03') * (dark * (1 - glow))[..., None] + C('#DDA56B') * glow[..., None]) / np.maximum(a, 1e-4)[..., None]
+    # the wood's edge catches the light where it begins again under the cut
+    lip = np.clip(np.roll(gf(m, 0.8 * u), int(round(2 * u)), 0) - gf(m, 0.8 * u), 0, 1) * 0.50
+    rgb = np.where((lip > a)[..., None], C('#FFDDAE'), rgb)
+    return shrink(rgb, np.maximum(a, lip), ss)
 
 
 # ---------- the sides ----------
@@ -801,6 +799,7 @@ def phoenix(px=600):
 
 WOODS = {
     'walnut': lambda: rack(WALNUT, 11),
+    'chestnut': lambda: rack(CHESTNUT, 11, gain=1.25),
     'ebony': lambda: rack(EBONY, 25, gain=1.7, polish=0.10, inlay=GOLD),
     'rosewood': lambda: rack(ROSEWOOD, 77, inlay=GOLD),
     'charred': lambda: rack(CHARRED, 39, gain=1.7, polish=0.08, inlay=COPPER),
@@ -808,8 +807,8 @@ WOODS = {
 PICTURES = {
     **{f'rack-{n}': f for n, f in WOODS.items()},
     **{f'cut-{d}-{at}': (lambda c=c, i=i: strip(c[i][1], c[i][0], 50 + i, c[2])) for d, c in CUTS.items() for i, at in enumerate(('back', 'front'))},
-    'flag-kosovo': lambda: flag('kosovo', 1),
-    'flag-eagle': lambda: flag('eagle', 2),
+    'mark-kosovo': lambda: mark(shape(MAP) + ''.join(shape(d) for d in STARS), 840, 600, 0.80, 3),
+    'mark-eagle': lambda: mark(EAGLE_SVG, 700, 500, 0.965, 4),
     **{f'post-{d}': f for d, f in POSTS.items()},
     **{f'crest-{d}': f for d, f in CRESTS.items()},
     'emblem-horseman': horseman,
@@ -817,7 +816,7 @@ PICTURES = {
     'emblem-clover': lucky,
     'emblem-phoenix': phoenix,
 }
-QUALITY = {'rack': 88, 'cut': 82, 'flag': 88, 'post': 88, 'crest': 88, 'emblem': 86}
+QUALITY = {'rack': 88, 'cut': 82, 'mark': 84, 'post': 88, 'crest': 88, 'emblem': 86}
 
 if __name__ == '__main__':
     out = Path(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].startswith('/') else HERE

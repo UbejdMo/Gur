@@ -14,7 +14,7 @@ import { colors } from '@/theme';
 import { useT } from '@/i18n';
 
 /** How wide the rack's sides are when nothing else is asked for: an upright phone's. */
-export const RACK_ENDS = 20;
+export const RACK_ENDS = 16;
 
 type Props = {
   /** The rack's design (yours); Classic if left out. */
@@ -96,7 +96,7 @@ export function Rack({
   const slot = Math.max(14, Math.min(Math.floor(avail / cols), Math.ceil(ideal * 1.15)));
   // Any width left over goes to the two sides.
   const side = ends + Math.max(0, Math.floor((avail - cols * slot) / 2));
-  const tileW = slot - 2;
+  const tileW = slot - 1;
   const tileH = Math.round(tileW * 1.4);
   const sizes = rackSizes(tileH);
   // The light under a meld lies on the shelf.

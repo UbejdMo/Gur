@@ -1,8 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet, Text, View } from 'react-native';
+import { tileId } from '@gur/engine';
 import { DepthBox } from '@/components/DepthBox';
 import { Popover } from '@/components/Popover';
 import { SomethingWentWrong } from '@/components/SomethingWentWrong';
+import { Tile } from '@/components/Tile';
 import { Card } from '@/pishpirik/Card';
 import { setLanguage } from '@/i18n';
 import { c } from '../test-utils/pishpirik';
@@ -51,6 +53,13 @@ describe('on a phone', () => {
     );
     const [modal] = find(screen.toJSON() as never, 'Modal');
     expect(modal?.props.supportedOrientations).toEqual(expect.arrayContaining(['portrait', 'landscape']));
+  });
+
+  it("a tile's number keeps its size on a phone set to larger text, or 13 would no longer fit on it", async () => {
+    await render(<Tile id={tileId('red', 13)} width={34} />);
+    const number = screen.getByText('13');
+    expect(number.props.allowFontScaling).toBe(false);
+    expect(number.props.numberOfLines).toBe(1);
   });
 
   it('a 10 keeps its two digits on one line in the corner, with more room than one letter', async () => {

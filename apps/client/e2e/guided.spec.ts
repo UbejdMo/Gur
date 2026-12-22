@@ -13,6 +13,18 @@ async function drag(page: Page, from: Locator, to: { x: number; y: number }) {
   await page.mouse.up();
 }
 
+/** The coach never hides what its step asks for: the middle, the tiles in front of you, and your rack. */
+async function clearOfTable(page: Page) {
+  const coach = (await page.getByTestId('coach').boundingBox())!;
+  const mine = page.getByTestId('discards').last();
+  for (const part of [page.getByTestId('middle'), mine, page.getByTestId('rack')]) {
+    const box = (await part.boundingBox())!;
+    const across = Math.min(coach.x + coach.width, box.x + box.width) - Math.max(coach.x, box.x);
+    const down = Math.min(coach.y + coach.height, box.y + box.height) - Math.max(coach.y, box.y);
+    expect(across <= 1 || down <= 1, `the coach lies over ${await part.getAttribute('data-testid')}`).toBe(true);
+  }
+}
+
 test('a newcomer is offered the guided game; Skip puts the offer away for good', async ({ browser }, info) => {
   const context = await browser.newContext({ ...info.project.use, storageState: undefined });
   const page = await context.newPage();
@@ -37,12 +49,13 @@ test('the guided game: the coach leads from the first words to closing the round
   await expect(coach).toContainText('1 of 8');
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Next' }).click();
   await expect(coach).toContainText('drag the blue 1 up off your rack');
+  await clearOfTable(page);
 
   const tile = (name: string) => page.locator(`[data-testid="rack-tile"][aria-label="${name}"]`);
-  // Thrown away: let go above the rack at its left end, well away from the middle.
+  // Thrown away: let go above the rack at its right end, well away from the middle.
   const upOff = async (name: string) => {
     const rack = (await page.getByTestId('rack').boundingBox())!;
-    await drag(page, tile(name), { x: rack.x + 12, y: rack.y - 60 });
+    await drag(page, tile(name), { x: rack.x + rack.width - 12, y: rack.y - 60 });
   };
   // Laid on the middle: that is how a close is made.
   const onMiddle = async (name: string) => {
@@ -58,6 +71,7 @@ test('the guided game: the coach leads from the first words to closing the round
   await upOff('blue 1');
   await expect(page.getByTestId('rack-tile')).toHaveCount(14);
   await expect(coach).toContainText('draw a tile from the middle', { timeout: 10_000 });
+  await clearOfTable(page);
   await page.getByTestId('draw-middle').click();
   await expect(coach).toContainText('You drew the blue 8');
 
@@ -65,6 +79,7 @@ test('the guided game: the coach leads from the first words to closing the round
   const seven = (await tile('blue 7').boundingBox())!;
   await drag(page, tile('blue 8'), { x: seven.x + seven.width * 0.75, y: seven.y + seven.height / 2 });
   await expect(coach).toContainText('you can close');
+  await clearOfTable(page);
   await expect(page.getByTestId('close-here')).toBeVisible();
   // thrown anywhere but the middle it would only be discarded: the coach says where it goes
   await upOff('black 2');

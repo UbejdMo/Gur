@@ -484,6 +484,7 @@ export const en = {
       `${name}, ${tiles} tiles, ${points} points${now ? ', playing now' : ''}`,
     seatShort: (tiles: number, points: number) => `${tiles} · ${points} pts`,
     seatLong: (tiles: number, points: number) => `${tiles} tiles · ${points} pts`,
+    seatPoints: (points: number) => `${points} pts`,
     inTheMiddle: ' tiles in the middle',
     emptySlot: (n: number) => `Empty slot ${n}`,
     middle: (count: number) => `Draw from the middle, ${count} tiles left`,

@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react-native';
 import { handOf } from '@gur/engine';
 import { usePracticeGame } from '@/game/usePracticeGame';
 import { chooseClosingTile, closingTiles, initialState, practiceReducer } from '@/game/practiceReducer';
-import { colsOf, layoutGroups, sameGroups } from '@/game/rackLayout';
+import { MIN_COLS, colsOf, layoutGroups, sameGroups } from '@/game/rackLayout';
 import { MIDDLE_REACH, within } from '@/game/tableModel';
 import { ALMOST, FILLER, NEEDS_K13, READY, practiceGame, t } from '../test-utils/deal';
 
@@ -20,6 +20,9 @@ async function runBots(result: { current: ReturnType<typeof usePracticeGame> }) 
   }
 }
 
+/** The rack's last slot: the end of its bottom row. */
+const LAST = 2 * MIN_COLS - 1;
+
 describe('practiceReducer', () => {
   it('starts with 7 tiles on top, 7 below, and the drawn tile on its own', () => {
     const s = initialState(practiceGame());
@@ -29,9 +32,10 @@ describe('practiceReducer', () => {
 
   it('keeps the engine arrangement in step with the rack after every move', () => {
     let s = initialState(practiceGame());
-    s = practiceReducer(s, { type: 'drop', tile: t('Y7'), slot: 20 });
-    s = practiceReducer(s, { type: 'drop', tile: t('Y8'), slot: 21 });
-    s = practiceReducer(s, { type: 'drop', tile: t('Y9'), slot: 22 });
+    s = practiceReducer(s, { type: 'drop', tile: t('R9b'), slot: LAST });
+    s = practiceReducer(s, { type: 'drop', tile: t('Y9'), slot: 9 });
+    s = practiceReducer(s, { type: 'drop', tile: t('Y8'), slot: 8 });
+    s = practiceReducer(s, { type: 'drop', tile: t('Y7'), slot: 7 });
     expect(sameGroups(layoutGroups(s.layout), s.game.players[0]!.groups)).toBe(true);
     expect(s.game.players[0]!.groups).toContainEqual([t('Y7'), t('Y8'), t('Y9')]);
   });
@@ -68,14 +72,14 @@ describe('practiceReducer', () => {
 
     // Lay the melds out: 11s . Y7-Y10 on top, R3 R4 R5 . three 3s below, the spare tile far away.
     const moves: [string, number][] = [
-      ['Y4b', 23],
+      ['Y4b', LAST],
       ['Y10', 8],
       ['Y9', 7],
       ['Y8', 6],
       ['Y7', 5],
-      ['R3b', 19],
-      ['B3', 18],
-      ['K3', 17],
+      ['R3b', MIN_COLS + 7],
+      ['B3', MIN_COLS + 6],
+      ['K3', MIN_COLS + 5],
     ];
     for (const [tile, slot] of moves) s = practiceReducer(s, { type: 'drop', tile: t(tile), slot });
     expect(closingTiles(s.game)).toEqual([t('Y4b')]);
@@ -168,8 +172,8 @@ describe('practiceReducer', () => {
     expect(taken.game.round.discards.map((d) => d.tile)).not.toContain(offered);
 
     const top = s.game.round.middle[0]!;
-    const drawn = practiceReducer(s, { type: 'drawMiddle', at: { slot: 22, side: 'right' } });
-    expect(drawn.layout[22]).toBe(top);
+    const drawn = practiceReducer(s, { type: 'drawMiddle', at: { slot: LAST, side: 'right' } });
+    expect(drawn.layout[LAST]).toBe(top);
     // tapping instead puts the tile in a free slot of its own
     const tapped = practiceReducer(s, { type: 'drawMiddle' });
     expect(layoutGroups(tapped.layout)).toContainEqual([top]);
@@ -241,8 +245,8 @@ describe('usePracticeGame', () => {
   it('tap a tile, then tap a slot, to move it', async () => {
     const { result } = await setup();
     await act(async () => result.current.select(t('Y7')));
-    await act(async () => result.current.moveSelected(10));
-    expect(result.current.layout[10]).toBe(t('Y7'));
+    await act(async () => result.current.moveSelected(LAST));
+    expect(result.current.layout[LAST]).toBe(t('Y7'));
     expect(result.current.selected).toBeNull();
   });
 
@@ -310,12 +314,12 @@ describe('taking the indicator', () => {
     let s = yourDraw(NEEDS_K13);
     expect(s.game.round.current).toBe(0);
     // set the two 13s apart from the run, with room for the third beside them
-    s = practiceReducer(s, { type: 'drop', tile: t('Y13'), slot: 20 });
-    s = practiceReducer(s, { type: 'drop', tile: t('B13'), slot: 21 });
+    s = practiceReducer(s, { type: 'drop', tile: t('Y13'), slot: LAST - 2 });
+    s = practiceReducer(s, { type: 'drop', tile: t('B13'), slot: LAST - 1 });
     const middle = s.game.round.middle.length;
-    s = practiceReducer(s, { type: 'takeIndicator', at: { slot: 22, side: 'left' } });
+    s = practiceReducer(s, { type: 'takeIndicator', at: { slot: LAST, side: 'left' } });
     expect(s.message).toBeNull();
-    expect(s.layout[22]).toBe(t('K13'));
+    expect(s.layout[LAST]).toBe(t('K13'));
     expect(s.log).toBe('You took the indicator');
     expect(s.game.round).toMatchObject({ indicatorTakenBy: 0, phase: 'discard' });
     expect(s.game.round.middle).toHaveLength(middle);

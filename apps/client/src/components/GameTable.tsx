@@ -6,7 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tileId, turnSeconds } from '@gur/engine';
 import type { TileId } from '@gur/engine';
 import { DepthBox } from './DepthBox';
-import { DiscardRow } from './DiscardRow';
+import { COACH_LOW } from './Coach';
+import { DiscardRow, SeatBadge } from './DiscardRow';
 import { FullscreenButton } from './FullscreenButton';
 import { CloseIcon } from './icons';
 import { MiddlePile } from './MiddlePile';
@@ -16,12 +17,13 @@ import type { RackHandle } from './Rack';
 import { RACK_HIGH } from './RackBody';
 import { Tile } from './Tile';
 import { VibrateButton } from './VibrateButton';
-import { SIDEWAYS_RACK_COLS, discardRowWidth, feltLayout, sidewaysRack } from '@/game/feltLayout';
-import { MIDDLE_REACH, seatsAround, within } from '@/game/tableModel';
+import { SIDEWAYS_RACK_COLS, discardRowHeight, feltLayout, pileHeight, sidewaysRack } from '@/game/feltLayout';
+import type { RowBadge } from '@/game/feltLayout';
+import { MIDDLE_REACH, MIDDLE_REACH_LOW, seatsAround, within } from '@/game/tableModel';
 import { vibration } from '@/hooks/vibration';
 import { useTurnBuzz } from '@/hooks/useTurnBuzz';
 import type { TableModel } from '@/game/tableModel';
-import { brassButton, colors, leatherButton, leatherPanel, material, room, serif, shadow } from '@/theme';
+import { brassButton, colors, leatherButton, leatherPanel, material, room, serif, shadow, tableTextMax } from '@/theme';
 import { tileName, translateRefusal, useT } from '@/i18n';
 import { ThemeContext } from '@/cosmetics/themes';
 import { useShop } from '@/account';
@@ -41,6 +43,9 @@ type Props = {
   speech?: readonly ({ id: number; text: string } | null)[];
   /** The chat button (online games), next to the leave button. */
   chatButton?: ReactNode;
+  /** The coach of the guided game is over the felt's left side (see `Coach`): on a low table, where it
+      would lie on the tiles, everything on the felt keeps to its right. */
+  coached?: boolean;
 };
 
 /**
@@ -49,9 +54,10 @@ type Props = {
  * empty; with two, the other player sits across.
  *
  * Sideways, the felt is a table seen from above and takes the full width: the other players
- * sit at its left, far and right edges, the pile is in the centre, and your rack lies below
- * with your own panel, the status and the buttons at its two ends. Upright, the others are in
- * a line on top and everything is stacked.
+ * sit at its left, far and right edges, the pile is in the centre (on a very low table beside
+ * the two rows that fit), and your rack lies below with your own panel, the status and the
+ * buttons at its two ends. Upright, the others' panels are in a line on top, and on the felt
+ * their tiles lie round the pile as they sit.
  *
  * In front of each player lie the last six tiles left for them: the ones the player before
  * them discarded. So a tile you discard lands in front of the player on your right, and the
@@ -75,7 +81,7 @@ export function GameTable(props: Props) {
   );
 }
 
-function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, chatButton }: Props) {
+function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, chatButton, coached = false }: Props) {
   const t = useT();
   const { view, names } = p;
   const { round } = view;
@@ -95,6 +101,9 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
   const width = screen.width - insets.left - insets.right;
   const height = screen.height - insets.top - insets.bottom;
   const wide = width >= 560 && width > height;
+  const short = height < 560;
+  /** A wide table with little height: a phone held sideways. */
+  const low = wide && short;
   // While a tile from the table is in the air, the table is lifted above the rack so it stays in view.
   const [lifted, setLifted] = useState(false);
   const [feltSize, setFeltSize] = useState<{ width: number; height: number } | null>(null);
@@ -104,13 +113,14 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
   const { drawMiddle, takeDiscard, takeIndicator, dropUp: playUp } = p;
   // A tile dragged up off the rack: let go on the middle it closes, anywhere else it is thrown away.
   // The same function from render to render, as the rack's drag handling needs.
+  const reach = low ? MIDDLE_REACH_LOW : MIDDLE_REACH;
   const dropUp = useMemo(
     () => (tile: TileId, at: { x: number; y: number }) => {
       const middle = middleRef.current;
       if (!middle) return playUp(tile, false);
-      middle.measureInWindow((x, y, w, h) => playUp(tile, within(at, { x, y, w, h }, MIDDLE_REACH)));
+      middle.measureInWindow((x, y, w, h) => playUp(tile, within(at, { x, y, w, h }, reach)));
     },
-    [playUp],
+    [playUp, reach],
   );
   // A tile let go over the rack lands on that slot; let go anywhere else, it goes back.
   const dropOnRack = useMemo(
@@ -136,24 +146,34 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
               ? t.table.dragToDiscard
               : t.table.discardOrMove;
 
-  const short = height < 560;
   // A phone held sideways: 300 to 400 points of height (less inside a browser, where the
   // address bar takes its share), so everything around the rack is squeezed to the minimum.
   const tight = wide && height < 420;
+  // An upright phone with little height to spare (inside a browser, say): what is not a tile is made
+  // lower, so the tiles on the table are as easy to read as on a tall one.
+  const snug = !wide && height < 700;
 
-  // Sizes come from the screen: sideways the rack gets about 42% of the height, and its tiles are as
-  // big as that allows (a rack is RACK_HIGH tiles high, a tile 1.4 times as tall as wide and 2 points
-  // narrower than its slot); the felt shows smaller tiles.
-  const rackMaxSlot = Math.max(24, Math.min(64, Math.floor((height * (wide ? 0.42 : 0.3)) / (1.4 * RACK_HIGH)) + 2));
-  const feltTile = wide ? Math.max(tight ? 18 : 22, Math.min(44, Math.floor(height / 18))) : 24;
+  // The tiles come first: they are what a player looks at, and their colours must be plain on the
+  // smallest phone. Sideways the rack gets up to 47% of the height and its tiles are as big as that
+  // allows (a rack is RACK_HIGH tiles high, a tile 1.4 times as tall as wide and a point narrower than
+  // its slot); upright they are as big as the width allows. The felt's own tiles are a little smaller.
+  const rackShare = tight ? 0.47 : short ? 0.44 : wide ? 0.42 : 0.3;
+  const rackMaxSlot = Math.max(24, Math.min(64, Math.floor((height * rackShare) / (1.4 * RACK_HIGH)) + 1));
+  const feltTile = Math.floor(
+    tight
+      ? Math.max(22, height / 13)
+      : wide
+        ? Math.max(22, Math.min(44, height / (short ? 15 : 18)))
+        : Math.max(24, Math.min(44, width / 13, height / 22)),
+  );
 
   // Sideways, the rack is only as wide as a hand needs; what is left at its two ends holds
   // your panel with the status, and the joker with the buttons.
   const pad = tight ? 6 : short ? 8 : 16;
   const contentWidth = Math.min(width, 1280) - pad * 2;
-  const sideMin = tight ? 118 : short ? 140 : 190;
+  const sideMin = tight ? 126 : short ? 140 : 190;
   const sideGap = tight ? 4 : 8;
-  const rackEnds = tight ? 22 : short ? 26 : wide ? 40 : width > 560 ? 30 : RACK_ENDS;
+  const rackEnds = tight ? 22 : short ? 26 : wide ? 40 : width > 560 ? 24 : RACK_ENDS;
   const sideways = sidewaysRack(contentWidth - 2 * (sideMin + sideGap), rackMaxSlot, rackEnds);
 
   const panel = (seat: number | null, compact = false, fit = false) =>
@@ -172,11 +192,13 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
         totalSeconds={turnSeconds(view)}
         compact={compact}
         fit={fit}
-        small={wide && !short}
-        tiny={wide && short}
+        small={(wide && !short) || (snug && seat === YOU)}
+        tiny={low}
+        slim={snug && seat !== YOU}
         speech={speech?.[seat] ?? null}
-        // Players along the top of the screen get theirs below, so it stays on screen.
-        speechBelow={seat !== YOU && (!wide || seat === around.across)}
+        // Players near the top of the screen get theirs below, so it stays on screen; on a low table that is everybody.
+        speechBelow={seat !== YOU && (!wide || low || seat === around.across)}
+        speechAlign={seat === around.right ? 'right' : seat === around.across && !wide ? 'middle' : 'left'}
         look={p.looks?.[seat] ?? null}
         // A tap on a player opens their card: stats, and a friend request for a signed-in player.
         onPress={
@@ -191,18 +213,26 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
   // rounded corners.
   const rail = tight ? 6 : short ? 9 : wide ? 16 : 10;
   const radius = tight ? 34 : short ? 54 : wide ? 120 : 40;
-  const feltPadX = tight ? 14 : short ? 22 : wide ? 44 : 12;
-  const feltPadY = tight ? 4 : short ? 8 : wide ? 14 : 12;
+  const feltPadX = tight ? 14 : short ? 22 : wide ? 44 : 8;
+  const feltPadY = tight ? 4 : short ? 8 : wide ? 14 : snug ? 8 : 10;
   const frame = 2 * (rail + 3);
-  const feltW = (feltSize?.width ?? (wide ? contentWidth - frame : width - 20 - frame)) - 2 * feltPadX;
+  // What the coach of the guided game takes from a low felt's left side.
+  const kept = coached && low ? COACH_LOW.left + screen.width * COACH_LOW.share + 8 - (pad + frame / 2 + feltPadX) : 0;
+  const feltW = (feltSize?.width ?? (wide ? contentWidth - frame : width - 20 - frame)) - 2 * feltPadX - kept;
   const feltH = (feltSize?.height ?? (wide ? height * 0.45 - frame : 330 - frame)) - 2 * feltPadY;
+  const panelHeight = short ? 34 : 50;
   const sizes = feltLayout(feltW, feltH, feltTile, {
     wide,
     dense: tight,
     panelWidth: short ? 128 : 154,
-    panelHeight: short ? 34 : 50,
-    maxDiscard: Math.min(34, Math.round(feltTile * 1.4)),
+    panelHeight,
+    maxDiscard: wide ? 36 : Math.round(feltTile * 1.27),
+    seats: view.players.length,
   });
+
+  // On a low table your badge is level with your row, or lower where the pile over it comes down that far.
+  const pileEnds = (around.across === null ? 0 : panelHeight + 6) + pileHeight(feltTile, tight);
+  const badgeTop = Math.min(feltH - 20, Math.max(pileEnds, feltH - (discardRowHeight(sizes.discardTile) + 20) / 2));
 
   const pile = (
     <MiddlePile
@@ -218,6 +248,7 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
       tileWidth={feltTile}
       maxStacks={sizes.stacks}
       dense={tight}
+      narrow={!wide && view.players.length > 2}
       closeHere={p.canClose}
       ref={middleRef}
     />
@@ -225,7 +256,7 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
 
   // A discard is left for the next player, so it lies in front of them, not of whoever discarded it.
   const seats = view.players.length;
-  const leftFor = (seat: number | null, badge: 'full' | 'compact' | 'none' = 'full') =>
+  const leftFor = (seat: number | null, badge: RowBadge = 'full', side?: 'left' | 'right') =>
     seat === null ? null : (
       <DiscardRow
         key={seat}
@@ -238,13 +269,14 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
         joker={round.joker}
         tileWidth={sizes.discardTile}
         badge={badge}
+        cols={side && sizes.sideCols}
+        badgeAt={side}
+        clear={hasEmblem(loadout.table)}
         onTake={takeDiscard}
         onDropAt={dropOnRack.discard}
         onDragChange={setLifted}
       />
     );
-  // An empty seat at the side still takes its width, so the pile stays in the middle of the table.
-  const emptySide = <View style={{ width: discardRowWidth(sizes.discardTile, 'none') }} />;
 
   const onFeltLayout = (e: LayoutChangeEvent) => {
     const { width: w, height: h } = e.nativeEvent.layout;
@@ -283,7 +315,14 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
       </View>
     </DepthBox>
   );
-  const feltShape = { borderRadius: radius - rail, paddingHorizontal: feltPadX, paddingVertical: feltPadY };
+  const feltShape = {
+    borderRadius: radius - rail,
+    paddingLeft: feltPadX + kept,
+    paddingRight: feltPadX,
+    paddingVertical: feltPadY,
+  };
+  // Somebody's part of the felt comes to the front with what they say, over the tiles beside it.
+  const talking = (seat: number | null) => (seat !== null && speech?.[seat] ? styles.talking : null);
 
   const felt = wide ? (
     // A table seen from above: left, across and right sit at its edges with their tiles in
@@ -300,38 +339,42 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
         emblem={Math.min(300, (feltSize?.height ?? 200) * 0.78)}
       />
       {!hasEmblem(loadout.table) && <Markings wide label={!short} />}
-      {around.left === null ? (
-        emptySide
-      ) : (
-        <View style={styles.feltSide}>
+      {around.left !== null && (
+        <View style={[styles.feltSide, talking(around.left)]}>
           {panel(around.left)}
-          {leftFor(around.left, 'none')}
+          {leftFor(around.left, 'none', 'left')}
         </View>
       )}
-      <View style={styles.feltCentre}>
-        <View style={styles.feltAcross}>
-          {panel(around.across)}
-          {leftFor(around.across, 'none')}
-        </View>
-        {sizes.arrangement === 'crossFlat' ? (
-          // On a low table your tiles lie beside the pile: both things you can draw from, together.
-          <View style={styles.feltAcross}>
+      {sizes.arrangement === 'crossFlat' ? (
+        // A low table has the height for two rows: the one across over yours. The pile is beside them,
+        // high up under the panel of the player across, clear of the tiles thrown up off the rack.
+        <View style={styles.feltFlat}>
+          <View style={[styles.feltFlatPile, talking(around.across)]}>
+            {panel(around.across)}
             {pile}
-            {leftFor(YOU)}
+            <View style={[styles.feltFlatYou, { top: badgeTop }]} pointerEvents="none">
+              <SeatBadge name={names[YOU]!} seat={YOU} you />
+            </View>
           </View>
-        ) : (
-          <>
-            {pile}
-            {leftFor(YOU)}
-          </>
-        )}
-      </View>
-      {around.right === null ? (
-        emptySide
+          <View style={styles.feltFlatRows}>
+            {leftFor(around.across, 'none') ?? <View />}
+            {leftFor(YOU, 'none')}
+          </View>
+        </View>
       ) : (
-        <View style={styles.feltSide}>
+        <View style={styles.feltCentre}>
+          <View style={[styles.feltAcross, talking(around.across)]}>
+            {panel(around.across)}
+            {leftFor(around.across, 'none')}
+          </View>
+          {pile}
+          {leftFor(YOU)}
+        </View>
+      )}
+      {around.right !== null && (
+        <View style={[styles.feltSide, talking(around.right)]}>
           {panel(around.right)}
-          {leftFor(around.right, 'none')}
+          {leftFor(around.right, 'none', 'right')}
         </View>
       )}
     </View>
@@ -347,35 +390,47 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
         size={Math.min(140, (feltSize?.width ?? 200) * 0.45)}
         emblem={Math.min(300, (feltSize?.width ?? 200) * 0.66, (feltSize?.height ?? 300) * 0.6)}
       />
-      {!hasEmblem(loadout.table) && <Markings wide={false} label />}
-      <View style={sizes.arrangement === 'grid' ? styles.feltLine : styles.feltStack}>
-        {leftFor(around.across, sizes.arrangement === 'grid' ? 'compact' : 'full')}
-        {leftFor(around.right, sizes.arrangement === 'grid' ? 'compact' : 'full')}
+      {!hasEmblem(loadout.table) && <Markings wide={false} label={false} />}
+      {/* As the players sit: across on top, left and right beside the pile, you at the bottom. */}
+      {leftFor(around.across) ?? <View />}
+      <View style={styles.feltBeside}>
+        {leftFor(around.left, 'full', 'left')}
+        <View style={styles.feltMiddle}>{pile}</View>
+        {leftFor(around.right, 'full', 'right')}
       </View>
-      {pile}
-      <View style={sizes.arrangement === 'grid' ? styles.feltLine : styles.feltStack}>
-        {leftFor(around.left, sizes.arrangement === 'grid' ? 'compact' : 'full')}
-        {leftFor(YOU, sizes.arrangement === 'grid' ? 'compact' : 'full')}
-      </View>
+      {leftFor(YOU)}
     </View>
   );
 
   const statusPanel = (
-    <View style={[styles.statusPanel, wide && styles.statusPanelSide, tight && styles.statusPanelTight]}>
+    <View
+      style={[
+        styles.statusPanel,
+        wide ? styles.statusPanelSide : styles.statusPanelLine,
+        tight && styles.statusPanelTight,
+        snug && styles.statusPanelSnug,
+      ]}
+    >
       {p.log && (
-        <Text style={[styles.log, tight && styles.logTight]} numberOfLines={tight ? 3 : 2} testID="log">
+        <Text
+          style={[styles.log, tight && styles.logTight]}
+          numberOfLines={2}
+          maxFontSizeMultiplier={tableTextMax}
+          testID="log"
+        >
           {p.log}
         </Text>
       )}
       <Text
         style={[styles.status, tight && styles.statusTight, p.canClose && styles.statusClose]}
+        maxFontSizeMultiplier={tableTextMax}
         testID="status"
         accessibilityLiveRegion="polite"
       >
         {status}
       </Text>
       {p.message && (
-        <Text style={styles.message} testID="message">
+        <Text style={styles.message} maxFontSizeMultiplier={tableTextMax} testID="message">
           {translateRefusal(p.message)}
         </Text>
       )}
@@ -390,7 +445,9 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
         onPress={() => p.canDiscard && p.discard()}
         style={[styles.button, wide && styles.buttonSide, !p.canDiscard && styles.dim]}
       >
-        <Text style={[styles.buttonText, !p.canDiscard && styles.dimText]}>{t.table.discard}</Text>
+        <Text style={[styles.buttonText, !p.canDiscard && styles.dimText]} maxFontSizeMultiplier={tableTextMax}>
+          {t.table.discard}
+        </Text>
       </Pressable>
       {/* Close only appears once the rack shows a closing hand: every tile connected, one to spare. */}
       {p.canClose && (
@@ -399,17 +456,21 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
           onPress={() => p.close()}
           style={[styles.button, wide && styles.buttonSide, styles.closeButton]}
         >
-          <Text style={styles.buttonText}>{t.table.close}</Text>
+          <Text style={styles.buttonText} maxFontSizeMultiplier={tableTextMax}>
+            {t.table.close}
+          </Text>
         </Pressable>
       )}
       <View
-        style={[styles.jokerBox, tight && styles.jokerBoxTight]}
+        style={[styles.jokerBox, tight && styles.jokerBoxTight, snug && styles.jokerBoxSnug]}
         accessibilityLabel={t.table.jokerIs(tileName(tileId(round.joker.color, round.joker.number), t))}
       >
-        <Text style={styles.jokerLabel}>{t.table.joker}</Text>
+        <Text style={[styles.jokerLabel, snug && styles.jokerLabelSnug]} allowFontScaling={false}>
+          {t.table.joker}
+        </Text>
         <Tile
           id={tileId(round.joker.color, round.joker.number)}
-          width={tight ? 18 : wide ? 30 : 24}
+          width={tight ? Math.min(28, Math.round(height / 14)) : snug ? 28 : 30}
           testID="joker-tile"
         />
         <Text style={styles.hidden} testID="joker">
@@ -446,9 +507,9 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
       accessibilityLabel={t.table.leaveGame}
       testID="leave-game"
       onPress={() => setLeaving(true)}
-      style={({ pressed }) => [styles.leave, tight && styles.leaveTight, pressed && styles.leavePressed]}
+      style={({ pressed }) => [styles.leave, low && styles.leaveTight, pressed && styles.leavePressed]}
     >
-      <CloseIcon size={tight ? 12 : 14} />
+      <CloseIcon size={low ? 12 : 14} />
     </Pressable>
   );
 
@@ -466,8 +527,17 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
             {/* The side panels are laid over their columns, so the rack alone sets the row's height. */}
             <View style={styles.rackSide}>
               <View style={styles.rackSideFill}>
-                {panel(YOU, false, true)}
+                {panel(YOU)}
                 {statusPanel}
+                {/* On a low screen the felt has no corner to spare: its buttons are here. */}
+                {short && (
+                  <View style={styles.sideButtons}>
+                    {leaveButton}
+                    {chatButton}
+                    <VibrateButton tight />
+                    <FullscreenButton compact />
+                  </View>
+                )}
               </View>
             </View>
             <View style={{ width: sideways.width }}>{rack}</View>
@@ -476,31 +546,35 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
             </View>
           </View>
           {/* In the empty corners of the felt: leaving, the chat and the vibration, and full screen for browsers that can. */}
-          <View
-            style={[styles.corner, styles.cornerRow, { top: pad + (tight ? 8 : 16), left: pad + (tight ? 8 : 16) }]}
-          >
-            {leaveButton}
-            {chatButton}
-            <VibrateButton tight={tight} />
-          </View>
-          <View style={[styles.corner, { top: pad + (tight ? 8 : 16), right: pad + (tight ? 8 : 16) }]}>
-            <FullscreenButton compact />
-          </View>
+          {!short && (
+            <>
+              <View style={[styles.corner, styles.cornerRow, { top: pad + 16, left: pad + 16 }]}>
+                {leaveButton}
+                {chatButton}
+                <VibrateButton />
+              </View>
+              <View style={[styles.corner, { top: pad + 16, right: pad + 16 }]}>
+                <FullscreenButton compact />
+              </View>
+            </>
+          )}
         </View>
       ) : (
-        <View style={styles.narrowContent}>
+        <View style={[styles.narrowContent, snug && styles.narrowSnug]}>
           <View style={styles.panelRow}>
-            <View style={styles.cornerColumn}>
-              {leaveButton}
-              {chatButton}
-              <VibrateButton tight />
-            </View>
+            {leaveButton}
             {panel(around.left, true)}
             {panel(around.across, true)}
             {panel(around.right, true)}
           </View>
           {onTable(felt)}
-          {statusPanel}
+          <View style={styles.statusLine}>
+            {statusPanel}
+            <View style={styles.lineButtons}>
+              {chatButton}
+              <VibrateButton />
+            </View>
+          </View>
           <View style={styles.statusRow}>
             <View style={styles.youCell}>{panel(YOU, false, true)}</View>
             {controls}
@@ -617,7 +691,6 @@ const styles = StyleSheet.create({
   wideShort: { gap: 6 },
   corner: { position: 'absolute' },
   cornerRow: { flexDirection: 'row', gap: 8 },
-  cornerColumn: { gap: 6 },
   leave: {
     alignSelf: 'flex-start',
     padding: 9,
@@ -670,7 +743,9 @@ const styles = StyleSheet.create({
   rackSide: { flex: 1, minWidth: 0 },
   rackSideFill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, gap: 6, overflow: 'hidden' },
   rackSideEnd: { justifyContent: 'center' },
+  sideButtons: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   narrowContent: { flex: 1, padding: 10, gap: 10 },
+  narrowSnug: { padding: 8, gap: 7 },
   rackWide: { marginHorizontal: -6 },
   panelRow: { flexDirection: 'row', gap: 8, zIndex: 5 },
   // Your panel gives way to the buttons (Close makes the row fuller) rather than lying under them.
@@ -719,11 +794,21 @@ const styles = StyleSheet.create({
   feltSide: { alignItems: 'center', justifyContent: 'center', gap: 6 },
   feltCentre: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'space-between' },
   feltAcross: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  // Upright: two rows on a line, or one under the other, above and below the pile.
-  feltLine: { alignSelf: 'stretch', flexDirection: 'row', justifyContent: 'space-between', gap: 6 },
-  feltStack: { alignItems: 'center', gap: 6 },
+  // A low table: the pile under the panel of the player across, and the two rows to their right.
+  feltFlat: { flex: 1, minWidth: 0, flexDirection: 'row', justifyContent: 'center', gap: 8 },
+  feltFlatPile: { alignItems: 'flex-end', gap: 6 },
+  feltFlatRows: { justifyContent: 'space-between' },
+  // The badge that says whose the lower row is, at its start.
+  feltFlatYou: { position: 'absolute', right: 0 },
+  talking: { zIndex: 5 },
+  // Upright: the players at the sides have their tiles beside the pile.
+  feltBeside: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center' },
+  feltMiddle: { flex: 1, minWidth: 0, alignItems: 'center' },
   lifted: { zIndex: 20, elevation: 20 },
   statusRow: { flexDirection: 'row', alignItems: 'stretch', gap: 8 },
+  // Upright: what is going on, with the chat and the vibration beside it.
+  statusLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  lineButtons: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   statusPanel: {
     justifyContent: 'center',
     paddingVertical: 8,
@@ -732,6 +817,9 @@ const styles = StyleSheet.create({
     gap: 2,
     ...leatherPanel,
   },
+  // Room for what just happened over whose turn it is, so the table keeps its size when a line comes.
+  statusPanelLine: { flex: 1, minWidth: 0, minHeight: 52 },
+  statusPanelSnug: { minHeight: 44, paddingVertical: 4 },
   // Beside the rack it fills the space under your panel.
   statusPanelSide: { flex: 1, minHeight: 0, paddingHorizontal: 8, overflow: 'hidden' },
   statusPanelTight: { paddingVertical: 3, paddingHorizontal: 5 },
@@ -767,6 +855,8 @@ const styles = StyleSheet.create({
     boxShadow: shadow.plaque,
   },
   jokerBoxTight: { flexDirection: 'row', gap: 6, paddingVertical: 2 },
+  jokerBoxSnug: { gap: 1, paddingVertical: 2 },
+  jokerLabelSnug: { fontSize: 9, letterSpacing: 1.5 },
   jokerLabel: { color: colors.accentLight, fontSize: 11, fontWeight: '800', letterSpacing: 2, fontFamily: serif },
   hidden: { position: 'absolute', width: 1, height: 1, opacity: 0 },
 });
