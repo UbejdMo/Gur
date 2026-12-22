@@ -26,8 +26,13 @@ app. Its run says the project's id: put that in `app.json` too (`extra.eas.proje
 
 ## Opening it
 
-Install **Expo Go** from the App Store or Google Play, sign in with your Expo account, and tap **Gurik** →
-**main**. Every deploy after that sends a new version; Expo Go loads the newest when Gurik is opened again.
+Install **Expo Go** from the App Store or Google Play and sign in with your Expo account. Then, every time:
+**Projects** → **Gurik** → **main** → **Open**. That is the way to the newest version.
+
+Every deploy sends a new version, but Expo Go does not go and look for it by itself. What it lists under **Recently
+opened** is the version you opened then, and it stays that version however often you open it; so does a link copied
+from one version (or a home screen shortcut made of such a link). When something new does not show, press **Clear**
+beside Recently opened and take the way above.
 
 ## When Expo Go moves to a new SDK
 

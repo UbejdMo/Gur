@@ -51,13 +51,13 @@ export function Tile({
     paddingBottom: width * 0.09,
     borderRadius: Math.min(6, Math.round(width * 0.18)),
   };
-  const tighter = width * 0.02;
+  const number = tile.printedJoker ? '★' : String(tile.number);
+  // Two digits are a little smaller and closer together, clear of a thick edge (Obsidian's ring, a picked tile's).
+  const two = number.length > 1;
   const text = {
-    fontSize: Math.round(width * 0.75),
+    fontSize: Math.round(width * (two ? 0.71 : 0.75)),
     lineHeight: Math.round(width * 0.82),
-    // The digits are set a little closer; the last one gets its room back, or its edge would be cut off.
-    letterSpacing: -tighter,
-    paddingRight: tighter,
+    letterSpacing: two ? -width * 0.035 : 0,
   };
 
   // The dot under the number is filled with the tile's colour: a second, bigger patch of
@@ -65,16 +65,16 @@ export function Tile({
   const ink = tile.printedJoker ? (palette?.star ?? colors.star) : (palette?.ink ?? tileInk)[tile.color!];
   const face = (
     <>
-      {/* Part of the drawn tile: it keeps its size on a phone set to larger text, or "13" would no longer fit. */}
-      <Text
-        selectable={false}
-        allowFontScaling={false}
-        numberOfLines={1}
-        ellipsizeMode="clip"
-        style={[styles.number, text, { color: ink }]}
-      >
-        {tile.printedJoker ? '★' : tile.number}
-      </Text>
+      {/* The number has far more room than it needs, over the tile's edge on both sides. Every phone has its own
+          font, and in a box a hair too narrow for an iPhone's a browser showed 10 as "1…" (so never
+          `numberOfLines` here either). Touches go through that box, to the tile under the finger; it is a view,
+          as on Android a text catches them whatever it is told. */}
+      <View style={{ width: width * 1.6 }} pointerEvents="none">
+        {/* Part of the drawn tile: it keeps its size on a phone set to larger text. */}
+        <Text selectable={false} allowFontScaling={false} style={[styles.number, text, { color: ink }]}>
+          {number}
+        </Text>
+      </View>
       <View style={{ width: dot, height: dot, borderRadius: dot / 2, backgroundColor: ink }} />
     </>
   );
@@ -157,5 +157,5 @@ const styles = StyleSheet.create({
     borderWidth: 3,
     boxShadow: shadow.lifted,
   },
-  number: { fontWeight: '900' },
+  number: { fontWeight: '900', textAlign: 'center' },
 });

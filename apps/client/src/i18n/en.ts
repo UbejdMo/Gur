@@ -468,6 +468,12 @@ export const en = {
     closeHere: 'Close here',
     tookIndicator: 'You took the indicator: connect your tiles on the rack, then close',
     dragToDiscard: 'Drag a tile up off your rack to discard it',
+    /** Shorter, for the words beside the rack of a phone held sideways: three lines at the most. */
+    beside: {
+      yourTurn: 'Your turn: draw a tile or take the last discard',
+      canClose: 'You can close! Put your extra tile on the middle',
+      tookIndicator: 'Connect your tiles on the rack, then close',
+    },
     discardOrMove: 'Discard it, or tap a slot to move it there',
     discard: 'Discard',
     close: 'Close',

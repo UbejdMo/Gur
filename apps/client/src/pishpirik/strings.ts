@@ -34,10 +34,14 @@ const en = {
   start: 'Start the game',
   // Table
   deck: (n: number) => (n === 1 ? '1 card left' : `${n} cards left`),
+  /** Under the deck of an upright phone's table, between the players at its sides. */
+  deckShort: (n: number) => `${n} left`,
   hiddenUnder: (n: number) => `${n} hidden`,
   captured: (n: number) => (n === 1 ? '1 card' : `${n} cards`),
   score: (n: number) => `${n} pts`,
   yourTurn: 'Your turn: pick a card to play',
+  /** Beside the hand of a phone held sideways. */
+  yourTurnShort: 'Your turn: pick a card',
   playIt: (card: string) => `Tap again to play ${card}`,
   play: 'Play',
   waitingFor: (name: string) => `${name} is thinking…`,
@@ -208,10 +212,12 @@ const sq: PishpirikStrings = {
   seconds: (n) => (n === 1 ? '1 sekondë' : `${n} sekonda`),
   start: 'Fillo lojën',
   deck: (n) => (n === 1 ? 'Ka mbetur 1 letër' : `Kanë mbetur ${n} letra`),
+  deckShort: (n) => (n === 1 ? '1 letër' : `${n} letra`),
   hiddenUnder: (n) => `${n} të fshehura`,
   captured: (n) => (n === 1 ? '1 letër' : `${n} letra`),
   score: (n) => `${n} pikë`,
   yourTurn: 'Radha jote: zgjidh një letër',
+  yourTurnShort: 'Radha jote: zgjidh një letër',
   playIt: (card) => `Prek sërish për të hedhur ${card}`,
   play: 'Hidhe',
   waitingFor: (name) => `${name} po mendon…`,

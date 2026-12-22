@@ -9,6 +9,7 @@ import { DepthBox } from '@/components/DepthBox';
 import { avatarColor, initialOf } from '@/components/PlayerPanel';
 import { SpeechBubble } from '@/components/SpeechBubble';
 import { TableChat } from '@/components/TableChat';
+import { WholeLines } from '@/components/WholeLines';
 import type { TableLine } from '@/online/connection';
 import { useTableChat } from '@/online/tableChat';
 import type { ChatTable } from '@/online/tableChat';
@@ -758,7 +759,7 @@ function Center({
             <Deck view={view} width={deckW} pt={pt} />
           </View>
         ) : (
-          <Deck view={view} width={deckW} pt={pt} />
+          <Deck view={view} width={deckW} pt={pt} narrow={column} />
         )}
         <Pile
           model={model}
@@ -782,8 +783,18 @@ function Center({
   );
 }
 
-/** The deck: a real stack, as thick as the cards left in it. */
-function Deck({ view, width, pt }: { view: PlayerView; width: number; pt: PishpirikStrings }) {
+/** The deck: a real stack, as thick as the cards left in it. In a narrow place how many is said in fewer words. */
+function Deck({
+  view,
+  width,
+  pt,
+  narrow = false,
+}: {
+  view: PlayerView;
+  width: number;
+  pt: PishpirikStrings;
+  narrow?: boolean;
+}) {
   const layers = Math.min(7, Math.ceil(view.stockCount / 6));
   const height = width * CARD_RATIO;
   const depth = layers * 1.2;
@@ -807,7 +818,7 @@ function Deck({ view, width, pt }: { view: PlayerView; width: number; pt: Pishpi
           ))
         )}
       </View>
-      <Text style={styles.deckText}>{pt.deck(view.stockCount)}</Text>
+      <Text style={styles.deckText}>{(narrow ? pt.deckShort : pt.deck)(view.stockCount)}</Text>
     </View>
   );
 }
@@ -1008,12 +1019,15 @@ function Status({ model, pt, compact }: { model: PishpirikTableModel; pt: Pishpi
       : model.yourTurn
         ? selected !== null
           ? pt.playIt(cardShort(selected))
-          : pt.yourTurn
+          : compact
+            ? pt.yourTurnShort
+            : pt.yourTurn
         : pt.waitingFor(names[view.current]!);
   return (
-    <View style={[styles.status, compact && styles.statusCompact]} testID="status">
+    // Beside the hand of a phone held sideways its height is given: what fits there is shown whole.
+    <WholeLines fit={compact} style={[styles.status, compact && styles.statusCompact]} testID="status">
       {log && (
-        <Text style={styles.statusLog} numberOfLines={1}>
+        <Text style={[styles.statusLog, compact && styles.statusCentered]} numberOfLines={compact ? undefined : 1}>
           {log}
         </Text>
       )}
@@ -1022,8 +1036,8 @@ function Status({ model, pt, compact }: { model: PishpirikTableModel; pt: Pishpi
           {main}
         </Text>
       )}
-      {model.message && <Text style={styles.statusError}>{model.message}</Text>}
-    </View>
+      {model.message && <Text style={[styles.statusError, compact && styles.statusCentered]}>{model.message}</Text>}
+    </WholeLines>
   );
 }
 
@@ -1328,6 +1342,7 @@ const feltNote: TextStyle = {
   fontWeight: '700',
   letterSpacing: 0.8,
   textTransform: 'uppercase',
+  textAlign: 'center',
   paddingHorizontal: 8,
   paddingVertical: 1,
   borderRadius: 9,
@@ -1543,12 +1558,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(212, 174, 98, 0.25)',
     boxShadow: 'inset 0px 2px 6px rgba(0, 0, 0, 0.6)',
-    gap: 2,
+    rowGap: 2,
     alignItems: 'center',
     justifyContent: 'center',
     flexGrow: 1,
   },
-  statusCompact: { paddingVertical: 4 },
+  // Room for three lines on the smallest phone, whatever is said, so the table never moves with the words.
+  statusCompact: { paddingVertical: 3, flexBasis: 62 },
+  statusCentered: { textAlign: 'center' },
   statusLog: { color: ink.ivoryMuted, fontSize: 13, fontStyle: 'italic' },
   statusMain: { color: ink.ivory, fontSize: 16, fontWeight: '700', textAlign: 'center', fontFamily: serif },
   statusMainCompact: { fontSize: 14 },

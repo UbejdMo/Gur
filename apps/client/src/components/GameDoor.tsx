@@ -25,7 +25,8 @@ type Props = {
 export function GameDoor({ game, title, hint, play, width, short, onPress }: Props) {
   const cards = game === 'pishpirik';
   const art = Math.round(Math.max(30, Math.min(short ? 44 : 64, width * 0.2)));
-  const small = width < 200;
+  // The name follows the door, with room to spare for the wider serif of some phones.
+  const nameSize = Math.min(short ? 24 : 34, Math.round(width * 0.14));
   return (
     <Pressable
       accessibilityRole="button"
@@ -55,11 +56,7 @@ export function GameDoor({ game, title, hint, play, width, short, onPress }: Pro
                 </View>
               ))}
         </Fan>
-        <Text
-          style={[styles.title, styles.cardsTitle, small && styles.titleSmall, short && styles.titleShort]}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-        >
+        <Text style={[styles.title, styles.cardsTitle, { fontSize: nameSize }]} numberOfLines={1} adjustsFontSizeToFit>
           {title}
         </Text>
         <Text style={[styles.hint, styles.cardsHint]}>{hint}</Text>
@@ -126,9 +123,8 @@ const styles = StyleSheet.create({
   insideShort: { paddingTop: 10, paddingBottom: 10, gap: 3 },
   felt: { backgroundColor: material.felt, backgroundImage: material.feltLit },
   fan: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 2 },
-  title: { fontSize: 34, textAlign: 'center' },
-  titleSmall: { fontSize: 25 },
-  titleShort: { fontSize: 24 },
+  // One word, so it is never cut to "Pishpir…": with nothing hidden, there is no "…" either.
+  title: { textAlign: 'center', overflow: 'visible' },
   cardsTitle: { fontFamily: serif, fontWeight: '700', color: ink.brassLight, letterSpacing: 0.5 },
   hint: { fontSize: 13, textAlign: 'center', minHeight: 34 },
   cardsHint: { color: ink.ivoryMuted },

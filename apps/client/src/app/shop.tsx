@@ -279,7 +279,7 @@ export default function ShopScreen() {
                   {label}
                 </Text>
                 {item.kind === 'set' && (
-                  <Text style={styles.itemNote} numberOfLines={2}>
+                  <Text style={styles.itemNote}>
                     {item.design === 'allPremium' ? t.shop.allPremiumContents : t.shop.setContents}
                   </Text>
                 )}

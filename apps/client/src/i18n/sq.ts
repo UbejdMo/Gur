@@ -464,6 +464,11 @@ export const sq: Strings = {
     closeHere: 'Mbyll këtu',
     tookIndicator: 'E more treguesin: lidhi gurët në raft, pastaj mbyll',
     dragToDiscard: 'Tërhiq një gur lart nga rafti për ta hedhur',
+    beside: {
+      yourTurn: 'Radha jote: merr nga mesi ose gurin e hedhur',
+      canClose: 'Mund të mbyllësh! Vëre gurin e tepërt në mes',
+      tookIndicator: 'Lidhi gurët në raft, pastaj mbyll',
+    },
     discardOrMove: 'Hidhe, ose prek një vend për ta zhvendosur atje',
     discard: 'Hidh',
     close: 'Mbyll',
