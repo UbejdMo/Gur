@@ -155,7 +155,7 @@ export const SIDEWAYS_RACK_COLS = 14;
 const EASY_SLOT = 44;
 
 /**
- * The sideways rack: the tiles first. As many columns (10 to 14) as fit at the size the height allows,
+ * The sideways rack: the tiles first. As many columns (12 to 14) as fit at the size the height allows,
  * or at a size that is easy to read where the height allows more, and the width and slot size that
  * takes. `pad` is the width of each of the rack's sides.
  */

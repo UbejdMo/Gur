@@ -26,6 +26,8 @@ type Props = {
   tiny?: boolean;
   /** Low, the picture beside the name: at the top of an upright phone with little height to spare. */
   slim?: boolean;
+  /** Only the points under the name, where the number of tiles would leave them no room. */
+  brief?: boolean;
   /** No size of its own: it takes the room it is given, its words cut short with an ellipsis. */
   fit?: boolean;
   /** What they just said at the table, popping up over the panel for a few seconds. */
@@ -68,6 +70,7 @@ export function PlayerPanel({
   small,
   tiny,
   slim,
+  brief = slim,
   fit,
   speech,
   speechBelow,
@@ -144,8 +147,8 @@ export function PlayerPanel({
           </Text>
         )}
         <Text style={[styles.detail, tiny && styles.detailTiny]} numberOfLines={1} maxFontSizeMultiplier={tableTextMax}>
-          {/* On the slim panel only the points: everybody holds 14 tiles, 15 on their turn. */}
-          {slim
+          {/* Short of room, only the points: everybody holds 14 tiles, 15 on their turn. */}
+          {brief
             ? t.table.seatPoints(points)
             : tiny && !you
               ? t.table.seatShort(tileCount, points)
@@ -193,7 +196,7 @@ const styles = StyleSheet.create({
   compact: { flexDirection: 'column', gap: GAP.compact, padding: 6, minWidth: 0, flex: 1 },
   small: { padding: 6, gap: GAP.small, minWidth: 130 },
   tiny: { padding: 3, gap: GAP.tiny, minWidth: 124, borderRadius: 10 },
-  slim: { flexDirection: 'row', gap: GAP.slim, paddingVertical: 6, paddingHorizontal: 7, borderRadius: 13 },
+  slim: { flexDirection: 'row', gap: GAP.slim, paddingVertical: 6, paddingHorizontal: 6, borderRadius: 13 },
   fit: { minWidth: 0, flexGrow: 1 },
   turn: {
     borderColor: colors.accentLight,

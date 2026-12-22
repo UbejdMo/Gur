@@ -13,8 +13,14 @@ import type { Layout, Side } from '@/game/rackLayout';
 import { colors } from '@/theme';
 import { useT } from '@/i18n';
 
-/** How wide the rack's sides are when nothing else is asked for: an upright phone's. */
-export const RACK_ENDS = 16;
+/** How wide the rack's sides are at least when nothing else is asked for: an upright phone's. What the
+    tiles leave over goes to them too. */
+export const RACK_ENDS = 10;
+
+/** The slot size of a rack this wide: as big as the height allows, with room for at least MIN_COLS of them. */
+export function slotFor(width: number, ends: number, maxSlot: number): number {
+  return Math.max(22, Math.min(maxSlot, Math.floor((width - ends * 2) / MIN_COLS)));
+}
 
 type Props = {
   /** The rack's design (yours); Classic if left out. */
@@ -91,7 +97,7 @@ export function Rack({
   const cols = colsOf(layout);
   const width = measured ?? 360;
   const avail = width - ends * 2;
-  const ideal = Math.max(22, Math.min(maxSlot, Math.floor(avail / MIN_COLS)));
+  const ideal = slotFor(width, ends, maxSlot);
   const wantCols = Math.max(MIN_COLS, Math.min(maxCols, MAX_COLS, Math.floor(avail / ideal)));
   const slot = Math.max(14, Math.min(Math.floor(avail / cols), Math.ceil(ideal * 1.15)));
   // Any width left over goes to the two sides.

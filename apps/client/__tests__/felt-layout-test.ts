@@ -94,12 +94,12 @@ describe('sidewaysRack', () => {
     expect(sidewaysRack(852, 64, 16)).toEqual({ cols: 14, slot: 58, width: 14 * 58 + 32 });
   });
 
-  it('on a phone gives up columns, never the size of the tiles, down to 10, and never overflows its room', () => {
+  it('on a phone gives up columns, never the size of the tiles, down to 12, and never overflows its room', () => {
     // an iPhone held sideways: 14 columns would have made the slots 38 points instead of 43
     expect(sidewaysRack(588, 43, 22)).toEqual({ cols: 12, slot: 43, width: 12 * 43 + 44 });
     const small = sidewaysRack(371, 35, 16);
-    expect(small.cols).toBe(10);
-    expect(small.slot).toBe(33);
+    expect(small.cols).toBe(12);
+    expect(small.slot).toBe(28);
     expect(small.width).toBeLessThanOrEqual(371);
   });
 });

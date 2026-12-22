@@ -113,9 +113,9 @@ describe('dropping a tile on another tile', () => {
   });
 
   it('at the end of a row the tiles shift the other way', () => {
-    const end = rack('. . . . . . . 1 2 3', '9');
-    expect(placeTile(end, 9, COLS - 1, 'right')).toEqual(rack('. . . . . . 1 2 3 9'));
-    expect(placeTile(end, 9, COLS - 1, 'left')).toEqual(rack('. . . . . . 1 2 9 3'));
+    const end = rack('. . . . . . . . . 1 2 3', '9');
+    expect(placeTile(end, 9, COLS - 1, 'right')).toEqual(rack('. . . . . . . . 1 2 3 9'));
+    expect(placeTile(end, 9, COLS - 1, 'left')).toEqual(rack('. . . . . . . . 1 2 9 3'));
     const start = rack('1 2 3 4 5 6 7 8 9 .', '99');
     expect(placeTile(start, 99, 0, 'left')).toEqual(rack('99 1 2 3 4 5 6 7 8 9'));
   });
@@ -126,13 +126,13 @@ describe('dropping a tile on another tile', () => {
   });
 
   it('in a full row, where nothing can shift, the two trade places', () => {
-    const full = rack('1 2 3 4 5 6 7 8 9 10', '99');
+    const full = rack('1 2 3 4 5 6 7 8 9 10 11 12', '99');
     const next = placeTile(full, 99, 3, 'left');
     expect(next[3]).toBe(99);
     expect(next[COLS]).toBe(4);
     // a new tile that cannot fit there goes to a free slot instead
-    const drawn = placeTile(rack('1 2 3 4 5 6 7 8 9 10'), 50, 3, 'left');
-    expect(drawn.slice(0, COLS)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    const drawn = placeTile(rack('1 2 3 4 5 6 7 8 9 10 11 12'), 50, 3, 'left');
+    expect(drawn.slice(0, COLS)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
     expect(drawn).toContain(50);
   });
 });
@@ -155,12 +155,12 @@ describe('resizing the rack', () => {
   });
 
   it('moves a group to the other row when that is what it takes, the fewest tiles it can', () => {
-    // 4 and 4 fill the top row, 3 does not fit beside them; below there is room
-    const wide = rack('1 2 3 4 . 5 6 7 8 . 9 10 11', '12 13 14', 14);
-    expect(resizeLayout(wide, COLS)).toEqual(rack('1 2 3 4 . 5 6 7 8', '9 10 11 . 12 13 14'));
-    // in the order they lie (3, 3, 4, 4, 1) they do not fit two rows of ten: 3 with 4 does
+    // 4 and 4 leave no room for another 4 in the top row; below there is
+    const wide = rack('1 2 3 4 . 5 6 7 8 . 9 10 11 12', '13 14 15', 14);
+    expect(resizeLayout(wide, COLS)).toEqual(rack('1 2 3 4 . 5 6 7 8', '9 10 11 12 . 13 14 15'));
+    // on two rows of ten they do not fit in the order they lie (3, 3, 4, 4, 1), but 3 with 4 does
     const tricky = rack('1 2 3 . 4 5 6 . 7 8 9 10', '11 12 13 14 . . 15', 14);
-    expect(layoutGroups(resizeLayout(tricky, COLS)).map((g) => g.length)).toEqual(
+    expect(layoutGroups(resizeLayout(tricky, 10)).map((g) => g.length)).toEqual(
       expect.arrayContaining([3, 3, 4, 4, 1]),
     );
   });
@@ -185,20 +185,22 @@ describe('resizing the rack', () => {
         g.forEach((t, i) => (layout[at + i] = t));
         at += g.length + 1;
       }
-      const narrow = resizeLayout(layout, COLS);
-      expect(sameGroups(layoutGroups(narrow), groups)).toBe(true);
+      // an upright phone's rack, and one as narrow as will do
+      for (const cols of [COLS, 10]) {
+        expect(sameGroups(layoutGroups(resizeLayout(layout, cols)), groups)).toBe(true);
+      }
     }
   });
 
   it('cuts a run longer than a row in the middle, so both halves are still runs', () => {
-    const wide = rack('1 2 3 4 5 6 7 8 9 10 11', '12 13 14', 14);
-    expect(resizeLayout(wide, COLS)).toEqual(rack('1 2 3 4 5 6', '7 8 9 10 11 . 12 13 14'));
+    const wide = rack('1 2 3 4 5 6 7 8 9 10 11 12 13', '14 15', 14);
+    expect(resizeLayout(wide, COLS)).toEqual(rack('1 2 3 4 5 6 7', '8 9 10 11 12 13 . 14 15'));
   });
 
   it('without room for every gap, puts the loose tiles side by side first and leaves the groups whole', () => {
-    // three groups of three and six loose tiles: 15 tiles in nine groups need 22 slots, there are 20
+    // three groups of three and six loose tiles: 15 tiles in nine groups need 22 slots, two rows of ten have 20
     const wide = rack('1 2 3 . 4 5 6 . 7 8 9 . 10', '11 . 12 . 13 . 14 . 15', 14);
-    const groups = layoutGroups(resizeLayout(wide, COLS));
+    const groups = layoutGroups(resizeLayout(wide, 10));
     for (const meld of [
       [1, 2, 3],
       [4, 5, 6],
