@@ -70,9 +70,12 @@ test('the tiles are as big as the screen allows, and the middle is clear of the 
   const tile = (await page.getByTestId('rack-tile').first().boundingBox())!;
   const rack = (await page.getByTestId('rack').boundingBox())!;
   const middle = (await page.getByTestId('middle').boundingBox())!;
-  // Many players are older, and the game is played by the colours: ten slots a row on an upright
-  // phone (twelve made the tiles 28 points wide), and the tiles before more columns sideways.
-  expect(tile.width).toBeGreaterThanOrEqual(testInfo.project.name === 'desktop' ? 50 : 36);
+  // Many players are older, and the game is played by the colours, so the tiles come first; but there must
+  // be room to spread them too: twelve slots a row, on an upright phone just as many as fit.
+  const least = { desktop: 50, phone: 30, 'phone-sideways': 36 }[testInfo.project.name]!;
+  expect(tile.width).toBeGreaterThanOrEqual(least);
+  const slots = (await page.getByTestId('rack-tile').count()) + (await page.getByLabel(/^Empty slot/).count());
+  expect(slots / 2).toBeGreaterThanOrEqual(12);
   // A tile thrown up off the rack is a discard: the middle, where it would close, is not just above it.
   expect(rack.y - (middle.y + middle.height)).toBeGreaterThanOrEqual(30);
 });

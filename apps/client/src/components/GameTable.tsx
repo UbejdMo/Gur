@@ -12,7 +12,7 @@ import { FullscreenButton } from './FullscreenButton';
 import { CloseIcon } from './icons';
 import { MiddlePile } from './MiddlePile';
 import { PlayerPanel } from './PlayerPanel';
-import { RACK_ENDS, Rack } from './Rack';
+import { RACK_ENDS, Rack, slotFor } from './Rack';
 import type { RackHandle } from './Rack';
 import { RACK_HIGH } from './RackBody';
 import { Tile } from './Tile';
@@ -173,8 +173,10 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
   const contentWidth = Math.min(width, 1280) - pad * 2;
   const sideMin = tight ? 126 : short ? 140 : 190;
   const sideGap = tight ? 4 : 8;
-  const rackEnds = tight ? 22 : short ? 26 : wide ? 40 : width > 560 ? 24 : RACK_ENDS;
+  const rackEnds = tight ? 16 : short ? 18 : wide ? 40 : width > 560 ? 24 : RACK_ENDS;
   const sideways = sidewaysRack(contentWidth - 2 * (sideMin + sideGap), rackMaxSlot, rackEnds);
+  // A tile on your rack is a point narrower than its slot.
+  const rackTile = (wide ? sideways.slot : slotFor(width - 2 * RACK_INSET, rackEnds, rackMaxSlot)) - 1;
 
   const panel = (seat: number | null, compact = false, fit = false) =>
     seat === null ? null : (
@@ -192,9 +194,12 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
         totalSeconds={turnSeconds(view)}
         compact={compact}
         fit={fit}
-        small={(wide && !short) || (snug && seat === YOU)}
+        // Yours shares its line with the buttons: on a narrow phone it is smaller, or its points would be cut off.
+        small={(wide && !short) || (!wide && seat === YOU && (snug || width < 380))}
         tiny={low}
         slim={snug && seat !== YOU}
+        // The Close button takes a good part of your panel's line.
+        brief={!wide && (seat === YOU ? p.canClose : snug)}
         speech={speech?.[seat] ?? null}
         // Players near the top of the screen get theirs below, so it stays on screen; on a low table that is everybody.
         speechBelow={seat !== YOU && (!wide || low || seat === around.across)}
@@ -226,7 +231,8 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
     dense: tight,
     panelWidth: short ? 128 : 154,
     panelHeight,
-    maxDiscard: wide ? 36 : Math.round(feltTile * 1.27),
+    // Hardly bigger than the tiles on your own rack, however much room there is.
+    maxDiscard: Math.min(wide ? 36 : Math.round(feltTile * 1.27), rackTile + 4),
     seats: view.players.length,
   });
 
@@ -580,7 +586,7 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
             {controls}
           </View>
           {/* Almost from edge to edge, so the tiles are as big as the screen allows. */}
-          <View style={styles.rackWide}>{rack}</View>
+          <View style={{ marginHorizontal: RACK_INSET - (snug ? SNUG_PAD : NARROW_PAD) }}>{rack}</View>
         </View>
       )}
 
@@ -644,6 +650,12 @@ function Markings({ wide, label }: { wide: boolean; label: boolean }) {
     </View>
   );
 }
+
+/** Round everything on an upright screen, and on a low one. */
+const NARROW_PAD = 10;
+const SNUG_PAD = 8;
+/** How far the rack stays from an upright screen's edges: its sides stand out that much. */
+const RACK_INSET = 2;
 
 const styles = StyleSheet.create({
   markings: {
@@ -744,9 +756,8 @@ const styles = StyleSheet.create({
   rackSideFill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, gap: 6, overflow: 'hidden' },
   rackSideEnd: { justifyContent: 'center' },
   sideButtons: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  narrowContent: { flex: 1, padding: 10, gap: 10 },
-  narrowSnug: { padding: 8, gap: 7 },
-  rackWide: { marginHorizontal: -6 },
+  narrowContent: { flex: 1, padding: NARROW_PAD, gap: 10 },
+  narrowSnug: { padding: SNUG_PAD, gap: 7 },
   panelRow: { flexDirection: 'row', gap: 8, zIndex: 5 },
   // Your panel gives way to the buttons (Close makes the row fuller) rather than lying under them.
   youCell: { flex: 1, minWidth: 0 },

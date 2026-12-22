@@ -43,7 +43,7 @@ export function Tile({
   const label = wild ? t.tiles.wild(tileName(id, t)) : tileName(id, t);
 
   // As big a number and dot as the tile takes, in whole points: the colour is what a player looks for.
-  const dot = Math.max(4, Math.round(width * 0.33));
+  const dot = Math.max(4, Math.round(width * 0.36));
   const box = {
     width,
     height: Math.round(width * 1.4),
@@ -53,8 +53,8 @@ export function Tile({
   };
   const tighter = width * 0.02;
   const text = {
-    fontSize: Math.round(width * 0.71),
-    lineHeight: Math.round(width * 0.8),
+    fontSize: Math.round(width * 0.75),
+    lineHeight: Math.round(width * 0.82),
     // The digits are set a little closer; the last one gets its room back, or its edge would be cut off.
     letterSpacing: -tighter,
     paddingRight: tighter,

@@ -10,11 +10,11 @@ import type { TileId } from '@gur/engine';
  */
 export const ROWS = 2;
 /**
- * The narrowest rack (a phone held upright). Wider screens get more columns. Ten is as few as will do:
- * every closing hand and its 15th tile fit on two rows of ten with a gap between the groups (a run
- * longer than seven can always lie as two), and the fewer the columns, the bigger the tiles.
+ * The narrowest rack (a phone held upright). Wider screens get more columns. The fewer the columns, the
+ * bigger the tiles, but a player also needs room to spread the tiles while sorting them: ten, the fewest
+ * on which every closing hand fits with its gaps, felt cramped (the owner, 22 December 2026).
  */
-export const MIN_COLS = 10;
+export const MIN_COLS = 12;
 export const MAX_COLS = 24;
 
 export type Layout = (TileId | null)[];
@@ -160,7 +160,8 @@ function pack(groups: readonly Placed[], cols: number): Layout | null {
       taken[row]! += g.tiles.length + 1;
       if (row !== g.row) moved += g.tiles.length;
     });
-    if (taken.every((slots) => slots <= cols) && moved < fewest) [best, fewest] = [way, moved];
+    // Of two ways that move as many tiles, the later one keeps the first groups where they are.
+    if (taken.every((slots) => slots <= cols) && moved <= fewest) [best, fewest] = [way, moved];
   }
   if (best === -1) return null;
   const next = emptyLayout(cols);

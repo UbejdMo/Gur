@@ -35,9 +35,10 @@ describe("Gur's guided first game", () => {
     expect(groups).toEqual([
       'yellow 3 yellow 4 yellow 5 black 10 yellow 7',
       'red 11 blue 11 yellow 11',
+      'blue 1',
       'red 5 red 6 red 7',
       'blue 6 blue 7',
-      'blue 1 black 2',
+      'black 2',
     ]);
   });
 
