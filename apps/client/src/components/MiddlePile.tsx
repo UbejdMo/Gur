@@ -71,7 +71,10 @@ export function MiddlePile({
     backgroundImage: pal.faceImage,
     borderColor: pal.edge,
     borderWidth: pal.ring ?? 1,
+    borderBottomColor: pal.base,
   };
+  // The tiles under the top one show only their undersides, in the design's colour.
+  const under = pal && { backgroundColor: pal.base, borderColor: 'rgba(0, 0, 0, 0.35)' };
   return (
     <View ref={ref} style={[styles.wrap, dense && styles.wrapDense]} testID="middle">
       <Pressable
@@ -85,8 +88,8 @@ export function MiddlePile({
         {Array.from({ length: stacks }, (_, i) => {
           const stack = (
             <View key={i} style={[styles.stack, { width: tileWidth, height: h + 6 }]}>
-              <View style={[styles.layer, { width: tileWidth, height: h, top: 6 }]} />
-              <View style={[styles.layer, { width: tileWidth, height: h, top: 3 }]} />
+              <View style={[styles.layer, { width: tileWidth, height: h, top: 6 }, under]} />
+              <View style={[styles.layer, { width: tileWidth, height: h, top: 3 }, under]} />
               <View style={[styles.back, { width: tileWidth, height: h }, back]} />
             </View>
           );
@@ -129,12 +132,12 @@ export function MiddlePile({
 }
 
 const styles = StyleSheet.create({
-  wrap: { alignItems: 'center', gap: 8 },
+  wrap: { alignItems: 'center', gap: 7 },
   // Where the indicator stood, once a player has taken it.
   taken: { borderRadius: 6, borderWidth: 1, borderStyle: 'dashed', borderColor: 'rgba(243, 218, 156, 0.35)' },
   wrapDense: { gap: 1 },
   rowDense: { padding: 3 },
-  countDense: { fontSize: 9, letterSpacing: 1 },
+  countDense: { fontSize: 9, letterSpacing: 1, paddingVertical: 0 },
   row: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -168,10 +171,16 @@ const styles = StyleSheet.create({
     boxShadow: shadow.onFelt,
   },
   indicator: { marginLeft: 4 },
+  // On a little shade of its own, so it can be read over whatever the table has in its middle.
   count: {
-    color: 'rgba(243, 235, 221, 0.62)',
+    color: 'rgba(250, 244, 232, 0.86)',
     fontSize: 11,
     fontWeight: '800',
     letterSpacing: 1,
+    paddingHorizontal: 9,
+    paddingVertical: 1,
+    borderRadius: 9,
+    backgroundColor: 'rgba(0, 0, 0, 0.3)',
+    overflow: 'hidden',
   },
 });

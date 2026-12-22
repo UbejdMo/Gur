@@ -11,8 +11,9 @@ import { FullscreenButton } from './FullscreenButton';
 import { CloseIcon } from './icons';
 import { MiddlePile } from './MiddlePile';
 import { PlayerPanel } from './PlayerPanel';
-import { RACK_PAD, Rack } from './Rack';
+import { RACK_ENDS, Rack } from './Rack';
 import type { RackHandle } from './Rack';
+import { RACK_HIGH } from './RackBody';
 import { Tile } from './Tile';
 import { VibrateButton } from './VibrateButton';
 import { SIDEWAYS_RACK_COLS, discardRowWidth, feltLayout, sidewaysRack } from '@/game/feltLayout';
@@ -24,7 +25,7 @@ import { brassButton, colors, leatherButton, leatherPanel, material, room, serif
 import { tileName, translateRefusal, useT } from '@/i18n';
 import { ThemeContext } from '@/cosmetics/themes';
 import { useShop } from '@/account';
-import { FeltDress, feltStyle, rackSkinOf, tableSkinOf } from './FeltDress';
+import { FeltDress, feltStyle, hasEmblem, tableSkinOf } from './FeltDress';
 import { PlayerCardSheet } from './PlayerStats';
 
 type Props = {
@@ -86,7 +87,6 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
   // Your table and your rack, in the designs you use (Classic until you choose).
   const { loadout } = useShop();
   const tableSkin = tableSkinOf(loadout.table);
-  const rackSkin = rackSkinOf(loadout.rack);
   // A player whose card is open (their stats in Gur), by seat.
   const [cardSeat, setCardSeat] = useState<number | null>(null);
   // The game uses the whole screen, so it keeps clear of a notch or rounded corners itself.
@@ -141,12 +141,10 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
   // address bar takes its share), so everything around the rack is squeezed to the minimum.
   const tight = wide && height < 420;
 
-  // Sizes come from the screen: the rack gets about 45% of the height in landscape (two rows
-  // of tiles 1.4 times as tall as wide, plus the planks), the felt shows smaller tiles.
-  // On a phone held sideways the slots are at least 28 points wide whenever that still leaves
-  // the felt the height it needs (about 126 points); a rack of that size is 2.8 x slot + 70 tall.
-  const slotFloor = tight ? Math.max(22, Math.min(28, Math.floor((height - 17 - 126 - 70) / 2.8))) : 24;
-  const rackMaxSlot = Math.max(slotFloor, Math.min(64, Math.floor((height * (wide ? 0.45 : 0.3) - 76) / 2.8) + 2));
+  // Sizes come from the screen: sideways the rack gets about 42% of the height, and its tiles are as
+  // big as that allows (a rack is RACK_HIGH tiles high, a tile 1.4 times as tall as wide and 2 points
+  // narrower than its slot); the felt shows smaller tiles.
+  const rackMaxSlot = Math.max(24, Math.min(64, Math.floor((height * (wide ? 0.42 : 0.3)) / (1.4 * RACK_HIGH)) + 2));
   const feltTile = wide ? Math.max(tight ? 18 : 22, Math.min(44, Math.floor(height / 18))) : 24;
 
   // Sideways, the rack is only as wide as a hand needs; what is left at its two ends holds
@@ -154,7 +152,9 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
   const pad = tight ? 6 : short ? 8 : 16;
   const contentWidth = Math.min(width, 1280) - pad * 2;
   const sideMin = tight ? 118 : short ? 140 : 190;
-  const sideways = sidewaysRack(contentWidth - 2 * (sideMin + 8), rackMaxSlot, RACK_PAD);
+  const sideGap = tight ? 4 : 8;
+  const rackEnds = tight ? 22 : short ? 26 : wide ? 40 : width > 560 ? 30 : RACK_ENDS;
+  const sideways = sidewaysRack(contentWidth - 2 * (sideMin + sideGap), rackMaxSlot, rackEnds);
 
   const panel = (seat: number | null, compact = false, fit = false) =>
     seat === null ? null : (
@@ -293,8 +293,13 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
       testID="felt"
       onLayout={onFeltLayout}
     >
-      <FeltDress skin={tableSkin} design={loadout.table} size={Math.min(140, (feltSize?.height ?? 200) * 0.5)} />
-      <Markings wide label={!short} />
+      <FeltDress
+        skin={tableSkin}
+        design={loadout.table}
+        size={Math.min(140, (feltSize?.height ?? 200) * 0.5)}
+        emblem={Math.min(300, (feltSize?.height ?? 200) * 0.78)}
+      />
+      {!hasEmblem(loadout.table) && <Markings wide label={!short} />}
       {around.left === null ? (
         emptySide
       ) : (
@@ -336,8 +341,13 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
       testID="felt"
       onLayout={onFeltLayout}
     >
-      <FeltDress skin={tableSkin} design={loadout.table} size={Math.min(140, (feltSize?.width ?? 200) * 0.45)} />
-      <Markings wide={false} label />
+      <FeltDress
+        skin={tableSkin}
+        design={loadout.table}
+        size={Math.min(140, (feltSize?.width ?? 200) * 0.45)}
+        emblem={Math.min(300, (feltSize?.width ?? 200) * 0.66, (feltSize?.height ?? 300) * 0.6)}
+      />
+      {!hasEmblem(loadout.table) && <Markings wide={false} label />}
       <View style={sizes.arrangement === 'grid' ? styles.feltLine : styles.feltStack}>
         {leftFor(around.across, sizes.arrangement === 'grid' ? 'compact' : 'full')}
         {leftFor(around.right, sizes.arrangement === 'grid' ? 'compact' : 'full')}
@@ -411,8 +421,10 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
 
   const rack = (
     <Rack
-      skin={rackSkin}
       design={loadout.rack}
+      ends={rackEnds}
+      // A crest may reach over the table's rim, or into the gap under the buttons.
+      above={wide ? pad + rail + 8 : 8}
       ref={rackRef}
       layout={p.layout}
       joker={round.joker}
@@ -450,11 +462,11 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
       {wide ? (
         <View style={[styles.wideContent, { padding: pad }, short && styles.wideShort]}>
           {onTable(felt)}
-          <View style={styles.rackRow}>
+          <View style={[styles.rackRow, { gap: sideGap }]}>
             {/* The side panels are laid over their columns, so the rack alone sets the row's height. */}
             <View style={styles.rackSide}>
               <View style={styles.rackSideFill}>
-                {panel(YOU)}
+                {panel(YOU, false, true)}
                 {statusPanel}
               </View>
             </View>
@@ -493,7 +505,8 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
             <View style={styles.youCell}>{panel(YOU, false, true)}</View>
             {controls}
           </View>
-          {rack}
+          {/* Almost from edge to edge, so the tiles are as big as the screen allows. */}
+          <View style={styles.rackWide}>{rack}</View>
         </View>
       )}
 
@@ -653,11 +666,12 @@ const styles = StyleSheet.create({
   confirmLeaveText: { color: colors.text, fontSize: 15, fontWeight: '900' },
   confirmKeepText: { color: colors.text, fontSize: 15, fontWeight: '700' },
   // Your rack with a panel at each end: you and the status on the left, joker and buttons on the right.
-  rackRow: { flexDirection: 'row', alignItems: 'stretch', justifyContent: 'center', gap: 8 },
+  rackRow: { flexDirection: 'row', alignItems: 'stretch', justifyContent: 'center' },
   rackSide: { flex: 1, minWidth: 0 },
   rackSideFill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, gap: 6, overflow: 'hidden' },
   rackSideEnd: { justifyContent: 'center' },
   narrowContent: { flex: 1, padding: 10, gap: 10 },
+  rackWide: { marginHorizontal: -6 },
   panelRow: { flexDirection: 'row', gap: 8, zIndex: 5 },
   // Your panel gives way to the buttons (Close makes the row fuller) rather than lying under them.
   youCell: { flex: 1, minWidth: 0 },

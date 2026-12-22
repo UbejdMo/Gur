@@ -9,8 +9,9 @@ import { KINDS } from '@/account/shop';
 import type { BuyStatus, Kind, ShopItem } from '@/account/shop';
 import { Avatar } from '@/components/Avatar';
 import { CoinIcon } from '@/components/Coins';
-import { FeltDress, feltStyle, rackSkinOf, tableSkinOf } from '@/components/FeltDress';
+import { FeltDress, feltStyle, tableSkinOf } from '@/components/FeltDress';
 import { Framed } from '@/components/Look';
+import { RackPicture } from '@/components/RackBody';
 import { ChatBubble } from '@/components/SpeechBubble';
 import { Tile } from '@/components/Tile';
 import { TopBar } from '@/components/TopBar';
@@ -422,44 +423,36 @@ function Preview({
         <View style={[box, styles.tableRail, { backgroundColor: skin.rail, backgroundImage: skin.railImage }]}>
           <View style={[styles.tableInlay, { backgroundImage: skin.inlay }]}>
             <View style={[styles.tableFelt, feltStyle(skin)]}>
-              <FeltDress skin={skin} size={height * 0.6} />
+              <FeltDress skin={skin} design={design} size={height * 0.6} emblem={height * 0.68} />
             </View>
           </View>
         </View>
       );
     }
-    case 'rack': {
-      const skin = rackSkinOf(design);
-      const w = Math.min(20, Math.floor((width - 40) / 6));
+    case 'rack':
       return (
         <View style={box}>
-          <View
-            style={[
-              styles.rack,
-              { backgroundColor: skin.body, backgroundImage: skin.bodyImage, borderBottomColor: skin.edge },
+          <RackPicture
+            design={design}
+            tiles="classic"
+            width={width - 16}
+            cols={8}
+            ends={Math.max(10, Math.round(width * 0.08))}
+            rows={[
+              [
+                ['red', 1],
+                ['red', 2],
+                ['red', 3],
+              ],
+              [
+                ['blue', 7],
+                ['yellow', 7],
+                ['black', 7],
+              ],
             ]}
-          >
-            {[0, 1].map((row) => (
-              <View
-                key={row}
-                style={[
-                  styles.plank,
-                  { backgroundColor: skin.plank, backgroundImage: skin.plankImage, borderBottomColor: skin.line },
-                ]}
-              >
-                {[1, 5, 9, 12, 2].map((n, i) => (
-                  <Tile
-                    key={i}
-                    id={tileId((['red', 'blue', 'yellow', 'black'] as const)[(i + row) % 4]!, n)}
-                    width={w}
-                  />
-                ))}
-              </View>
-            ))}
-          </View>
+          />
         </View>
       );
-    }
     case 'frame': {
       const size = Math.min(64, height * 0.66);
       return (
@@ -583,9 +576,7 @@ const styles = StyleSheet.create({
   },
   tableRail: { padding: 6, alignItems: 'stretch' },
   tableInlay: { flex: 1, padding: 2, borderRadius: 8 },
-  tableFelt: { flex: 1, borderRadius: 6, overflow: 'hidden' },
-  rack: { padding: 6, gap: 4, borderRadius: 8, borderBottomWidth: 4 },
-  plank: { flexDirection: 'row', gap: 2, padding: 3, borderRadius: 5, borderBottomWidth: 2 },
+  tableFelt: { flex: 1, borderRadius: 6, overflow: 'hidden', backgroundSize: '4px 4px, 4px 4px, 100% 100%' },
   blankFace: { backgroundColor: '#3A4A5A', alignItems: 'center', justifyContent: 'center' },
   blankInitial: { color: colors.text, fontWeight: '800', fontFamily: serif },
   chatBox: { flexDirection: 'column', alignItems: 'stretch', paddingHorizontal: 14, gap: 8 },

@@ -31,11 +31,14 @@ export const colors = {
   bolt: '#D4AE62',
   rack: '#5B331D',
   rackEdge: '#2A160A',
+  /** Ivory: fields to write in, and lines of chat. */
   tile: '#FBF6EA',
+  /** A Gur tile is plain white, in every design but Obsidian's: only its number's colour speaks. */
+  tileFace: '#FFFFFF',
   // A tile that is out of the game (a discard nobody can take): darker face, same strong ink.
-  tileGone: '#D3CAB8',
-  tileBack: '#EDE5D3',
-  tileEdge: '#CBBFA6',
+  tileGone: '#E0DDD5',
+  tileBack: '#F7F5F0',
+  tileEdge: '#CFCBC1',
   // The star on the printed joker.
   star: '#7A3FC4',
   /** Ivory, for text on the dark room and leather. */
@@ -87,8 +90,8 @@ export const material = {
   joker: 'linear-gradient(180deg, #B83A30 0%, #7E1D16 100%)',
   /** Close: emerald, the colour of a finished hand. */
   close: 'linear-gradient(180deg, #7FE0A2 0%, #3FB06E 50%, #2A8A52 100%)',
-  /** An ivory tile face, a little lighter at the top. */
-  tileFace: 'linear-gradient(180deg, #FFFDF7 0%, #FBF6EA 55%, #EFE6D2 100%)',
+  /** A white tile face, with the least shade at its foot. */
+  tileFace: 'linear-gradient(180deg, #FFFFFF 0%, #FDFCFA 60%, #F2F0EA 100%)',
 } as const;
 
 export const shadow = {
@@ -138,12 +141,13 @@ export function medallion(color: string): string {
 }
 
 /**
- * Ink colour for each tile colour: deep, saturated and far apart, so a tile's colour is clear
- * at a glance even when it is small. Yellow is a deep amber so it reads on a cream tile.
+ * Ink colour for each tile colour: saturated and far apart, so a tile's colour is clear at a glance
+ * even when it is small. Yellow is an amber: as yellow as can still be read on white. Every design's
+ * white tiles are printed in these four, so the colours are learned once.
  */
 export const tileInk: Record<Color, string> = {
   red: '#D4001A',
-  yellow: '#D98A00',
+  yellow: '#D48200',
   blue: '#0A4BD6',
   black: '#0D0D0D',
 };

@@ -40,7 +40,7 @@ test('the shop opens from the first page; a guest looks at every kind of item', 
   await page.getByTestId('shop-tab-cards').click();
   await expect(page.getByTestId('shop-item-cards:infernoOnyx')).toContainText('Coming soon');
   // a design up close, laid out as on its board: back and court cards (its pictures), number cards,
-  // tiles, frame, chat bubble, and the rack on a corner of the table
+  // tiles, frame, chat bubble, the table with its emblem and the rack with its flag
   await page.getByRole('button', { name: 'See Kosovo Diamond up close' }).click();
   const showcase = page.getByTestId('showcase-kosovoDiamond');
   await expect(showcase).toBeVisible();
@@ -49,7 +49,9 @@ test('the shop opens from the first page; a guest looks at every kind of item', 
   await expect(showcase.getByTestId('showcase-pips')).toBeVisible();
   await expect(showcase.getByTestId('frame-kosovoDiamond')).toBeVisible();
   await expect(showcase.getByTestId('speech-kosovoDiamond').first()).toBeVisible();
-  await expect(showcase.getByTestId('rack-trim')).toBeAttached();
+  await expect(showcase.getByTestId('table-emblem')).toBeAttached();
+  await expect(showcase.getByTestId('rack-flag')).toBeAttached();
+  await expect(showcase.getByTestId('rack-sides')).toBeAttached();
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(showcase).toBeHidden();
   // the old designs screen leads here

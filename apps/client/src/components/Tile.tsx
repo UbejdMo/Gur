@@ -45,11 +45,19 @@ export function Tile({
   const small = size === 'small';
   const label = wild ? t.tiles.wild(tileName(id, t)) : tileName(id, t);
 
+  // Big numbers and a big dot, in whole points: the colour is what a player looks for.
+  const dot = width ? Math.max(4, Math.round(width * 0.28)) : 0;
   const sized = width
     ? {
-        box: { width, height: Math.round(width * 1.4), paddingTop: width * 0.12, paddingBottom: width * 0.12 },
-        text: { fontSize: Math.round(width * 0.58), lineHeight: Math.round(width * 0.66) },
-        dot: { width: width * 0.24, height: width * 0.24, borderRadius: width * 0.12 },
+        box: {
+          width,
+          height: Math.round(width * 1.4),
+          paddingTop: width * 0.1,
+          paddingBottom: width * 0.11,
+          borderRadius: Math.min(6, Math.round(width * 0.18)),
+        },
+        text: { fontSize: Math.round(width * 0.62), lineHeight: Math.round(width * 0.7) },
+        dot: { width: dot, height: dot, borderRadius: dot / 2 },
       }
     : null;
 
@@ -77,31 +85,20 @@ export function Tile({
     styles.tile,
     small && styles.small,
     sized?.box,
-    // Another design: its own face and edge; joker, picked and gone keep working the same way.
+    // Another design: its own face, edge and underside; joker, picked and gone keep working the same way.
     palette && {
       backgroundColor: palette.face,
       backgroundImage: palette.faceImage,
       borderColor: palette.edge,
       borderWidth: palette.ring ?? 1,
-      borderBottomWidth: (palette.ring ?? 1) + 1,
-      boxShadow: [
-        palette.glow && `0px 0px 7px ${palette.glow}`,
-        shadow.onFelt,
-        // a premium tile's rim has a fine dark line inside it, as on its board
-        (palette.ring ?? 1) >= 2 && 'inset 0px 0px 0px 1px rgba(0, 0, 0, 0.55)',
-      ]
-        .filter(Boolean)
-        .join(', '),
+      borderBottomWidth: Math.max(2, Math.round((width ?? 40) * 0.07)),
+      borderBottomColor: palette.base,
+      boxShadow: [palette.glow && `0px 0px 7px ${palette.glow}`, shadow.onFelt].filter(Boolean).join(', '),
     },
-    // A coin design's tile takes a little of its own colour, as on board 1.
-    palette?.tints &&
-      !tile.printedJoker && {
-        backgroundColor: palette.tints[tile.color!],
-        backgroundImage: `linear-gradient(180deg, #FFFFFF 0%, ${palette.tints[tile.color!]} 42%, ${palette.tints[tile.color!]} 78%, rgba(0, 0, 0, 0.08) 100%)`,
-      },
     gone && styles.gone,
-    gone && palette && { backgroundColor: palette.gone, borderColor: palette.gone },
+    gone && palette && { backgroundColor: palette.gone, borderColor: palette.gone, borderBottomColor: palette.base },
     wild && styles.wild,
+    wild && palette?.ring !== undefined && styles.wildInRing,
     selected && styles.selected,
   ];
 
@@ -137,7 +134,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 56,
     borderRadius: 6,
-    backgroundColor: colors.tile,
+    backgroundColor: colors.tileFace,
     backgroundImage: material.tileFace,
     borderWidth: 1,
     borderColor: colors.tileEdge,
@@ -150,14 +147,23 @@ const styles = StyleSheet.create({
   },
   small: { width: 32, height: 44, paddingTop: 4, paddingBottom: 4 },
   gone: { backgroundColor: colors.tileGone, backgroundImage: 'none', borderColor: colors.tileGone, boxShadow: 'none' },
+  // A joker's and a picked tile's ring goes all the way round, over a design's coloured underside too.
   wild: {
     borderColor: colors.accent,
+    borderBottomColor: colors.accent,
     borderWidth: 2,
     boxShadow: `0px 0px 10px rgba(226, 190, 106, 0.6), ${shadow.onFelt}`,
+  },
+  // Where every tile has a gold ring already, a joker's is pale and bright.
+  wildInRing: {
+    borderColor: '#FFF6DE',
+    borderBottomColor: '#FFF6DE',
+    boxShadow: `0px 0px 12px rgba(255, 244, 214, 0.85), ${shadow.onFelt}`,
   },
   selected: {
     transform: [{ translateY: -10 }],
     borderColor: colors.selected,
+    borderBottomColor: colors.selected,
     borderWidth: 3,
     boxShadow: shadow.lifted,
   },

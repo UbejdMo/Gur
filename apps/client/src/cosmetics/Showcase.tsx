@@ -1,18 +1,16 @@
-import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import type { LayoutChangeEvent } from 'react-native';
 import { tileId } from '@gur/engine';
 import type { Color } from '@gur/engine';
 import { cardId } from '@gur/pishpirik';
 import type { Suit } from '@gur/pishpirik';
-import { feltStyle, rackSkinOf, tableSkinOf } from '@/components/FeltDress';
+import { FeltDress, feltStyle, tableSkinOf } from '@/components/FeltDress';
 import { Framed, Picture } from '@/components/Look';
+import { RackPicture } from '@/components/RackBody';
 import { ChatBubble } from '@/components/SpeechBubble';
 import { Tile } from '@/components/Tile';
 import { useT } from '@/i18n';
 import { Card } from '@/pishpirik/Card';
 import { colors, serif } from '@/theme';
-import { FeltArt, RackBackdrop, RackCrest, RackTrim, artOf } from './designArt';
 import type { ThemeId } from './themes';
 
 /** The suit each board shows its cards in. */
@@ -23,9 +21,9 @@ const BOARD_SUIT: Partial<Record<ThemeId, Suit>> = {
 };
 
 /**
- * A whole design at a glance, laid out as on its design board: Pishpirik's back, jack, queen and
- * king and the number cards; Gur's tiles; the avatar frame and the chat bubble; a corner of the
- * table with the rack on it, two rows of tiles. In the shop, before buying.
+ * A whole design at a glance: Pishpirik's back, jack, queen and king and the number cards; Gur's
+ * tiles; the avatar frame and the chat bubble; the table with what lies in its middle, and the rack
+ * in front of it with two rows of tiles. In the shop, before buying.
  */
 export function Showcase({ design, width }: { design: ThemeId; width: number }) {
   const t = useT();
@@ -99,83 +97,41 @@ export function Showcase({ design, width }: { design: ThemeId; width: number }) 
   );
 }
 
-/** A corner of the table in a design, with its rack and seven tiles a row on it, as on its board. */
+const ON_RACK: readonly (readonly [Color, number][])[] = [
+  [
+    ['black', 11],
+    ['yellow', 10],
+    ['blue', 2],
+    ['yellow', 2],
+    ['red', 10],
+    ['yellow', 1],
+    ['blue', 1],
+  ],
+  [
+    ['black', 5],
+    ['black', 5],
+    ['blue', 10],
+    ['blue', 4],
+    ['red', 13],
+    ['yellow', 7],
+    ['red', 5],
+  ],
+];
+
+/** The table in a design, with what lies in its middle, and its rack in front with seven tiles a row. */
 export function TableCorner({ design, width }: { design: ThemeId; width: number }) {
-  const art = artOf(design);
   const table = tableSkinOf(design);
-  const rack = rackSkinOf(design);
-  const [box, setBox] = useState<{ w: number; h: number } | null>(null);
-  const tileW = Math.min(30, Math.floor((width - 96) / 11));
-  // a premium rack shows its emblem to the right of the tiles; the others have their tiles in the middle
-  const emblem = !!art && art.rack.kind === 'premium' && (!!art.flag || (!!art.pieces.emblem && !art.pieces.crest));
-  const narrow = width < 420;
-  const ends = art?.pieces.rackEnd ? (narrow ? 22 : 30) : art ? (narrow ? 30 : 40) : 22;
-  // room on the right for the emblem, as on the board
-  const emblemRoom = Math.round(Math.min(120, width * 0.2));
-  const rows: [Color, number][][] = [
-    [
-      ['black', 11],
-      ['yellow', 10],
-      ['blue', 2],
-      ['yellow', 2],
-      ['red', 10],
-      ['yellow', 1],
-      ['blue', 1],
-    ],
-    [
-      ['black', 5],
-      ['black', 5],
-      ['blue', 10],
-      ['blue', 4],
-      ['red', 13],
-      ['yellow', 7],
-      ['red', 5],
-    ],
-  ];
+  const height = Math.round(width * 0.42);
   return (
-    <View style={[styles.rail, { width, backgroundColor: table.rail, backgroundImage: table.railImage }]}>
-      <View style={[styles.inlay, { backgroundImage: table.inlay }]}>
-        <View style={[styles.felt, feltStyle(table)]}>
-          {art?.texture && <FeltArt art={art} size={140} />}
-          <View
-            style={[
-              styles.rack,
-              { paddingHorizontal: ends + 4 },
-              art
-                ? styles.framedRack
-                : { backgroundColor: rack.body, backgroundImage: rack.bodyImage, borderBottomColor: rack.edge },
-            ]}
-            onLayout={(e: LayoutChangeEvent) =>
-              setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })
-            }
-            testID="showcase-rack"
-          >
-            {art && box && <RackBackdrop art={art} width={box.w} height={box.h} />}
-            {art?.pieces.crest && box && (
-              <View style={[styles.crest, { top: -Math.round(box.w * 0.3 * 0.17) }]} pointerEvents="none">
-                <RackCrest art={art} width={Math.round(Math.min(130, box.w * 0.3))} />
-              </View>
-            )}
-            {rows.map((row, r) => (
-              <View
-                key={r}
-                style={[
-                  styles.plank,
-                  emblem ? { paddingRight: emblemRoom } : narrow ? styles.plankNarrow : styles.plankMiddle,
-                  art
-                    ? styles.clearPlank
-                    : { backgroundColor: rack.plank, backgroundImage: rack.plankImage, borderBottomColor: rack.line },
-                ]}
-              >
-                {row.map(([c, n], i) => (
-                  <Tile key={i} id={tileId(c, n)} width={tileW} themeId={design} />
-                ))}
-              </View>
-            ))}
-            {art && box && <RackTrim art={art} width={box.w} height={box.h} ends={ends} />}
+    <View style={styles.corner}>
+      <View style={[styles.rail, { width, height, backgroundColor: table.rail, backgroundImage: table.railImage }]}>
+        <View style={[styles.inlay, { backgroundImage: table.inlay }]}>
+          <View style={[styles.felt, feltStyle(table)]}>
+            <FeltDress skin={table} design={design} size={height * 0.5} emblem={height * 0.72} />
           </View>
         </View>
       </View>
+      <RackPicture design={design} width={width} cols={13} ends={width < 420 ? 18 : 26} rows={ON_RACK} />
     </View>
   );
 }
@@ -194,20 +150,8 @@ const styles = StyleSheet.create({
   chatRows: { gap: 10, paddingBottom: 4 },
   chatEnd: { alignItems: 'flex-end' },
   caption: { color: colors.textMuted, fontSize: 11, fontWeight: '700', letterSpacing: 0.6, fontFamily: serif },
-  rail: { padding: 7, borderRadius: 16 },
-  inlay: { padding: 2, borderRadius: 11 },
-  felt: { borderRadius: 9, overflow: 'hidden', paddingVertical: 30, paddingHorizontal: 12, alignItems: 'center' },
-  rack: {
-    paddingVertical: 10,
-    gap: 6,
-    borderRadius: 16,
-    borderBottomWidth: 6,
-    boxShadow: '0px 10px 22px rgba(0, 0, 0, 0.55)',
-  },
-  framedRack: { borderBottomWidth: 0 },
-  plank: { flexDirection: 'row', gap: 2, padding: 4, borderRadius: 8, borderBottomWidth: 2 },
-  plankMiddle: { paddingHorizontal: 40 },
-  plankNarrow: { paddingHorizontal: 12 },
-  clearPlank: { backgroundColor: 'transparent', backgroundImage: 'none', borderBottomColor: 'transparent' },
-  crest: { position: 'absolute', left: 0, right: 0, alignItems: 'center', zIndex: 3 },
+  corner: { alignItems: 'center', gap: 22 },
+  rail: { padding: 8, borderRadius: 40, boxShadow: '0px 10px 22px rgba(0, 0, 0, 0.5)' },
+  inlay: { flex: 1, padding: 2, borderRadius: 34 },
+  felt: { flex: 1, borderRadius: 32, overflow: 'hidden', backgroundSize: '4px 4px, 4px 4px, 100% 100%' },
 });

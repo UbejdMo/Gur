@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { ComponentRef } from 'react';
 import { Animated, Image, PanResponder, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { LayoutChangeEvent, ViewStyle } from 'react-native';
+import type { LayoutChangeEvent, ViewStyle, TextStyle } from 'react-native';
 import { JACK_PISHPIRIK_POINTS, PISHPIRIK_POINTS, seatsOf } from '@gur/pishpirik';
 import type { CardId, PishpirikKind, PlayerView } from '@gur/pishpirik';
 import { DepthBox } from '@/components/DepthBox';
@@ -39,7 +39,7 @@ import { usePT } from './strings';
 import type { PishpirikStrings } from './strings';
 import type { SeatLook } from '@gur/server/protocol';
 import { useShop } from '@/account';
-import { FeltDress, feltStyle, tableSkinOf } from '@/components/FeltDress';
+import { FeltDress, feltStyle, hasEmblem, tableSkinOf } from '@/components/FeltDress';
 import { Framed, TitleLine, pictureOf } from '@/components/Look';
 import { PlayerCardSheet } from '@/components/PlayerStats';
 import { useT } from '@/i18n';
@@ -200,6 +200,12 @@ function TableInRoundDesign({ model, onLeave }: Props) {
 
   const rail = short ? 10 : landscape ? 18 : 12;
   const radius = short ? 70 : landscape ? 160 : 64;
+  // A premium table's emblem. Sideways it lies between the deck and the pile, under the plaque of the
+  // player across; upright the cards lie on it and it shows above and below them.
+  const emblem = hasEmblem(tableDesign)
+    ? { size: Math.min(300, short ? H * 0.34 : landscape ? H * 0.33 : W * 0.6), down: short ? 34 : landscape ? 44 : 0 }
+    : null;
+  const spread = emblem && landscape ? emblem.size + 16 : 0;
 
   return (
     <DealingContext.Provider value={ritual?.holding ? ritual : null}>
@@ -247,8 +253,14 @@ function TableInRoundDesign({ model, onLeave }: Props) {
               <View style={[styles.grain, { borderRadius: radius }]} pointerEvents="none" />
               <View style={[styles.inlay, { borderRadius: radius - rail + 3, backgroundImage: tableSkin.inlay }]}>
                 <View style={[styles.felt, feltStyle(tableSkin), { borderRadius: radius - rail }]}>
-                  <FeltDress skin={tableSkin} design={tableDesign} size={Math.min(120, H * 0.15)} />
-                  <Markings landscape={landscape} />
+                  <FeltDress
+                    skin={tableSkin}
+                    design={tableDesign}
+                    size={Math.min(120, H * 0.15)}
+                    emblem={emblem?.size}
+                    down={emblem?.down}
+                  />
+                  {!emblem && <Markings landscape={landscape} />}
                   <View style={[styles.feltInner, short && styles.feltInnerShort]}>
                     {landscape ? (
                       <>
@@ -257,7 +269,13 @@ function TableInRoundDesign({ model, onLeave }: Props) {
                         </View>
                         <View style={styles.middleRow}>
                           <View style={styles.sideCol}>{around.left !== null && seat(around.left, 'side')}</View>
-                          <Center model={model} handWidth={handWidth} pt={pt} yourPileOnFelt={pilesOnFelt} />
+                          <Center
+                            model={model}
+                            handWidth={handWidth}
+                            pt={pt}
+                            yourPileOnFelt={pilesOnFelt}
+                            spread={spread}
+                          />
                           <View style={styles.sideCol}>{around.right !== null && seat(around.right, 'side')}</View>
                         </View>
                       </>
@@ -670,6 +688,9 @@ function ThinkingDots() {
   );
 }
 
+/** How much of a card in the pile shows beside the one on it, of its width: just the corner, rank and suit. */
+const PEEK = 0.27;
+
 /** The middle of the table: the deck and the pile. */
 function Center({
   model,
@@ -677,10 +698,13 @@ function Center({
   pt,
   yourPileOnFelt,
   column,
+  spread = 0,
 }: {
   model: PishpirikTableModel;
   handWidth: number;
   pt: PishpirikStrings;
+  /** The table's emblem lies between the deck and the pile, this wide: they stand to its two sides. */
+  spread?: number;
   /** The deck above the pile, for the narrow middle between two side plaques. */
   column?: boolean;
   /** Your captured cards lie in the felt's bottom-left corner (else in your panel, below the table). */
@@ -703,7 +727,20 @@ function Center({
   const cardW = Math.max(30, Math.floor(fit));
   const deckW = Math.floor(cardW * 0.82);
   // Room for the pile beside the deck, keeping its tossed top card and the hidden cards' edge on the felt.
-  const pileW = Math.max(cardW, column ? size.w - cardW * 0.4 - 8 : size.w - deckW - 56 - cardW * 0.4);
+  // Beside an emblem the pile starts where the emblem ends and grows to the right; when that side is
+  // full it moves in over the emblem, up to the deck.
+  const apart = !column && spread > 0 ? Math.min(spread, size.w * 0.42) : 0;
+  const right = size.w / 2 - apart / 2 - 16;
+  const pileW = Math.max(
+    cardW,
+    column
+      ? size.w - cardW * 0.4 - 8
+      : apart > 0
+        ? right + apart - 24 - cardW * 0.4
+        : size.w - deckW - 56 - cardW * 0.4,
+  );
+  const long = cardW * (view.hiddenCount > 0 ? 1.3 : 1) + (Math.max(1, view.pile.length) - 1) * cardW * PEEK;
+  const inOver = Math.max(0, Math.min(long, pileW) - right);
   const dealing = useDealing();
 
   if (dealing) {
@@ -715,8 +752,14 @@ function Center({
   }
   return (
     <View style={styles.center} onLayout={onLayout}>
-      <View style={column ? styles.centerColumn : styles.centerRow}>
-        <Deck view={view} width={deckW} pt={pt} />
+      <View style={column ? styles.centerColumn : apart > 0 ? styles.centerApart : styles.centerRow}>
+        {apart > 0 ? (
+          <View style={[styles.deckSide, { width: size.w / 2 - apart / 2, marginRight: apart - inOver }]}>
+            <Deck view={view} width={deckW} pt={pt} />
+          </View>
+        ) : (
+          <Deck view={view} width={deckW} pt={pt} />
+        )}
         <Pile
           model={model}
           cardW={cardW}
@@ -798,7 +841,7 @@ function Pile({
   const { view } = model;
   const cards = view.pile;
   const cardH = cardW * CARD_RATIO;
-  const step = cardW * 0.27; // just the corner: rank and suit
+  const step = cardW * PEEK;
   const perRow = Math.max(1, Math.floor((maxW - cardW) / step) + 1);
   const rows = Math.max(1, Math.ceil(cards.length / perRow));
   const rowStep = rows > 1 ? Math.max(cardH * 0.3, Math.min(cardH * 0.4, (maxH - 24 - cardH) / (rows - 1))) : 0;
@@ -1278,6 +1321,20 @@ function PishpirikBanner({
   );
 }
 
+/** A few words on the felt, on a little shade of their own, so they can be read over the table's emblem. */
+const feltNote: TextStyle = {
+  color: 'rgba(250, 244, 232, 0.86)',
+  fontSize: 11,
+  fontWeight: '700',
+  letterSpacing: 0.8,
+  textTransform: 'uppercase',
+  paddingHorizontal: 8,
+  paddingVertical: 1,
+  borderRadius: 9,
+  backgroundColor: 'rgba(0, 0, 0, 0.3)',
+  overflow: 'hidden',
+};
+
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: material.room, padding: 10, gap: 8, overflow: 'hidden' },
   roomLight: { ...StyleSheet.absoluteFill, backgroundImage: material.roomLight },
@@ -1440,15 +1497,11 @@ const styles = StyleSheet.create({
   dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: ink.brassLight },
   center: { flex: 1, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
   centerRow: { flexDirection: 'row', alignItems: 'center', gap: 24 },
+  centerApart: { flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch' },
+  deckSide: { alignItems: 'flex-end' },
   centerColumn: { alignItems: 'center', gap: 14 },
   deck: { alignItems: 'center', gap: 6 },
-  deckText: {
-    color: 'rgba(243, 235, 221, 0.6)',
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-  },
+  deckText: { ...feltNote },
   emptySlot: {
     position: 'absolute',
     borderWidth: 1.5,
@@ -1457,13 +1510,7 @@ const styles = StyleSheet.create({
   },
   pileBox: { alignItems: 'center', gap: 6 },
   pileSlot: { left: 0, top: 0 },
-  pileNote: {
-    color: 'rgba(243, 235, 221, 0.6)',
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-  },
+  pileNote: { ...feltNote },
   bottom: { gap: 8 },
   bottomWide: { flexDirection: 'row', alignItems: 'stretch' },
   youCol: { gap: 8 },
