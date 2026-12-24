@@ -105,7 +105,7 @@ export interface LobbyState {
   /**
    * 'friends': a lobby somebody created; its leader chooses the options and starts the game.
    * 'public': a table of players who were matched by the server ("Play online"): it has no
-   * leader, one round and no bots, and it starts by itself.
+   * leader and no bots, plays one match of 1, 3 or 5 rounds, and starts by itself.
    */
   kind: 'friends' | 'public';
   /**
