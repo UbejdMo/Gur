@@ -242,6 +242,50 @@ describe('Pishpirik on the game server', () => {
     expect(server!.pishpirik.lobbies.has(code)).toBe(false);
   });
 
+  it('a table that cannot be joined or made leaves you in the seat you have, and nothing behind', async () => {
+    const url = await startServer();
+    const { ana, code } = await twoFriends(url);
+    const cem = await connect(url);
+    const mine = await ask<{ code: string; memberId: string }>((reply) =>
+      cem.socket.emit('create', { name: 'Cem' }, reply),
+    );
+    if (!mine.ok) throw new Error(mine.error);
+    expect(await ask((reply) => ana.socket.emit('start', reply))).toEqual({ ok: true });
+    // Ana and Ben's game has started: Cem stays at his own table
+    expect(await ask((reply) => cem.socket.emit('join', { code, name: 'Cem' }, reply))).toEqual({
+      ok: false,
+      error: 'This game has already started',
+    });
+    expect(await ask((reply) => cem.socket.emit('create', { name: '  ' }, reply))).toMatchObject({ ok: false });
+    const odd = { name: 'Cem', settings: { target: 7 as never } };
+    expect(await ask((reply) => cem.socket.emit('create', odd, reply))).toMatchObject({ ok: false });
+    expect(server!.pishpirik.lobbies.size).toBe(2);
+    expect(await ask((reply) => cem.socket.emit('settings', { target: 151 }, reply))).toEqual({ ok: true });
+    // and typing his own table's code changes nothing
+    expect(await ask((reply) => cem.socket.emit('join', { code: mine.code, name: 'Cem' }, reply))).toEqual(mine);
+    expect(cem.seen.state!.members.map((m) => m.name)).toEqual(['Cem']);
+  });
+
+  it('an app that went away while its sign-in was being checked is not given a seat', async () => {
+    let letHerIn: () => void = () => {};
+    const url = await startServer({
+      verify: async (token) => {
+        await new Promise<void>((resolve) => (letHerIn = resolve));
+        return accounts[token] ?? null;
+      },
+    });
+    for (const event of ['find', 'create'] as const) {
+      const ana = await connect(url);
+      ana.socket.emit(event, { name: '', token: 'token-ana' }, () => {});
+      await settle();
+      ana.socket.disconnect();
+      await settle();
+      letHerIn();
+      await settle();
+      expect(server!.pishpirik.lobbies.size).toBe(0);
+    }
+  });
+
   it('takes a signed-in player name from their profile, gives them their own seat back, and refuses an expired sign-in', async () => {
     const url = await startServer({ verify: async (token) => accounts[token] ?? null });
     const { ana, code, anaKey } = await twoFriends(url, ['token-ana', null]);

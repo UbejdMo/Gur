@@ -14,6 +14,7 @@ import type { LobbiesConfig } from './lobbies';
 import { LobbyError, cleanName } from './lobby';
 import type { Lobby, SignedInPlayer } from './lobby';
 import type { Ack, ClientToServerEvents, ServerToClientEvents } from './protocol';
+import { assertHere, ownSeat } from './seats';
 import { attachPishpirik } from './pishpirik/server';
 import { Invitations, userRoom } from './invites';
 import type { PishpirikServer } from './pishpirik/server';
@@ -84,6 +85,11 @@ export const PING_INTERVAL_MS = 10_000;
 export const PING_TIMEOUT_MS = 5_000;
 /** At most this many pokes a minute from one connection; more are ignored. */
 export const POKES_PER_MINUTE = 30;
+/**
+ * The most one message to the server may weigh; a connection that sends more is closed. The biggest
+ * the app sends is a sign-in token with a few words beside it, a few thousand characters.
+ */
+export const MAX_MESSAGE_BYTES = 50_000;
 
 export function createGameServer(config: GameServerConfig = {}): GameServer {
   const http = createServer((req, res) => {
@@ -101,6 +107,7 @@ export function createGameServer(config: GameServerConfig = {}): GameServer {
     cors: { origin: config.corsOrigin ?? '*' },
     pingInterval: PING_INTERVAL_MS,
     pingTimeout: PING_TIMEOUT_MS,
+    maxHttpBufferSize: MAX_MESSAGE_BYTES,
   });
 
   /** Sends each player of a lobby their own state. */
@@ -229,10 +236,18 @@ export function createGameServer(config: GameServerConfig = {}): GameServer {
     socket.on('create', (request, reply) =>
       answer(reply, async () => {
         const player = await identify(request?.token);
-        release(socket, true);
+        assertHere(socket);
+        if (!player) cleanName(request?.name); // before a lobby is made for them
         const lobby = lobbies.create();
         const memberId = lobby.join(request?.name, player, request?.theme);
-        if (request?.settings) lobby.setSettings(memberId, request.settings);
+        try {
+          if (request?.settings) lobby.setSettings(memberId, request.settings);
+        } catch (e) {
+          lobby.leave(memberId); // nobody is in it then, so the lobby goes too
+          throw e;
+        }
+        // The seat they had is given up only now that the new one is theirs.
+        release(socket, true);
         sit(socket, lobby, memberId);
         return { code: lobby.code, memberId };
       }),
@@ -244,11 +259,14 @@ export function createGameServer(config: GameServerConfig = {}): GameServer {
         const player = await identify(request?.token);
         // Checking the sign-in took a moment: look the lobby up again, it may be gone.
         const lobby = lobbies.find(request?.code);
-        // A signed-in player who is already in this lobby takes their own seat again
-        // (they opened the game on another device, or lost their key to the lobby).
-        const seat = player ? lobby.seatOfAccount(player.userId) : null;
-        if (seat !== socket.data.memberId) release(socket, true);
+        assertHere(socket);
+        // Someone already in this lobby takes their own seat again: a signed-in player (they opened
+        // the game on another device, or lost their key to the lobby), or a guest who typed the code
+        // of the lobby they are in.
+        const seat = player ? lobby.seatOfAccount(player.userId) : ownSeat(socket, lobby);
         const memberId = seat ?? lobby.join(request?.name, player, request?.theme);
+        // Only now is the seat they had given up: a lobby that is full, or has started, leaves them in it.
+        if (memberId !== socket.data.memberId) release(socket, true);
         if (seat && request?.theme !== undefined) lobby.equip(seat, request.theme);
         sit(socket, lobby, memberId);
         return { code: lobby.code, memberId };
@@ -263,6 +281,7 @@ export function createGameServer(config: GameServerConfig = {}): GameServer {
         const rounds = request?.rounds ?? 1;
         if (rounds !== 1 && rounds !== 3 && rounds !== 5) throw new LobbyError('A match has 1, 3 or 5 rounds');
         const player = await identify(request?.token);
+        assertHere(socket);
         // A guest's name is checked before they leave the table they were at.
         if (!player) cleanName(request?.name);
         release(socket, true);
@@ -407,16 +426,17 @@ export function createGameServer(config: GameServerConfig = {}): GameServer {
       answer(reply, async () => {
         const to = request?.to;
         if (typeof to !== 'string' || !ACCOUNT_ID.test(to)) throw new LobbyError('That player does not exist');
+        // Counted first: over the limit, a poke does not reach the database either.
+        const time = now();
+        const recent = (socket.data.pokes ?? []).filter((at) => at > time - 60_000);
+        if (recent.length >= POKES_PER_MINUTE) return;
+        socket.data.pokes = [...recent, time];
         const player = await identify(request?.token);
         if (!player) throw new LobbyError('Your sign-in has expired. Please sign in again');
         // A poke carries nothing but "look at your conversation with me", and only between friends.
         if (!config.areFriends || !(await config.areFriends(request.token as string, to))) {
           throw new LobbyError('You can only write to your friends');
         }
-        const time = now();
-        const recent = (socket.data.pokes ?? []).filter((at) => at > time - 60_000);
-        if (recent.length >= POKES_PER_MINUTE) return;
-        socket.data.pokes = [...recent, time];
         io.to(userRoom(to)).emit('news', { with: player.userId });
         // Your own other tabs and devices show what you sent too.
         socket.to(userRoom(player.userId)).emit('news', { with: to });

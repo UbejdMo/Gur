@@ -10,6 +10,12 @@ type Client = Socket<ServerToClientEvents, ClientToServerEvents>;
 
 let server: GameServer | undefined;
 const clients: Client[] = [];
+const ANA_SIGNED_IN = {
+  userId: '00000000-0000-4000-8000-0000000000a1',
+  username: 'AnaK',
+  publicId: '11111111',
+  avatarUrl: null,
+};
 
 async function startServer(config: Parameters<typeof createGameServer>[0] = {}) {
   server = createGameServer({ lobby: { botDelayMs: [5, 10], nextRoundDelayMs: 50 }, ...config });
@@ -209,6 +215,96 @@ describe('the game server', () => {
     expect(await ask((reply) => ben.socket.emit('join', { code: created.code, name: 'Ben' }, reply))).toMatchObject({
       ok: false,
     });
+  });
+
+  it('a join that is refused leaves you in the seat you have', async () => {
+    const url = await startServer();
+    const ana = await connect(url);
+    const mine = await ask<{ code: string; memberId: string }>((reply) =>
+      ana.socket.emit('create', { name: 'Ana' }, reply),
+    );
+    if (!mine.ok) throw new Error(mine.error);
+    // a friend's lobby whose four seats went while Ana was reading the invitation
+    const others = await Promise.all(['Ben', 'Cem', 'Dea', 'Era'].map(async (name) => ({ name, ...(await connect(url)) })));
+    const [ben, ...rest] = others;
+    const full = await ask<{ code: string; memberId: string }>((reply) =>
+      ben!.socket.emit('create', { name: 'Ben' }, reply),
+    );
+    if (!full.ok) throw new Error(full.error);
+    for (const other of rest) {
+      const joined = await ask((reply) => other.socket.emit('join', { code: full.code, name: other.name }, reply));
+      expect(joined.ok).toBe(true);
+    }
+    const join = () => ask((reply) => ana.socket.emit('join', { code: full.code, name: 'Ana' }, reply));
+    expect(await join()).toEqual({ ok: false, error: 'This lobby is full' });
+    expect(await ask((reply) => ana.socket.emit('settings', { rounds: 3 }, reply))).toEqual({ ok: true });
+    // the same once their game has started
+    await ask((reply) => ben!.socket.emit('start', reply));
+    expect(await join()).toEqual({ ok: false, error: 'This game has already started' });
+    expect(await ask((reply) => ana.socket.emit('settings', { rounds: 5 }, reply))).toEqual({ ok: true });
+    expect((await until(ana.seen, (s) => s.settings.rounds === 5)).code).toBe(mine.code);
+  });
+
+  it('a lobby that cannot be made leaves you in the seat you have, and nothing behind', async () => {
+    const url = await startServer();
+    const ana = await connect(url);
+    await ask((reply) => ana.socket.emit('create', { name: 'Ana' }, reply));
+    expect(await ask((reply) => ana.socket.emit('create', { name: '   ' }, reply))).toMatchObject({
+      ok: false,
+      error: expect.stringMatching(/choose a name/),
+    });
+    const odd = { name: 'Ana', settings: { rounds: 99 as never } };
+    expect(await ask((reply) => ana.socket.emit('create', odd, reply))).toMatchObject({ ok: false });
+    expect(server!.lobbies.size).toBe(1);
+    expect(await ask((reply) => ana.socket.emit('settings', { rounds: 3 }, reply))).toEqual({ ok: true });
+  });
+
+  it('a guest who types the code of the lobby they are in keeps their own seat and name', async () => {
+    const url = await startServer();
+    const ana = await connect(url);
+    const mine = await ask<{ code: string; memberId: string }>((reply) =>
+      ana.socket.emit('create', { name: 'Ana' }, reply),
+    );
+    if (!mine.ok) throw new Error(mine.error);
+    expect(await ask((reply) => ana.socket.emit('join', { code: mine.code, name: 'Ana' }, reply))).toEqual(mine);
+    expect(ana.seen.state!.members.map((m) => m.name)).toEqual(['Ana']);
+  });
+
+  it('an app that went away while its sign-in was being checked is not given a seat', async () => {
+    // Seated anyway, it would count as here for good: the others would wait out its every turn.
+    let checked: (player: null) => void = () => {};
+    const asked: string[] = [];
+    const url = await startServer({
+      verify: (token) => {
+        asked.push(token);
+        return new Promise((resolve) => {
+          checked = () => resolve({ ...ANA_SIGNED_IN });
+        });
+      },
+    });
+    const send = {
+      find: (client: Client) => client.emit('find', { name: '', aceHigh: true, token: 'token-ana' }, () => {}),
+      create: (client: Client) => client.emit('create', { name: '', token: 'token-ana' }, () => {}),
+    };
+    for (const [n, go] of Object.values(send).entries()) {
+      const ana = await connect(url);
+      go(ana.socket);
+      for (let i = 0; i < 100 && asked.length <= n; i++) await new Promise((resolve) => setTimeout(resolve, 10));
+      ana.socket.disconnect();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      checked(null);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(server!.lobbies.size).toBe(0);
+    }
+  });
+
+  it('does not read a message far bigger than any the app sends', async () => {
+    const url = await startServer();
+    const ana = await connect(url);
+    const gone = new Promise<void>((resolve) => ana.socket.on('disconnect', () => resolve()));
+    ana.socket.emit('create', { name: 'A'.repeat(200_000) }, () => {});
+    await gone;
+    expect(server!.lobbies.size).toBe(0);
   });
 
   it('uses the checked name and picture of a signed-in player, and gives them their own seat back', async () => {
@@ -604,6 +700,24 @@ describe('nudging a friend about a new message', () => {
     await poke(ana, BEN.userId);
     await settle();
     expect(ben.news).toHaveLength(31);
+  });
+
+  it('pokes over the limit do not reach the database either', async () => {
+    let lookedUp = 0;
+    const url = await startServer({
+      verify: async (token) => {
+        lookedUp += 1;
+        return accounts[token] ?? null;
+      },
+      areFriends: async () => {
+        lookedUp += 1;
+        return true;
+      },
+    });
+    const ana = await present(url, 'token-ana');
+    lookedUp = 0;
+    for (let i = 0; i < 40; i++) expect(await poke(ana, BEN.userId)).toEqual({ ok: true });
+    expect(lookedUp).toBe(30 * 2);
   });
 });
 
