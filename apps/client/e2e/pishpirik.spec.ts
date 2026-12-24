@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { longBuzzes, watchVibration } from './helpers';
+import { longBuzzes, test, watchVibration } from './helpers';
 
 /** Pishpirik against bots, on the three screen sizes. */
 async function open(page: Page, address: string): Promise<void> {
@@ -241,5 +241,18 @@ test("the box on Pishpirik's first screen opens the rulebook, and its back butto
   await expect(page.getByRole('heading', { name: 'How to play Pishpirik' })).toBeVisible();
   await expect(page.getByTestId('scene-pishpirik')).toContainText('Pishpirik +10');
   await page.getByRole('button', { name: '‹ Pishpirik' }).click();
+  await expect(page).toHaveURL(/\/pishpirik$/);
+});
+
+test("a browser's Back asks before it leaves the table", async ({ page }) => {
+  await page.goto('/pishpirik');
+  await page.getByRole('button', { name: 'Play against bots' }).click();
+  await page.getByRole('button', { name: 'Start the game' }).click();
+  await expect(page).toHaveURL(/\/pishpirik\/play/);
+  await page.goBack();
+  await expect(page.getByText('Leave this game?')).toBeVisible();
+  await expect(page).toHaveURL(/\/pishpirik\/play/);
+  await page.getByRole('button', { name: 'Leave', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Play against bots' })).toBeVisible();
   await expect(page).toHaveURL(/\/pishpirik$/);
 });

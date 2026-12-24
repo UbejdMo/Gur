@@ -2,6 +2,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } fr
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { CardId } from '@gur/pishpirik';
+import { GoneNotice } from '@/components/GoneNotice';
 import { GuidedOffer } from '@/components/GuidedOffer';
 import { PlayCard } from '@/components/PlayCard';
 import { TopBar } from '@/components/TopBar';
@@ -80,6 +81,8 @@ export function PishpirikHome({
         </Text>
         <Text style={styles.subtitle}>{pt.tagline}</Text>
       </View>
+
+      <GoneNotice line={pishpirikOnline} />
 
       {seat.held && (
         <Pressable

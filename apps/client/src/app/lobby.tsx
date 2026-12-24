@@ -1,13 +1,15 @@
 import { useEffect } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import type { PlayerView } from '@gur/engine';
 import type { LobbyState } from '@gur/server/protocol';
 import { LobbyRoom } from '@/components/LobbyRoom';
 import { OnlineTable } from '@/components/OnlineTable';
 import { online } from '@/online/connection';
+import { useSeatGivenUp } from '@/online/goneFromTable';
 import { useOnline } from '@/online/useOnline';
-import { colors, room } from '@/theme';
+import { useSlow } from '@/online/useSlow';
+import { colors, leatherButton, room } from '@/theme';
 import { useT } from '@/i18n';
 
 /**
@@ -19,6 +21,9 @@ export default function LobbyScreen() {
   const t = useT();
   const { lobby, status, clockOffset, chat } = useOnline();
   const missing = lobby === null;
+  // A sleeping server takes a minute or two to say whether the seat is still there: there is a way back meanwhile.
+  const slow = useSlow(missing);
+  useSeatGivenUp(online, Boolean(lobby?.game) && lobby?.game?.status !== 'matchOver');
 
   useEffect(() => {
     if (!missing) return;
@@ -49,6 +54,17 @@ export default function LobbyScreen() {
     return (
       <View style={styles.center}>
         <Text style={styles.text}>{t.lobby.gettingBack}</Text>
+        {slow && <Text style={styles.hint}>{t.common.waking}</Text>}
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            online.stopResuming();
+            router.replace('/gur');
+          }}
+          style={({ pressed }) => [styles.back, pressed && styles.pressed]}
+        >
+          <Text style={styles.backText}>{t.common.back}</Text>
+        </Pressable>
       </View>
     );
   }
@@ -81,6 +97,10 @@ export default function LobbyScreen() {
 }
 
 const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, ...room },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 16, ...room },
+  hint: { color: colors.textMuted, fontSize: 13, textAlign: 'center', maxWidth: 340 },
+  back: { ...leatherButton, paddingVertical: 11, paddingHorizontal: 26, borderRadius: 22 },
+  backText: { color: colors.text, fontSize: 15, fontWeight: '700' },
+  pressed: { opacity: 0.8 },
   text: { color: colors.text, fontSize: 16, fontWeight: '700', textAlign: 'center' },
 });

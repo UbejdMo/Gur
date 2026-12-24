@@ -1011,6 +1011,30 @@ describe('the shop, coins, stats and titles', () => {
     await expect(as(null, 'select public.claim_daily()')).rejects.toThrow(/permission denied/);
   });
 
+  it('moves coins one request at a time: each takes the player wallet before it looks', async () => {
+    // Two taps at once each looked before the other had finished: an item was paid for twice, and
+    // more than five bots games a day paid. This database has only one connection, so the test reads
+    // the functions instead (0013 was tried with many connections at once on a full Postgres).
+    const looks = {
+      buy_with_coins: 'from public.owned_items',
+      claim_practice: 'from public.coin_ledger',
+      claim_mission: 'from public.coin_ledger',
+      claim_daily: 'daily_last = current_date',
+    };
+    for (const [name, look] of Object.entries(looks)) {
+      const { rows } = await db.query<{ code: string }>('select prosrc as code from pg_proc where proname = $1', [
+        name,
+      ]);
+      const code = rows[0]!.code;
+      const takes = Math.max(code.indexOf('public.take_wallet(me)'), code.indexOf('for update'));
+      expect(takes, name).toBeGreaterThan(0);
+      expect(code.indexOf(look), name).toBeGreaterThan(takes);
+    }
+    // it is a tool of the database's own functions: no player can hold a wallet up with it
+    await expect(as(SAM, 'select public.take_wallet($1)', [SAM])).rejects.toThrow(/permission denied/);
+    await expect(as(null, 'select public.take_wallet($1)', [SAM])).rejects.toThrow(/permission denied/);
+  });
+
   it('the owners (by player id) own everything and wear #owner', async () => {
     await db.query("update public.profiles set public_id = '63589976' where id = $1", [OWN]);
     await db.exec(migration); // as when it runs on the real database, where the owners already have profiles

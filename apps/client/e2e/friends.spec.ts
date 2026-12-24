@@ -1,6 +1,7 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import type { Browser, Locator, Page } from '@playwright/test';
 import { SERVER_PORT } from '../playwright.config';
+import { test } from './helpers';
 
 /** A player in a browser of their own, pointed at the game server the tests started. */
 async function player(browser: Browser, contextOptions: Parameters<Browser['newContext']>[0]) {
@@ -84,7 +85,8 @@ test('two friends meet in a lobby by code and play a turn each', async ({ browse
     'aria-label',
     discarded,
   );
-  await expect(second.getByTestId('log')).toHaveText(`${firstName} discarded ${discarded}`);
+  // (a joker is called one on the rack and the table, not in the log)
+  await expect(second.getByTestId('log')).toHaveText(`${firstName} discarded ${discarded.replace(/, joker$/, '')}`);
   await expect(first.getByTestId('status')).toHaveText(`${secondName} is playing…`);
 
   // the second player draws from the middle and discards; the turn comes back

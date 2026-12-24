@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from './helpers';
 
 // Pishpirik's guided first game (src/app/pishpirik/learn.tsx): offered the first time its first
 // screen opens, one deal against one bot with a coach over the table.

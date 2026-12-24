@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react-n
 import { DEFAULT_SETTINGS, createGameWithDeck, play, playerView } from '@gur/pishpirik';
 import type { Game } from '@gur/pishpirik';
 import type { PishpirikLobbyState } from '@gur/server/pishpirik';
+import type * as AccountModule from '@/account';
+import type { AccountSnapshot } from '@/account/account';
 import type { PishpirikSnapshot } from '@/online/connection';
 import { OnlineEntry, OnlineLobby } from '@/pishpirik/online/OnlinePishpirik';
 import { pishpirikRefusal } from '@/pishpirik/strings';
@@ -20,6 +22,15 @@ const join = (...parts: string[]) => parts.join('/');
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn() }, Redirect: () => null }));
 
 /** A stand-in for the line to the server: the test sets what the server said and answers requests. */
+const GUEST: AccountSnapshot = { available: true, status: 'signedOut', profile: null };
+jest.mock('@/account', () => ({
+  ...jest.requireActual<typeof AccountModule>('@/account'),
+  useAccount: jest.fn(() => ({ available: true, status: 'signedOut', profile: null })),
+}));
+const whoIs = (account: AccountSnapshot) =>
+  (jest.requireMock('@/account') as { useAccount: jest.Mock }).useAccount.mockReturnValue(account);
+afterEach(() => void whoIs(GUEST));
+
 jest.mock('@/online/connection', () => {
   let snapshot: PishpirikSnapshot = { status: 'idle', lobby: null, clockOffset: 0, notice: null, chat: [] };
   const listeners = new Set<() => void>();
@@ -51,6 +62,8 @@ jest.mock('@/online/connection', () => {
       say: jest.fn(async () => ({ ok: true })),
       report: jest.fn(async () => ({ ok: true })),
       leave: jest.fn(async () => {}),
+      giveUp: jest.fn(),
+      stopResuming: jest.fn(),
     },
   };
 });
@@ -71,6 +84,8 @@ type FakeLine = {
   next: jest.Mock;
   rematch: jest.Mock;
   leave: jest.Mock;
+  giveUp: jest.Mock;
+  stopResuming: jest.Mock;
 };
 const line = () => (jest.requireMock('@/online/connection') as { pishpirikOnline: FakeLine }).pishpirikOnline;
 
@@ -124,6 +139,27 @@ describe('Pishpirik with friends: before the table', () => {
     await fireEvent.press(screen.getByTestId('create-table'));
     expect(line().create).toHaveBeenCalledWith('Drita');
     expect(onLobby).toHaveBeenCalled();
+  });
+
+  it('as in Gur, a signed-in player goes by the name on their profile: there is none to type', async () => {
+    const profile = { id: 'id-1', publicId: '12345678', username: 'AnaK', avatarUrl: null };
+    whoIs({ available: true, status: 'signedIn', profile });
+    await render(<OnlineEntry mode="online" onBack={() => {}} onLobby={() => {}} />);
+    expect(screen.queryByLabelText('Your name')).toBeNull();
+    expect(screen.getByTestId('pp-playing-as')).toHaveTextContent('AnaK');
+    await fireEvent.press(screen.getByTestId('find-players'));
+    expect(line().find).toHaveBeenLastCalledWith('AnaK', 'short');
+  });
+
+  it('left before the table is there, it is not wanted any more', async () => {
+    line().create.mockReturnValueOnce(new Promise(() => {}));
+    const onLobby = jest.fn();
+    const view = await render(<OnlineEntry mode="friends" onBack={() => {}} onLobby={onLobby} />);
+    await fireEvent.press(screen.getByTestId('create-table'));
+    line().giveUp.mockClear();
+    await view.unmount();
+    expect(line().giveUp).toHaveBeenCalledTimes(1);
+    expect(onLobby).not.toHaveBeenCalled();
   });
 
   it('online: finds players to play with, under your name (and only that)', async () => {
@@ -186,6 +222,20 @@ describe('Pishpirik with friends: before the table', () => {
   });
 });
 
+describe('Pishpirik: going back to a table with the server asleep', () => {
+  it('says so, and there is a way back meanwhile, as in Gur', async () => {
+    line().resume.mockReturnValueOnce(new Promise(() => {}));
+    const onHome = jest.fn();
+    await render(<OnlineLobby onHome={onHome} />);
+    expect(screen.queryByText(/waking/i)).toBeNull();
+    await act(() => jest.advanceTimersByTime(4_100));
+    expect(screen.getByText(/waking/i)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(line().stopResuming).toHaveBeenCalled();
+    expect(onHome).toHaveBeenCalled();
+  });
+});
+
 describe('Pishpirik with friends: the waiting room', () => {
   it('the host sees the code, the players, the options and Start', async () => {
     line().set({ lobby: lobby() });
@@ -218,6 +268,25 @@ describe('Pishpirik with friends: the waiting room', () => {
     expect(screen.getByRole('radio', { name: '151 points' })).toBeDisabled();
     await fireEvent.press(screen.getByRole('button', { name: 'Leave' }));
     expect(line().leave).toHaveBeenCalled();
+  });
+});
+
+describe('Pishpirik: gone from the table by going back, not with its Leave button', () => {
+  it('gives the seat up before a game and after one, as in Gur, and keeps it in the middle of one', async () => {
+    const givenUp = async (at: PishpirikLobbyState) => {
+      line().leave.mockClear();
+      line().set({ status: 'online', lobby: at });
+      const { unmount } = await render(<OnlineLobby onHome={() => {}} />);
+      expect(line().leave).not.toHaveBeenCalled();
+      await unmount();
+      return line().leave.mock.calls.length;
+    };
+    expect(await givenUp(lobby())).toBe(1);
+    expect(await givenUp(lobby({ kind: 'public' }))).toBe(1);
+    const playing = playerView(fixed(), 0);
+    expect(await givenUp(lobby({ game: playing }))).toBe(0);
+    expect(await givenUp(lobby({ game: { ...playing, status: 'roundOver' } }))).toBe(0);
+    expect(await givenUp(lobby({ game: { ...playing, status: 'over', winners: [0] } }))).toBe(1);
   });
 });
 

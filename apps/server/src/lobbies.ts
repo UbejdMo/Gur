@@ -1,10 +1,16 @@
 /** All the lobbies on this server, found by their code. */
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import type { Rng } from '@gur/engine';
 import { Lobby, LobbyError, MAX_PLAYERS, realScheduler } from './lobby';
 import type { LobbyConfig, Scheduler } from './lobby';
 import type { LobbySettings } from './protocol';
 import type { GameReport } from './rewards';
+
+/**
+ * Deals, starting players and lobby codes come from the computer's secure random numbers: unlike
+ * with Math.random, what comes next cannot be worked out from what was dealt before.
+ */
+export const secureRandom: Rng = () => randomInt(2 ** 47) / 2 ** 47;
 
 /** Letters and digits that are hard to mix up when read aloud or typed: no O/0, no I/1/L. */
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -38,7 +44,7 @@ export class Lobbies {
   private readonly emptyTtlMs: number;
 
   constructor(private readonly config: LobbiesConfig) {
-    this.rng = config.rng ?? Math.random;
+    this.rng = config.rng ?? secureRandom;
     this.scheduler = config.scheduler ?? realScheduler;
     this.maxLobbies = config.maxLobbies ?? 500;
     this.emptyTtlMs = config.emptyTtlMs ?? 10 * 60_000;

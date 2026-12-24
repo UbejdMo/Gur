@@ -18,9 +18,17 @@ import { RACK_HIGH } from './RackBody';
 import { Tile } from './Tile';
 import { VibrateButton } from './VibrateButton';
 import { WholeLines } from './WholeLines';
-import { SIDEWAYS_RACK_COLS, discardRowHeight, feltLayout, pileHeight, sidewaysRack } from '@/game/feltLayout';
+import {
+  BLOCK_BADGE,
+  SIDEWAYS_RACK_COLS,
+  discardRowHeight,
+  feltLayout,
+  pileHeight,
+  sidewaysRack,
+} from '@/game/feltLayout';
 import type { RowBadge } from '@/game/feltLayout';
 import { MIDDLE_REACH, MIDDLE_REACH_LOW, seatsAround, within } from '@/game/tableModel';
+import { useAskBeforeBack } from '@/hooks/askBeforeBack';
 import { vibration } from '@/hooks/vibration';
 import { useTurnBuzz } from '@/hooks/useTurnBuzz';
 import type { TableModel } from '@/game/tableModel';
@@ -111,6 +119,8 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
   const rackRef = useRef<RackHandle>(null);
   const middleRef = useRef<ComponentRef<typeof View>>(null);
   const [leaving, setLeaving] = useState(false);
+  // Going back (Android's button or edge, a browser's Back) asks as the X does, and going back again takes it away.
+  useAskBeforeBack(Boolean(onLeave) && view.status !== 'matchOver', () => setLeaving((asking) => !asking));
   const { drawMiddle, takeDiscard, takeIndicator, dropUp: playUp } = p;
   // A tile dragged up off the rack: let go on the middle it closes, anywhere else it is thrown away.
   // The same function from render to render, as the rack's drag handling needs.
@@ -181,7 +191,8 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
   // A tile on your rack is a point narrower than its slot.
   const rackTile = (wide ? sideways.slot : slotFor(width - 2 * RACK_INSET, rackEnds, rackMaxSlot)) - 1;
 
-  const panel = (seat: number | null, compact = false, fit = false) =>
+  /** Somebody's panel; `room` is how wide it may be, at the sideways table. */
+  const panel = (seat: number | null, { compact = false, fit = false, room = undefined as number | undefined } = {}) =>
     seat === null ? null : (
       <PlayerPanel
         key={seat}
@@ -197,12 +208,14 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
         totalSeconds={turnSeconds(view)}
         compact={compact}
         fit={fit}
+        room={room}
         // Yours shares its line with the buttons: on a narrow phone it is smaller, or its points would be cut off.
         small={(wide && !short) || (!wide && seat === YOU && (snug || width < 380))}
         tiny={low}
         slim={snug && seat !== YOU}
-        // The Close button takes a good part of your panel's line.
-        brief={!wide && (seat === YOU ? p.canClose : snug)}
+        // Only the points where the number of tiles has no room: three panels side by side on an upright phone, or
+        // yours while the Close button takes a good part of its line.
+        brief={low || (wide ? room !== undefined && room < ROOM_FOR_ALL : seat === YOU ? p.canClose : width < 560)}
         speech={speech?.[seat] ?? null}
         // Players near the top of the screen get theirs below, so it stays on screen; on a low table that is everybody.
         speechBelow={seat !== YOU && (!wide || low || seat === around.across)}
@@ -350,7 +363,7 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
       {!hasEmblem(loadout.table) && <Markings wide label={!short} />}
       {around.left !== null && (
         <View style={[styles.feltSide, talking(around.left)]}>
-          {panel(around.left)}
+          {panel(around.left, { room: sizes.panelRoom.side })}
           {leftFor(around.left, 'none', 'left')}
         </View>
       )}
@@ -359,7 +372,7 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
         // high up under the panel of the player across, clear of the tiles thrown up off the rack.
         <View style={styles.feltFlat}>
           <View style={[styles.feltFlatPile, talking(around.across)]}>
-            {panel(around.across)}
+            {panel(around.across, { room: sizes.panelRoom.across })}
             {pile}
             <View style={[styles.feltFlatYou, { top: badgeTop }]} pointerEvents="none">
               <SeatBadge name={names[YOU]!} seat={YOU} you />
@@ -373,7 +386,7 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
       ) : (
         <View style={styles.feltCentre}>
           <View style={[styles.feltAcross, talking(around.across)]}>
-            {panel(around.across)}
+            {panel(around.across, { room: sizes.panelRoom.across })}
             {leftFor(around.across, 'none')}
           </View>
           {pile}
@@ -382,7 +395,7 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
       )}
       {around.right !== null && (
         <View style={[styles.feltSide, talking(around.right)]}>
-          {panel(around.right)}
+          {panel(around.right, { room: sizes.panelRoom.side })}
           {leftFor(around.right, 'none', 'right')}
         </View>
       )}
@@ -402,7 +415,7 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
       {!hasEmblem(loadout.table) && <Markings wide={false} label={false} />}
       {/* As the players sit: across on top, left and right beside the pile, you at the bottom. */}
       {leftFor(around.across) ?? <View />}
-      <View style={styles.feltBeside}>
+      <View style={[styles.feltBeside, around.across === null && seats === 3 && { paddingTop: BLOCK_BADGE }]}>
         {leftFor(around.left, 'full', 'left')}
         <View style={styles.feltMiddle}>{pile}</View>
         {leftFor(around.right, 'full', 'right')}
@@ -580,9 +593,9 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
         <View style={[styles.narrowContent, snug && styles.narrowSnug]}>
           <View style={styles.panelRow}>
             {leaveButton}
-            {panel(around.left, true)}
-            {panel(around.across, true)}
-            {panel(around.right, true)}
+            {panel(around.left, { compact: true })}
+            {panel(around.across, { compact: true })}
+            {panel(around.right, { compact: true })}
           </View>
           {onTable(felt)}
           <View style={styles.statusLine}>
@@ -593,7 +606,7 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
             </View>
           </View>
           <View style={styles.statusRow}>
-            <View style={styles.youCell}>{panel(YOU, false, true)}</View>
+            <View style={styles.youCell}>{panel(YOU, { fit: true })}</View>
             {controls}
           </View>
           {/* Almost from edge to edge, so the tiles are as big as the screen allows. */}
@@ -661,6 +674,9 @@ function Markings({ wide, label }: { wide: boolean; label: boolean }) {
     </View>
   );
 }
+
+/** An opponent's panel this wide has room for the number of their tiles too, in both languages. */
+const ROOM_FOR_ALL = 176;
 
 /** Round everything on an upright screen, and on a low one. */
 const NARROW_PAD = 10;

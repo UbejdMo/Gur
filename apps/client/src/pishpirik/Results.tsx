@@ -6,8 +6,12 @@ import { brassButton, ink, leatherButton, material, serif } from './look';
 import type { PishpirikTableModel } from './model';
 import { Appear, GoldLeaf, Pop, useCountUp } from './Motion';
 import { ScorePaper } from './ScorePaper';
+import { SideNames } from './SideNames';
 import { usePT } from './strings';
 import { useInsetPadding } from '@/hooks/insets';
+
+/** A headline with more letters than this names a player, or two with long names: smaller, so it keeps to a line or two. */
+const LONG_HEADLINE = 18;
 
 /**
  * The results after a round, with card points (rule 16.6), and the winner at the end of the game:
@@ -20,16 +24,16 @@ export function Results({ model, onHome }: { model: PishpirikTableModel; onHome:
   // A sideways phone has little height: a smaller title, no crown, closer rows, so the buttons stay on screen.
   const { height, width } = useWindowDimensions();
   const short = height < 560;
+  // An upright phone in a browser: without the ornaments the end of a game fits, with its buttons.
+  const plain = height < 700;
   // A sideways phone is wide: the paper goes beside the scorecard instead of under it.
   const beside = short && width >= 640;
   const { view, names } = model;
   const result = view.results.at(-1);
   if (!result) return null;
   const sides = Array.from({ length: sideCountOf(view.settings.mode) }, (_, s) => s);
-  const sideLabel = (s: number) =>
-    seatsOf(view.settings.mode, s)
-      .map((seat) => names[seat]!)
-      .join(' & ');
+  const sideNames = (s: number) => seatsOf(view.settings.mode, s).map((seat) => names[seat]!);
+  const sideLabel = (s: number) => sideNames(s).join(' & ');
   // A public table's one round is the end too, and its winners come with the model.
   const winners = model.tableWinners ?? view.winners;
   const over = view.status === 'over' || !!model.tableWinners;
@@ -73,9 +77,11 @@ export function Results({ model, onHome }: { model: PishpirikTableModel; onHome:
       <ScrollView contentContainerStyle={[styles.scroll, clear]} style={styles.scrollBox}>
         <Pop from={0.88} style={[styles.panel, short && styles.panelShort]}>
           <View style={styles.frame} pointerEvents="none" />
-          {over && !short && (
+          {over && !plain && (
             <Pop from={2.4}>
-              <Text style={styles.crown}>♛</Text>
+              <Text style={styles.crown} testID="results-crown">
+                ♛
+              </Text>
             </Pop>
           )}
           {over && !short && showcase && (
@@ -87,10 +93,18 @@ export function Results({ model, onHome }: { model: PishpirikTableModel; onHome:
               </View>
             </Pop>
           )}
-          <Text style={[styles.title, over && styles.titleOver, short && styles.titleShort]} accessibilityRole="header">
+          <Text
+            style={[
+              styles.title,
+              over && styles.titleOver,
+              headline.length > LONG_HEADLINE && styles.titleLong,
+              short && styles.titleShort,
+            ]}
+            accessibilityRole="header"
+          >
             {headline}
           </Text>
-          <View style={[styles.rule, short && styles.hidden]}>
+          <View style={[styles.rule, (short || (over && plain)) && styles.hidden]}>
             <View style={styles.ruleLine} />
             <Text style={styles.ruleMark}>◆</Text>
             <View style={styles.ruleLine} />
@@ -98,20 +112,20 @@ export function Results({ model, onHome }: { model: PishpirikTableModel; onHome:
           {result.voided && <Text style={styles.note}>{pt.voided}</Text>}
           <View style={[styles.scoreArea, beside && styles.scoreAreaBeside]}>
             <View style={[styles.table, beside && styles.tableBeside]}>
-              <View style={styles.row}>
+              <View style={[styles.row, styles.headRow]}>
                 <Text style={[styles.cell, styles.labelCell]} />
                 {sides.map((s) => (
-                  <Text key={s} style={[styles.cell, styles.head, s === view.side && styles.mine]} numberOfLines={2}>
-                    {winners.includes(s) ? '♛ ' : ''}
-                    {sideLabel(s)}
-                  </Text>
+                  <SideNames
+                    key={s}
+                    names={sideNames(s)}
+                    crowned={winners.includes(s)}
+                    style={[styles.head, s === view.side && styles.mine]}
+                  />
                 ))}
               </View>
               {rows.map((row, i) => (
                 <Appear key={row.label} delay={150 + i * step} style={[styles.row, short && styles.rowShort]}>
-                  <Text style={[styles.cell, styles.labelCell]} numberOfLines={1}>
-                    {row.label}
-                  </Text>
+                  <Text style={[styles.cell, styles.labelCell]}>{row.label}</Text>
                   {sides.map((s) => (
                     <Text key={s} style={[styles.cell, styles.value]}>
                       {row.value(s)}
@@ -120,24 +134,24 @@ export function Results({ model, onHome }: { model: PishpirikTableModel; onHome:
                 </Appear>
               ))}
               <Appear delay={150 + rows.length * step} style={[styles.row, styles.rowStrong, short && styles.rowShort]}>
-                <Text style={[styles.cell, styles.labelCell, styles.labelStrong]} numberOfLines={1}>
-                  {pt.roundPoints}
-                </Text>
+                <Text style={[styles.cell, styles.labelCell, styles.labelStrong]}>{pt.roundPoints}</Text>
                 {sides.map((s) => (
                   <Counted key={s} to={result.sides[s]!.total} from={0} delay={150 + rows.length * step} />
                 ))}
               </Appear>
             </View>
-            <ScorePaper
-              results={view.results}
-              sides={sides}
-              names={sides.map(sideLabel)}
-              totals={sides.map((s) => view.sides[s]!.score)}
-              mine={view.side}
-              winners={over ? winners : []}
-              target={model.tableWinners ? null : view.settings.target}
-              delay={150 + (rows.length + 1) * step}
-            />
+            <View style={beside && styles.paperBeside}>
+              <ScorePaper
+                results={view.results}
+                sides={sides}
+                names={sides.map(sideNames)}
+                totals={sides.map((s) => view.sides[s]!.score)}
+                mine={view.side}
+                winners={over ? winners : []}
+                target={model.tableWinners ? null : view.settings.target}
+                delay={150 + (rows.length + 1) * step}
+              />
+            </View>
           </View>
           {/* Online, the next round also starts by itself; only the host can start it sooner. */}
           {!over && model.nextRoundIn !== undefined && model.nextRoundIn !== null && (
@@ -243,6 +257,7 @@ const styles = StyleSheet.create({
   },
   title: { color: ink.ivory, fontSize: 22, fontWeight: '700', textAlign: 'center', fontFamily: serif },
   titleOver: { fontSize: 28, color: ink.brassLight },
+  titleLong: { fontSize: 21 },
   rule: { flexDirection: 'row', alignItems: 'center', gap: 8, width: '60%' },
   ruleLine: { flex: 1, height: 1, backgroundColor: 'rgba(212, 174, 98, 0.4)' },
   ruleMark: { color: ink.brass, fontSize: 8 },
@@ -251,6 +266,7 @@ const styles = StyleSheet.create({
   scoreAreaBeside: { flexDirection: 'row', alignItems: 'center' },
   table: { width: '100%' },
   tableBeside: { flex: 1.3, width: 'auto' },
+  paperBeside: { flex: 1 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -258,11 +274,12 @@ const styles = StyleSheet.create({
     borderBottomColor: 'rgba(212, 174, 98, 0.12)',
     paddingVertical: 5,
   },
+  headRow: { alignItems: 'flex-end' },
   rowStrong: { backgroundColor: 'rgba(212, 174, 98, 0.08)' },
   cell: { flex: 1, textAlign: 'center', color: ink.ivory, fontSize: 13 },
-  labelCell: { flex: 1.4, textAlign: 'left', color: ink.ivoryMuted, paddingLeft: 6 },
+  labelCell: { flex: 1.2, textAlign: 'left', color: ink.ivoryMuted, paddingLeft: 6 },
   labelStrong: { color: ink.ivory, fontWeight: '700' },
-  head: { fontWeight: '700', fontSize: 13, fontFamily: serif },
+  head: { color: ink.ivory, fontSize: 13, fontFamily: serif },
   mine: { color: ink.brassLight },
   value: { fontWeight: '600' },
   valueStrong: { fontWeight: '800', fontSize: 15 },

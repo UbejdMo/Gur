@@ -31,8 +31,14 @@ export function discardRowHeight(tile: number): number {
 }
 
 /**
+ * How far a block's badge stands up from its top edge: over the table's empty corner, beside the row
+ * of the player across, and never on the tiles, whose numbers it would cover.
+ */
+export const BLOCK_BADGE = 18;
+
+/**
  * A player at the side may have their six tiles in a block instead: two across and three down on an
- * upright table, three across and two down on a low one. Its badge, if any, sits on its top edge.
+ * upright table, three across and two down on a low one. Its badge, if any, stands on its top edge.
  */
 export const BLOCK_COLS = { tall: 2, low: 3 } as const;
 
@@ -73,6 +79,12 @@ export type FeltLayout = {
   discardTile: number;
   /** How many face-down stacks the middle shows at most. */
   stacks: number;
+  /**
+   * Sideways: how wide an opponent's panel may be. At the sides it stands over their tiles and on a phone is
+   * no wider than those (a bigger table has room to spare); across it has what the tiles beside it leave. So a
+   * long name is cut short, and lies over nobody else's panel or tiles.
+   */
+  panelRoom: { side: number; across: number };
 };
 
 export type FeltOptions = {
@@ -93,6 +105,8 @@ const GAP = 8;
 const MIN_TILE = 12;
 const MAX_STACKS = 8;
 const MIN_STACKS = 3;
+/** An opponent's panel this wide shows the longest name there is (16 letters) whole. */
+const PANEL_ENOUGH = 210;
 
 /**
  * Fits the pile and every player's six tiles into the felt's inner width and height, with those tiles
@@ -118,20 +132,29 @@ export function feltLayout(width: number, height: number, tile: number, options:
     const ways = [DISCARDS_SHOWN, BLOCK_COLS.low].flatMap((sideCols) =>
       (['cross', 'crossFlat'] as const).map((arrangement): FeltLayout => {
         const flat = arrangement === 'crossFlat';
+        /** The width the centre needs. */
+        const middle = (n: number) =>
+          flat
+            ? Math.max(across * panelWidth, pileAtLeast) + GAP + discardRowWidth(n, 'none')
+            : Math.max(across * (panelWidth + GAP + discardRowWidth(n, 'none')), pileAtLeast, discardRowWidth(n));
         const discardTile = biggest((n) => {
           const row = discardRowHeight(n);
           const down = flat
             ? Math.max(across * (row + GAP) + row, across * (panelHeight + GAP) + pile)
             : across * (row + GAP) + pile + GAP + row;
-          const wide = flat
-            ? Math.max(across * panelWidth, pileAtLeast) + GAP + discardRowWidth(n, 'none')
-            : Math.max(across * (panelWidth + GAP + discardRowWidth(n, 'none')), pileAtLeast, discardRowWidth(n));
           const side = seats > 2 ? panelHeight + GAP + discardBlockHeight(n, sideCols) : 0;
-          return Math.max(down, side) <= height && wide <= width - sides(n, sideCols);
+          return Math.max(down, side) <= height && middle(n) <= width - sides(n, sideCols);
         });
         const centre = width - sides(discardTile, sideCols);
+        // What a bigger table has to spare goes to the names: across first, then at the sides.
+        const spare = flat ? 0 : Math.max(0, centre - middle(discardTile));
+        const forAcross = across * Math.min(spare, PANEL_ENOUGH - panelWidth);
         const stacks = stacksIn(flat ? centre - GAP - discardRowWidth(discardTile, 'none') : centre);
-        return { arrangement, sideCols, discardTile, stacks };
+        const panelRoom = {
+          side: discardBlockWidth(discardTile, sideCols) + Math.floor((spare - forAcross) / 2),
+          across: flat ? Math.max(panelWidth, pileWidth(stacks, tile)) : panelWidth + forAcross,
+        };
+        return { arrangement, sideCols, discardTile, stacks, panelRoom };
       }),
     );
     // The biggest tiles win; where it makes no difference, everything in rows and the pile in the centre.
@@ -142,11 +165,15 @@ export function feltLayout(width: number, height: number, tile: number, options:
   const sideCols = BLOCK_COLS.tall;
   const rows = seats === 3 ? 1 : 2;
   const discardTile = biggest((n) => {
-    const middle = Math.max(pile, seats > 2 ? discardBlockHeight(n, sideCols) : 0);
+    // With nobody across there is no empty corner over the blocks: their badges need the room there.
+    const badge = seats === 3 ? BLOCK_BADGE : 0;
+    const middle = Math.max(pile, seats > 2 ? badge + discardBlockHeight(n, sideCols) : 0);
     const down = rows * (discardRowHeight(n) + GAP) + middle;
     return down <= height && Math.max(discardRowWidth(n), pileAtLeast + sides(n, sideCols)) <= width;
   });
-  return { arrangement: 'ring', sideCols, discardTile, stacks: stacksIn(width - sides(discardTile, sideCols)) };
+  const stacks = stacksIn(width - sides(discardTile, sideCols));
+  // (the panels are in a line above the table)
+  return { arrangement: 'ring', sideCols, discardTile, stacks, panelRoom: { side: width, across: width } };
 }
 
 /** The most columns the rack gets when the phone is sideways: enough room to sort a hand, no more. */

@@ -118,7 +118,7 @@ interface Member {
 
 export class Lobby {
   readonly code: string;
-  /** A public table: no leader, one round, no bots, and it starts by itself. */
+  /** A public table: no leader and no bots, one match of 1, 3 or 5 rounds, and it starts by itself. */
   readonly isOpen: boolean;
   private members: Member[] = [];
   /** How many games this lobby has dealt, and the round the design below was fixed for. */

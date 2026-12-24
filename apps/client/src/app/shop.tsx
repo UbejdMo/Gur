@@ -19,6 +19,7 @@ import { AVATAR_IDS, avatarImages, isAvatarId } from '@/cosmetics/skins';
 import { COIN_DESIGNS, PREMIUM_DESIGNS, isPremium, isThemeId } from '@/cosmetics/themes';
 import type { ThemeId } from '@/cosmetics/themes';
 import { Showcase } from '@/cosmetics/Showcase';
+import { useBackCloses } from '@/hooks/backCloses';
 import { useT } from '@/i18n';
 import { Card } from '@/pishpirik/Card';
 import { brassButton, colors, leatherButton, leatherPanel, material, room, serif, shadow } from '@/theme';
@@ -100,6 +101,7 @@ export default function ShopScreen() {
   // A design seen up close, as on its board (also from an address: /shop?preview=kosovoDiamond).
   const asked = useLocalSearchParams<{ preview?: string }>().preview;
   const [preview, setPreview] = useState<ThemeId | null>(isThemeId(asked) && asked !== 'classic' ? asked : null);
+  useBackCloses(preview !== null, () => setPreview(null));
   const signedIn = Boolean(profile);
   const space = Math.min(screen.width, 1000) - insets.left - insets.right - 32;
   const columns = space >= 760 ? 4 : space >= 540 ? 3 : 2;
@@ -320,19 +322,20 @@ export default function ShopScreen() {
                     <Text style={styles.leatherText}>{t.shop.soon}</Text>
                   </View>
                 ) : (
+                  // Signed out, the button does what it says: it signs you in, and back here.
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={`${t.shop.buyFor(t.shop.coins(item.coins ?? 0))}: ${label}`}
-                    disabled={busy !== null || !signedIn}
-                    onPress={() => void buy(item)}
+                    accessibilityLabel={`${signedIn ? t.shop.buyFor(t.shop.coins(item.coins ?? 0)) : t.shop.signIn}: ${label}`}
+                    disabled={busy !== null || !(signedIn || available)}
+                    onPress={() => void (signedIn ? buy(item) : account.signIn(returnAddress(true)))}
                     style={({ pressed }) => [
                       styles.action,
-                      styles.brass,
-                      (!signedIn || busy !== null) && styles.dim,
+                      signedIn ? styles.brass : styles.leather,
+                      (busy !== null || !(signedIn || available)) && styles.dim,
                       pressed && styles.pressed,
                     ]}
                   >
-                    <Text style={styles.brassText}>
+                    <Text style={signedIn ? styles.brassText : styles.leatherText}>
                       {signedIn ? t.shop.buyFor((item.coins ?? 0).toLocaleString()) : t.shop.signIn}
                     </Text>
                   </Pressable>

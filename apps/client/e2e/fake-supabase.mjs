@@ -34,8 +34,13 @@ const friendsWith = (a, b) =>
     (f) => f.accepted && ((f.requester === a && f.addressee === b) || (f.requester === b && f.addressee === a)),
   );
 let players = 0;
-/** FAKE_OWNERS=1 makes every player an owner (#owner: every design), to look at the premium designs. */
+/**
+ * FAKE_OWNERS=1 makes every player an owner (#owner: every design) with the title that is longest in Albanian,
+ * to look at the premium designs and at what players bring to a table.
+ */
 const OWNERS = process.env.FAKE_OWNERS === '1';
+/** The players a test gave a title and #owner (`/test/player`). */
+const grown = new Map();
 /** Each player's coins, items and what they use (the shop). */
 const wallets = new Map();
 const walletOf = (id) => {
@@ -407,6 +412,16 @@ const server = createServer((request, response) => {
 
     // What the browser tests may look at: the reports made so far.
     if (url.pathname === '/test/reports') return send(response, 200, reports);
+    // For the tests: a player as they are after a long time here (a name, a title, #owner, a frame).
+    if (url.pathname === '/test/player' && request.method === 'POST') {
+      const { publicId, username, title, owner, frame } = await bodyOf(request);
+      const p = [...profiles.values()].find((x) => x.public_id === publicId);
+      if (!p) return send(response, 404, { message: 'No such player' });
+      p.username = username;
+      grown.set(p.id, { title, owner });
+      walletOf(p.id).loadout.frame = frame;
+      return send(response, 200, { ok: true });
+    }
 
     // A player deletes their own account: the profile goes, and their sign-ins stop working.
     // The shop, as in supabase/migrations/0009_shop.sql, in short. Every new player starts with
@@ -466,12 +481,13 @@ const server = createServer((request, response) => {
         const p = [...profiles.values()].find((x) => x.public_id === args.player_public_id);
         if (!p) return send(response, 200, null);
         const w = walletOf(p.id);
-        const game = { played: 0, won: 0, bestStreak: 0, counts: {}, title: 'beginner' };
+        const { title, owner } = grown.get(p.id) ?? { title: OWNERS ? 'pro' : 'beginner', owner: OWNERS };
+        const game = { played: 0, won: 0, bestStreak: 0, counts: {}, title };
         return send(response, 200, {
           username: p.username,
           publicId: p.public_id,
           avatarUrl: p.avatar_url,
-          owner: false,
+          owner,
           loadout: w.loadout,
           games: { gur: game, pishpirik: game },
           achievements: [],

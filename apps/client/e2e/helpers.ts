@@ -1,6 +1,21 @@
-import { expect } from '@playwright/test';
+import { expect, test as playwright } from '@playwright/test';
 import type { Browser, Page } from '@playwright/test';
 import { ACCOUNTS_KEY, ACCOUNTS_PORT, SERVER_PORT } from '../playwright.config';
+
+/**
+ * The `test` of every file here: Playwright's, and when a test is over it closes the browsers the test opened for
+ * its players. Left open, their games played on behind the tests that came after: with 18 of them, one of 4 seconds
+ * took 32, and now and then one ran out of time.
+ */
+export const test = playwright.extend<{ leavesNothingOpen: void }>({
+  leavesNothingOpen: [
+    async ({ browser }, runTest) => {
+      await runTest();
+      await Promise.all(browser.contexts().map((context) => context.close()));
+    },
+    { auto: true },
+  ],
+});
 
 /**
  * A signed-in player in a browser of their own, pointed at the game server and the stand-in

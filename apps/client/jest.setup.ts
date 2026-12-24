@@ -64,3 +64,7 @@ jest.mock('expo-haptics', () => ({
   ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
   NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
 }));
+
+// A table asks before a way back leaves it, which takes the app's navigator; tests draw a table on its own.
+// `ask-before-back-test.tsx` tries the real one in a small app of its own.
+jest.mock('@/hooks/askBeforeBack', () => ({ useAskBeforeBack: () => {} }));

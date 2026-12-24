@@ -1,6 +1,7 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import type { Browser, BrowserContext } from '@playwright/test';
 import { SERVER_PORT } from '../playwright.config';
+import { test } from './helpers';
 
 /**
  * A player whose app goes away during a game (here: their page is closed), in both games: their

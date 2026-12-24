@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,6 +13,12 @@ import { useT } from '@/i18n';
 type Shown = GameInvite & { until: number; key: number };
 
 /**
+ * The screens with a table on them, or a waiting room. The friend's table takes the place of one of these: laid
+ * over it, the old game went on underneath, playing by itself and buzzing the phone for turns nobody saw.
+ */
+const TABLES = new Set(['/play', '/gur-learn', '/lobby', '/pishpirik/play', '/pishpirik/learn', '/pishpirik/lobby']);
+
+/**
  * Keeps the server told whether you are signed in, so friends can invite you and write to
  * you, passes new-message nudges to the messages store, and shows an invitation when one
  * comes, to a Gur lobby or a Pishpirik table: who invites you, Join and Not now, and the
@@ -23,6 +29,7 @@ export function Invites() {
   const t = useT();
   const { status, profile } = useAccount();
   const insets = useSafeAreaInsets();
+  const here = usePathname();
   const [shown, setShown] = useState<Shown | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [problem, setProblem] = useState<string | null>(null);
@@ -82,7 +89,11 @@ export function Invites() {
       return;
     }
     setShown(null);
-    router.push(pishpirik ? '/pishpirik/lobby' : '/lobby');
+    const there = pishpirik ? '/pishpirik/lobby' : '/lobby';
+    // Already on that screen (at another table of the same game): it shows the new one by itself.
+    if (here === there) return;
+    if (TABLES.has(here)) router.replace(there);
+    else router.push(there);
   };
 
   return (

@@ -60,7 +60,7 @@ const lobbyState = (over: Partial<PishpirikLobbyState> = {}): PishpirikLobbyStat
 });
 
 async function settle() {
-  for (let i = 0; i < 5; i++) await Promise.resolve();
+  for (let i = 0; i < 10; i++) await Promise.resolve();
 }
 
 function make(store = memoryStore(), token: string | null = null) {
@@ -160,8 +160,9 @@ describe("the app's line to Pishpirik", () => {
     const store = memoryStore({ 'gur.pishpirik.session': JSON.stringify({ code: 'PQRST', memberId: 'key-3' }) });
     const { connection, sockets } = make(store);
     const held = connection.peekSaved();
-    await settle();
     const socket = sockets[0]!;
+    socket.fire('connect');
+    await settle();
     expect(socket.last('peek').payload).toEqual({ code: 'PQRST', memberId: 'key-3' });
     socket.last('peek').reply({ ok: true, held: true, over: false, waitsMs: 9_000 });
     expect(await held).toEqual({ state: 'held', waitsMs: 9_000 });
@@ -174,8 +175,9 @@ describe("the app's line to Pishpirik", () => {
   it('invites a friend to your table with your sign-in token, as in Gur', async () => {
     const { connection, sockets } = make(memoryStore(), 'token-ana');
     const sent = connection.invite('user-ben');
-    await settle();
     const socket = sockets[0]!;
+    socket.fire('connect');
+    await settle();
     expect(socket.last('invite').payload).toEqual({ userId: 'user-ben', token: 'token-ana' });
     socket.last('invite').reply({ ok: true, seconds: 10 });
     expect(await sent).toEqual({ ok: true, seconds: 10 });
@@ -185,6 +187,7 @@ describe("the app's line to Pishpirik", () => {
     const { connection, sockets } = make();
     void connection.start();
     const socket = sockets[0]!;
+    socket.fire('connect');
     const line = (id: number) => ({ id, from: 'c', seat: 0, name: 'Ana', text: `l${id}`, at: id });
     socket.fire('chat', { lines: [line(2), line(1)], reset: true });
     expect(connection.get().chat.map((l) => [l.id, l.fresh])).toEqual([
@@ -229,11 +232,13 @@ describe("the app's line to Pishpirik", () => {
     const saved = { 'gur.pishpirik.session': JSON.stringify({ code: 'PQRST', memberId: 'key-1' }) };
     const { connection, sockets } = make(memoryStore(saved));
     const back = connection.resume();
+    sockets[0]!.fire('connect');
     sockets[0]!.last('rejoin').reply({ ok: true });
     expect(await back).toBe(true);
 
     const gone = make(memoryStore(saved));
     const again = gone.connection.resume();
+    gone.sockets[0]!.fire('connect');
     gone.sockets[0]!.last('rejoin').reply({ ok: false, error: 'You are no longer in that lobby' });
     expect(await again).toBe(false);
     expect(gone.connection.hasSavedSession()).toBe(false);
@@ -243,6 +248,7 @@ describe("the app's line to Pishpirik", () => {
     // asked twice before the server answers (the app opening, the table screen): one question
     const twice = make(memoryStore(saved));
     const [one, two] = [twice.connection.resume(), twice.connection.resume()];
+    twice.sockets[0]!.fire('connect');
     expect(twice.sockets[0]!.sent.filter((s) => s.event === 'rejoin')).toHaveLength(1);
     twice.sockets[0]!.last('rejoin').reply({ ok: true });
     expect([await one, await two]).toEqual([true, true]);

@@ -1,6 +1,6 @@
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react-native';
 import type * as ReactModule from 'react';
-import { StyleSheet } from 'react-native';
+import { BackHandler, Platform, StyleSheet } from 'react-native';
 import { tileId } from '@gur/engine';
 import type { PlayerView } from '@gur/engine';
 import { DEFAULT_SETTINGS, cardId, createGameWithDeck } from '@gur/pishpirik';
@@ -603,6 +603,39 @@ describe('the shop screen', () => {
     expect(screen.getByTestId('shop-item-avatar:jokerSmile')).toHaveTextContent(/1,500/);
     await fireEvent.press(screen.getByTestId('shop-tab-cards'));
     expect(screen.getByTestId('shop-item-cards:kosovoDiamond')).toHaveTextContent(/Coming soon/);
+  });
+
+  it("signed out, an item's button signs you in, as it says", async () => {
+    await render(<ShopScreen />);
+    const signIn = jest.spyOn(mockHolder.account!, 'signIn');
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in to buy: Emerald Felt' }));
+    expect(signIn).toHaveBeenCalledTimes(1);
+  });
+
+  it('on Android, Back closes a design that is open up close, and stays in the shop', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    type Handler = Parameters<typeof BackHandler.addEventListener>[1];
+    const pressed: Handler[] = [];
+    const listen = jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_, handler) => {
+      pressed.push(handler);
+      return { remove: () => pressed.splice(pressed.indexOf(handler), 1) };
+    });
+    try {
+      await render(<ShopScreen />);
+      expect(pressed).toHaveLength(0); // nothing open: Back is the navigator's
+      await fireEvent.press(screen.getByRole('button', { name: 'See Emerald Felt up close' }));
+      expect(screen.getByTestId('design-showcase')).toBeOnTheScreen();
+      let kept: boolean | null | undefined;
+      await act(async () => {
+        kept = pressed.at(-1)!({} as Parameters<Handler>[0]);
+      });
+      expect(kept).toBe(true); // it goes no further
+      expect(screen.queryByTestId('design-showcase')).toBeNull();
+      expect(pressed).toHaveLength(0);
+    } finally {
+      listen.mockRestore();
+      jest.restoreAllMocks();
+    }
   });
 
   it('the avatars always start with your Google picture: the only picture of your own, and the way back to it', async () => {

@@ -9,6 +9,7 @@
  */
 import type { Namespace, Server, Socket } from 'socket.io';
 import { LobbyError, cleanName } from '../lobby';
+import { assertHere, ownSeat } from '../seats';
 import type { SignedInPlayer } from '../lobby';
 import type { Ack } from '../protocol';
 import { PishpirikLobbies } from './lobbies';
@@ -179,10 +180,18 @@ export function attachPishpirik(server: Server, config: PishpirikServerConfig = 
     socket.on('create', (request, reply) =>
       answer(reply, async () => {
         const player = await identify(request?.token);
-        release(socket, true);
+        assertHere(socket);
+        if (!player) cleanName(request?.name); // before a lobby is made for them
         const lobby = lobbies.create();
         const memberId = lobby.join(request?.name, player, request?.theme);
-        if (request?.settings) lobby.setSettings(memberId, request.settings);
+        try {
+          if (request?.settings) lobby.setSettings(memberId, request.settings);
+        } catch (e) {
+          lobby.leave(memberId); // nobody is in it then, so the lobby goes too
+          throw e;
+        }
+        // The seat they had is given up only now that the new one is theirs.
+        release(socket, true);
         sit(socket, lobby, memberId);
         return { code: lobby.code, memberId };
       }),
@@ -194,10 +203,12 @@ export function attachPishpirik(server: Server, config: PishpirikServerConfig = 
         const player = await identify(request?.token);
         // Checking the sign-in took a moment: look the lobby up again, it may be gone.
         const lobby = lobbies.find(request?.code);
-        // A signed-in player who is already in this lobby takes their own seat again.
-        const seat = player ? lobby.seatOfAccount(player.userId) : null;
-        if (seat !== socket.data.memberId) release(socket, true);
+        assertHere(socket);
+        // Someone already in this lobby takes their own seat again, as in Gur.
+        const seat = player ? lobby.seatOfAccount(player.userId) : ownSeat(socket, lobby);
         const memberId = seat ?? lobby.join(request?.name, player, request?.theme);
+        // Only now is the seat they had given up: a lobby that is full, or has started, leaves them in it.
+        if (memberId !== socket.data.memberId) release(socket, true);
         if (seat && request?.theme !== undefined) lobby.equip(seat, request.theme);
         sit(socket, lobby, memberId);
         return { code: lobby.code, memberId };
@@ -207,6 +218,7 @@ export function attachPishpirik(server: Server, config: PishpirikServerConfig = 
     socket.on('find', (request, reply) =>
       answer(reply, async () => {
         const player = await identify(request?.token);
+        assertHere(socket);
         // A guest's name is checked before they leave the table they were at.
         if (!player) cleanName(request?.name);
         release(socket, true);

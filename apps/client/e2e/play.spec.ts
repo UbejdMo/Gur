@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { longBuzzes, watchVibration } from './helpers';
+import { longBuzzes, test, watchVibration } from './helpers';
 
 // The web build is a single-page app: open it from the home page, the way players arrive.
 // The tests let the bots take 1 second a turn, the shortest there is.
@@ -316,4 +316,30 @@ test('tap a tile, then the Discard button', async ({ page }) => {
   await expect(page.getByTestId('rack-tile').nth(3)).toHaveAttribute('aria-selected', 'true');
   await page.getByRole('button', { name: 'Discard' }).click();
   await expect(page.getByTestId('rack-tile')).toHaveCount(14);
+});
+
+test("a browser's Back asks before it leaves a game, and the game goes on if you stay", async ({ page }) => {
+  await startGame(page);
+  await rackSettled(page);
+  const rack = () => page.getByTestId('rack-tile').allTextContents();
+  const dealt = await rack();
+  // On a phone this is a finger coming in from the edge of the screen, as when a tile is dragged from there.
+  await page.goBack();
+  const ask = page.getByTestId('leave-confirm');
+  await expect(ask).toContainText('Leave the game?');
+  await expect(page).toHaveURL(/\/play/);
+  await page.getByRole('button', { name: 'Keep playing' }).click();
+  await expect(ask).toHaveCount(0);
+  expect(await rack()).toEqual(dealt);
+  // twice in a row: asked again, and going back once more takes the question away
+  await page.goBack();
+  await expect(ask).toBeVisible();
+  await page.goBack();
+  await expect(ask).toHaveCount(0);
+  await expect(page).toHaveURL(/\/play/);
+  // and Leave leaves
+  await page.goBack();
+  await ask.getByRole('button', { name: 'Leave', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Gur' })).toBeVisible();
+  await expect(page).toHaveURL(/\/gur$/);
 });

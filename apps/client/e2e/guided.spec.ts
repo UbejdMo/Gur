@@ -1,5 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
+import { test } from './helpers';
 
 // The guided first game of Gur (src/app/gur-learn.tsx): offered the first time Gur's first screen
 // opens, played with a coach at the top of the table, and skippable at any time.

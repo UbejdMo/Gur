@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MAX_BOT_SECONDS, MIN_BOT_SECONDS } from '@/game/botSettings';
 import type { BotSettings } from '@/game/botSettings';
+import { Toggle } from './Toggle';
 import { brassButton, colors, material, serif, tileInk } from '@/theme';
 import { useT } from '@/i18n';
 
@@ -24,13 +25,7 @@ export function BotsSetup({ initial, onStart }: Props) {
           <Text style={styles.optionTitle}>{t.common.allowAceHigh}</Text>
           <Text style={styles.hint}>{t.common.aceHighHint}</Text>
         </View>
-        <Switch
-          accessibilityLabel={t.common.allowAceHigh}
-          value={aceHigh}
-          onValueChange={setAceHigh}
-          trackColor={{ true: colors.accent, false: colors.table }}
-          thumbColor={colors.accentLight}
-        />
+        <Toggle label={t.common.allowAceHigh} value={aceHigh} onChange={setAceHigh} />
       </View>
 
       <View style={styles.optionColumn}>
@@ -80,9 +75,13 @@ const styles = StyleSheet.create({
   hint: { color: colors.textMuted, fontSize: 13, lineHeight: 18 },
   strong: { color: colors.text, fontWeight: '800' },
   // The seconds are little stones: the one picked is lifted, with a yellow edge.
-  seconds: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
+  // All ten in one row, a little narrower where they have to be: the 10 never stands alone under the others.
+  seconds: { flexDirection: 'row', gap: 5, marginTop: 6 },
   second: {
-    width: 30,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 24,
+    maxWidth: 34,
     height: 40,
     borderRadius: 6,
     backgroundColor: colors.tileBack,

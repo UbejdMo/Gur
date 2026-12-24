@@ -1,6 +1,6 @@
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { SeatLook } from '@gur/server/protocol';
-import { Framed, TitleLine, pictureOf } from './Look';
+import { Framed, TitleLine, pictureOf, useLoadable } from './Look';
 import { SpeechBubble } from './SpeechBubble';
 import { frameReach } from '@/cosmetics/designArt';
 import { colors, material, medallion, serif, shadow, tableTextMax } from '@/theme';
@@ -22,7 +22,10 @@ type Props = {
   compact?: boolean;
   /** Smaller side panel for short landscape screens. */
   small?: boolean;
-  /** One line only, for a phone held sideways inside a browser, where height is very short. */
+  /**
+   * As low as it goes, for a phone held sideways, where height is very short: the name over the points, small.
+   * Yours has only the points: the badge says "You".
+   */
   tiny?: boolean;
   /** Low, the picture beside the name: at the top of an upright phone with little height to spare. */
   slim?: boolean;
@@ -30,6 +33,8 @@ type Props = {
   brief?: boolean;
   /** No size of its own: it takes the room it is given, its words cut short with an ellipsis. */
   fit?: boolean;
+  /** The widest it may be: a longer name is cut short with an ellipsis. */
+  room?: number;
   /** What they just said at the table, popping up over the panel for a few seconds. */
   speech?: { id: number; text: string } | null;
   /** The bubble goes below the panel (players along the top of the screen). */
@@ -70,8 +75,9 @@ export function PlayerPanel({
   small,
   tiny,
   slim,
-  brief = slim,
+  brief = slim || tiny,
   fit,
+  room,
   speech,
   speechBelow,
   speechAlign,
@@ -80,7 +86,10 @@ export function PlayerPanel({
 }: Props) {
   const t = useT();
   const color = avatarColor(seat);
+  // Short of room, only the points: everybody holds 14 tiles, 15 on their turn.
+  const detail = brief ? t.table.seatPoints(points) : t.table.seatLong(tileCount, points);
   const avatar = look?.avatar && !(you && tiny) ? pictureOf(look.avatar, null) : null;
+  const picture = useLoadable(avatarUrl);
   const badgeSize = tiny ? 24 : slim ? 28 : compact || small ? 34 : 46;
   // The words keep clear of a big frame, beside the picture or below it (a wreath reaches out past the gap).
   const reach = frameReach(look?.frame, badgeSize);
@@ -99,6 +108,7 @@ export function PlayerPanel({
         tiny && styles.tiny,
         slim && styles.slim,
         fit && styles.fit,
+        room !== undefined && { minWidth: Math.min(room, tiny ? TINY_WIDTH : SMALL_WIDTH), maxWidth: room },
         isTurn && styles.turn,
         speech && styles.talking,
       ]}
@@ -118,11 +128,12 @@ export function PlayerPanel({
           {/* Your own badge keeps saying "You": on the one-line panel it is the only thing that does. */}
           {avatar ? (
             <Image source={avatar} style={styles.picture} testID={`avatar-${seat}`} accessibilityIgnoresInvertColors />
-          ) : avatarUrl && !you ? (
+          ) : picture.url && !you ? (
             <Image
-              source={{ uri: avatarUrl }}
+              source={{ uri: picture.url }}
               style={styles.picture}
               testID={`picture-${seat}`}
+              onError={picture.onError}
               accessibilityIgnoresInvertColors
             />
           ) : (
@@ -135,26 +146,34 @@ export function PlayerPanel({
           )}
         </View>
       </Framed>
-      <View style={[styles.info, tiny && styles.infoTiny, slim && styles.infoSlim, clear]}>
+      <View
+        style={[
+          styles.info,
+          tiny && styles.infoTiny,
+          slim && styles.infoSlim,
+          compact && !slim && styles.infoBelow,
+          clear,
+        ]}
+      >
         {/* Your own one-line panel skips the name: the badge already says "You". */}
         {!(tiny && you) && (
           <Text
-            style={[styles.name, (tiny || slim) && styles.nameTiny]}
+            style={[styles.name, (tiny || slim) && styles.nameTiny, tiny && styles.nameLow]}
             numberOfLines={1}
             maxFontSizeMultiplier={tableTextMax}
           >
             {name}
           </Text>
         )}
-        <Text style={[styles.detail, tiny && styles.detailTiny]} numberOfLines={1} maxFontSizeMultiplier={tableTextMax}>
-          {/* Short of room, only the points: everybody holds 14 tiles, 15 on their turn. */}
-          {brief
-            ? t.table.seatPoints(points)
-            : tiny && !you
-              ? t.table.seatShort(tileCount, points)
-              : t.table.seatLong(tileCount, points)}
+        <Text
+          style={[styles.detail, tiny && styles.detailTiny, slim && detail.length > 7 && styles.detailLong]}
+          numberOfLines={1}
+          maxFontSizeMultiplier={tableTextMax}
+        >
+          {detail}
         </Text>
-        {!tiny && <TitleLine look={look} small={compact || small} />}
+        {/* A low panel has no line to spare for a title: it is on the player's card, a tap away. */}
+        {!tiny && !slim && <TitleLine look={look} small={compact || small} />}
         {secondsLeft !== undefined && secondsLeft !== null && (
           // On the one-line panel the timer runs along the bottom edge, so the text keeps the width.
           <View style={[styles.timerTrack, tiny ? styles.timerTiny : (compact || slim || fit) && styles.timerSlim]}>
@@ -175,6 +194,10 @@ export function PlayerPanel({
   );
 }
 
+/** The least a panel at the sideways table takes, so a short name gets a plaque and not a stamp. */
+const SMALL_WIDTH = 130;
+const TINY_WIDTH = 110;
+
 /** Between the picture and the words, for each size of panel. */
 const GAP = { full: 10, compact: 4, small: 8, tiny: 6, slim: 7 };
 
@@ -194,8 +217,8 @@ const styles = StyleSheet.create({
     minWidth: 150,
   },
   compact: { flexDirection: 'column', gap: GAP.compact, padding: 6, minWidth: 0, flex: 1 },
-  small: { padding: 6, gap: GAP.small, minWidth: 130 },
-  tiny: { padding: 3, gap: GAP.tiny, minWidth: 124, borderRadius: 10 },
+  small: { padding: 6, gap: GAP.small, minWidth: SMALL_WIDTH },
+  tiny: { padding: 3, gap: GAP.tiny, minWidth: TINY_WIDTH, borderRadius: 10 },
   slim: { flexDirection: 'row', gap: GAP.slim, paddingVertical: 6, paddingHorizontal: 6, borderRadius: 13 },
   fit: { minWidth: 0, flexGrow: 1 },
   turn: {
@@ -222,10 +245,16 @@ const styles = StyleSheet.create({
   avatarTiny: { width: 24, height: 24, borderRadius: 12, borderWidth: 1 },
   avatarSlim: { width: 28, height: 28, borderRadius: 14 },
   initialTiny: { fontSize: 9 },
-  infoTiny: { flexDirection: 'row', alignItems: 'baseline', gap: 5 },
+  infoTiny: { gap: 0 },
   infoSlim: { flex: 1, gap: 1 },
+  // Below the picture the words have the panel's width, and no more: a longer name is cut short.
+  infoBelow: { maxWidth: '100%' },
   nameTiny: { fontSize: 12 },
-  detailTiny: { fontSize: 10 },
+  // The heights are given, as every phone's font has its own and the panel is as low as it can be.
+  nameLow: { lineHeight: 14 },
+  detailTiny: { fontSize: 10, lineHeight: 12 },
+  // Three of these share an upright phone's width: "-10 pikë" has to be whole there as well.
+  detailLong: { fontSize: 11, letterSpacing: 0 },
   timerTiny: { position: 'absolute', left: 0, right: 0, bottom: -5, width: 'auto', height: 3, marginTop: 0 },
   // Upright: a thin line under the words, so a panel is as high with it as without and the table keeps its size.
   timerSlim: { position: 'absolute', left: 0, right: 0, bottom: -5, width: 'auto', height: 3, marginTop: 0 },
@@ -236,6 +265,7 @@ const styles = StyleSheet.create({
   timerTrack: {
     height: 5,
     width: 90,
+    maxWidth: '100%',
     borderRadius: 3,
     backgroundColor: 'rgba(0, 0, 0, 0.45)',
     overflow: 'hidden',

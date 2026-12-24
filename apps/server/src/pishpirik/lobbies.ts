@@ -1,7 +1,7 @@
 /** All the Pishpirik lobbies on this server, found by their code. Gur's lobbies are kept apart (../lobbies.ts). */
 import { randomUUID } from 'node:crypto';
 import type { Rng } from '@gur/pishpirik';
-import { CODE_LENGTH, normalizeCode } from '../lobbies';
+import { CODE_LENGTH, normalizeCode, secureRandom } from '../lobbies';
 import { LobbyError, MAX_PLAYERS, realScheduler } from '../lobby';
 import type { Scheduler } from '../lobby';
 import { PishpirikLobby } from './lobby';
@@ -37,7 +37,7 @@ export class PishpirikLobbies {
   private readonly emptyTtlMs: number;
 
   constructor(private readonly config: PishpirikLobbiesConfig) {
-    this.rng = config.rng ?? Math.random;
+    this.rng = config.rng ?? secureRandom;
     this.scheduler = config.scheduler ?? realScheduler;
     this.maxLobbies = config.maxLobbies ?? 500;
     this.emptyTtlMs = config.emptyTtlMs ?? 10 * 60_000;

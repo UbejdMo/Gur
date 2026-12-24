@@ -20,6 +20,11 @@ export const sq: Strings = {
     retry: 'Provo përsëri',
     home: 'Kthehu te lojërat',
   },
+
+  notFound: {
+    title: 'Këtu nuk ka asgjë',
+    body: 'Asnjë faqe nuk e ka këtë adresë. Lidhja mund të jetë e vjetër ose me ndonjë gabim.',
+  },
   common: {
     you: 'Ti',
     youMark: ' (ti)',
@@ -483,7 +488,6 @@ export const sq: Strings = {
     connectionLost: 'Lidhja u ndërpre. Po të kthejmë në tavolinë…',
     seat: (name: string, tiles: number, points: number, now: boolean) =>
       `${name}, ${tiles} gurë, ${points} pikë${now ? ', po luan tani' : ''}`,
-    seatShort: (tiles: number, points: number) => `${tiles} · ${points} pikë`,
     seatLong: (tiles: number, points: number) => `${tiles} gurë · ${points} pikë`,
     seatPoints: (points: number) => `${points} pikë`,
     inTheMiddle: ' gurë në mes',
@@ -558,6 +562,7 @@ export const sq: Strings = {
     friendsAsking: (n: number) => `Shokët, ${n} ${n === 1 ? 'kërkesë' : 'kërkesa'}`,
     profileButton: 'Profili yt',
     signIn: 'Hyr me Google',
+    signInShort: 'Hyr',
     profile: 'Profili',
     deleted: 'Llogaria jote u fshi. Mund të vazhdosh të luash si mysafir.',
   },

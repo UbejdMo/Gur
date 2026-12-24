@@ -1,3 +1,4 @@
+import type * as ReactNative from 'react-native';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { DEFAULT_SETTINGS, createGameWithDeck } from '@gur/pishpirik';
 import type { Game, Settings } from '@gur/pishpirik';
@@ -30,9 +31,21 @@ function lastTrick(scores = [0, 0]): Game {
   };
 }
 
-function Harness({ game, cut = false, timer = false }: { game: () => Game; cut?: boolean; timer?: boolean }) {
-  const model = usePishpirikPractice({ settings: DEFAULT_SETTINGS, botDelayMs: 1000, timer, cut, newGame: game });
-  return <PishpirikTable model={model} onLeave={() => {}} />;
+function Harness({
+  game,
+  cut = false,
+  timer = false,
+  settings = DEFAULT_SETTINGS,
+  names,
+}: {
+  game: () => Game;
+  cut?: boolean;
+  timer?: boolean;
+  settings?: Settings;
+  names?: string[];
+}) {
+  const model = usePishpirikPractice({ settings, botDelayMs: 1000, timer, cut, newGame: game });
+  return <PishpirikTable model={names ? { ...model, names } : model} onLeave={() => {}} />;
 }
 
 const handSize = () => within(screen.getByTestId('hand')).queryAllByRole('button').length;
@@ -109,6 +122,51 @@ describe('the score on paper', () => {
     // you took every card: 3 for the majority, the bot nothing
     expect(paper.getAllByLabelText('3')).toHaveLength(1);
     expect(paper.queryByTestId('circled')).toBeNull();
+  });
+
+  it('on a small phone the end of a game leaves its ornaments out, so its buttons fit on the screen', async () => {
+    const size = jest.spyOn(jest.requireActual<typeof ReactNative>('react-native'), 'useWindowDimensions');
+    for (const [height, crowns] of [
+      [664, 0],
+      [800, 1],
+    ] as const) {
+      size.mockReturnValue({ width: 390, height, scale: 3, fontScale: 1 });
+      const view = await render(<Harness game={() => lastTrick([118, 40])} />);
+      await play('7 of spades');
+      await wait(5000);
+      const results = within(screen.getByTestId('results'));
+      expect(results.getByRole('header', { name: 'You win!' })).toBeOnTheScreen();
+      expect(results.queryAllByTestId('results-crown')).toHaveLength(crowns);
+      await view.unmount();
+    }
+    size.mockRestore();
+  });
+
+  it('partners head their column each on a line of their own, so no long name runs into the next column', async () => {
+    const teams: Settings = { ...DEFAULT_SETTINGS, mode: 'teams' };
+    const names = ['Bardhyl_Krasniqi', 'Mirdita_Berishaj', 'Shpresa_Gashi_WM', 'Valdrin_Hoxha_MW'];
+    const game = createGameWithDeck(teams, playerIds(teams), 3, deck('2C 3C 4C 7H 7S'));
+    const lastCards = (): Game => ({
+      ...game,
+      scores: [118, 40],
+      round: {
+        ...game.round,
+        cards: { hands: [[c('7S')], [c('5D')], [c('6D')], [c('8D')]], stock: [], hidden: [], pile: [c('9H'), c('7H')] },
+        lastCapture: 1,
+      },
+    });
+    await render(<Harness game={lastCards} settings={teams} names={names} />);
+    await play('7 of spades');
+    await wait(8000);
+    const results = within(screen.getByTestId('results'));
+    // in the table and again on the paper
+    for (const name of ['Bardhyl_Krasniqi &', 'Shpresa_Gashi_WM', 'Mirdita_Berishaj &', 'Valdrin_Hoxha_MW']) {
+      const heads = results.getAllByText(name);
+      expect(heads).toHaveLength(2);
+      for (const head of heads) expect(head.props.numberOfLines).toBe(1);
+    }
+    // one crown at the top, one over the winners' column
+    expect(results.getAllByText('♛')).toHaveLength(2);
   });
 
   it('circles the winner at the end of the game, and the winner wears the plis', async () => {

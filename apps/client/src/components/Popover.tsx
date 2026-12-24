@@ -34,11 +34,14 @@ export function Popover({ title, open, onClose, children, place = 'topRight', te
   const t = useT();
   const screen = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const width = Math.min(400, screen.width - 24);
-  // On a low screen (a phone on its side) the panel starts near the top, to have room.
-  const top =
-    place === 'topRight'
-      ? insets.top + (screen.height < 520 ? 12 : 64)
+  // On a low screen (a phone on its side) the panel starts near the top, to have room, and one in the middle is
+  // wider too: with fewer lines, its button at the end is in view.
+  const low = screen.height < 520;
+  const width = Math.min(low && place === 'centre' ? 620 : 400, screen.width - 24);
+  const top = low
+    ? insets.top + 12
+    : place === 'topRight'
+      ? insets.top + 64
       : Math.max(insets.top + 24, screen.height * 0.12);
   // Closed, it is gone at once: no fading out. A screen left in the same moment (Start the game,
   // Find a table) keeps whatever it was doing until it is shown again, and a panel still fading
@@ -87,7 +90,12 @@ export function Popover({ title, open, onClose, children, place = 'topRight', te
             <CloseIcon size={16} />
           </Pressable>
         </View>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
+        {/* On an iPhone the keyboard lies over the screen: the panel scrolls what is typed in up over it. */}
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+          contentContainerStyle={styles.body}
+        >
           {children}
         </ScrollView>
       </View>

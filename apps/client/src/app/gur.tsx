@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tileId } from '@gur/engine';
 import { useAccount } from '@/account';
 import { BotsSetup } from '@/components/BotsSetup';
+import { GoneNotice } from '@/components/GoneNotice';
 import { GuidedOffer } from '@/components/GuidedOffer';
 import { OnlineSetup } from '@/components/OnlineSetup';
 import { PageLink } from '@/components/PageLink';
@@ -79,6 +80,8 @@ export default function GurHome() {
         </Text>
         <Text style={styles.subtitle}>{t.home.tagline}</Text>
       </View>
+
+      <GoneNotice line={online} />
 
       {/* As in Pishpirik: a seat still held at a table is offered, never forced on anyone. */}
       {seat.held && (
@@ -170,6 +173,7 @@ export default function GurHome() {
             }
             return answer;
           }}
+          onGone={() => online.giveUp()}
         />
       </Popover>
     </ScrollView>

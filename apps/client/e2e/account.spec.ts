@@ -1,6 +1,7 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import type { Browser } from '@playwright/test';
 import { ACCOUNTS_KEY, ACCOUNTS_PORT, SERVER_PORT } from '../playwright.config';
+import { test } from './helpers';
 
 /** A 1x1 picture, served for every player's "Google picture". */
 const PIXEL = Buffer.from(
@@ -55,6 +56,13 @@ test('a player signs in, renames themselves, and plays under that name with thei
   await expect(ana.getByTestId('account-name')).toHaveText(name);
 
   await testInfo.attach('profile', { body: await ana.screenshot(), contentType: 'image/png' });
+
+  // her ID, to send to a friend
+  await ana.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await ana.getByRole('button', { name: 'Copy your ID' }).click();
+  await expect(ana.getByText('Copied', { exact: true })).toBeVisible();
+  const copied = await ana.evaluate(() => navigator.clipboard.readText());
+  await expect(ana.getByTestId('account-id')).toHaveText(`ID ${copied}`);
 
   // still signed in after closing and opening the page
   await ana.reload();

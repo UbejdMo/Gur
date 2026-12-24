@@ -6,6 +6,7 @@ import type { GameStats, PlayerCard } from '@/account/shop';
 import { useT } from '@/i18n';
 import { brassButton, colors, leatherButton, leatherPanel, serif, shadow } from '@/theme';
 import { Avatar } from './Avatar';
+import { useBackCloses } from '@/hooks/backCloses';
 import { useInsetPadding } from '@/hooks/insets';
 import { TitleLine } from './Look';
 
@@ -88,9 +89,7 @@ export function StatsBlock({ game, stats }: { game: StatsGame; stats: GameStats 
       {rows.map(([label, value]) => (
         <View key={label} style={styles.stat} accessible accessibilityLabel={`${label}: ${value}`}>
           <Text style={styles.value}>{value}</Text>
-          <Text style={styles.label} numberOfLines={2}>
-            {label}
-          </Text>
+          <Text style={styles.label}>{label}</Text>
         </View>
       ))}
     </View>
@@ -134,7 +133,7 @@ export function Achievements({ game, earned }: { game: StatsGame; earned: readon
               accessibilityLabel={`${t.achievements.name(id)}${hint ? ` (${hint})` : ''}`}
               accessibilityState={{ checked: on }}
             >
-              <Text style={[styles.badgeText, on && styles.badgeTextOn]} numberOfLines={1}>
+              <Text style={[styles.badgeText, on && styles.badgeTextOn]}>
                 {on ? '★ ' : ''}
                 {t.achievements.name(id)}
                 {hint ? ` · ${hint}` : ''}
@@ -203,6 +202,7 @@ export function PlayerCardSheet({
 }) {
   const t = useT();
   const clear = useInsetPadding(16);
+  useBackCloses(true, onClose);
   const own = useShop().card;
   const friendship = useFriendship(publicId, you);
   const [fetched, setFetched] = useState<{ id: string; card: PlayerCard | null } | null>(null);

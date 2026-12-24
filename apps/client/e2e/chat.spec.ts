@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { ACCOUNTS_PORT } from '../playwright.config';
-import { becomeFriends, signedIn } from './helpers';
+import { becomeFriends, signedIn, test } from './helpers';
 
 test('two friends write to each other; a message arrives at once, with an unread count', async ({
   browser,

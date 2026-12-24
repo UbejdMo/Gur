@@ -22,6 +22,12 @@ export const en = {
     retry: 'Try again',
     home: 'Back to the games',
   },
+
+  /** An address there is no screen at (`+not-found.tsx`). */
+  notFound: {
+    title: 'There is nothing here',
+    body: 'No page has this address. The link may be old, or there is a mistake in it.',
+  },
   common: {
     you: 'You',
     youMark: ' (you)',
@@ -488,7 +494,6 @@ export const en = {
     connectionLost: 'Connection lost. Getting you back to the table…',
     seat: (name: string, tiles: number, points: number, now: boolean) =>
       `${name}, ${tiles} tiles, ${points} points${now ? ', playing now' : ''}`,
-    seatShort: (tiles: number, points: number) => `${tiles} · ${points} pts`,
     seatLong: (tiles: number, points: number) => `${tiles} tiles · ${points} pts`,
     seatPoints: (points: number) => `${points} pts`,
     inTheMiddle: ' tiles in the middle',
@@ -564,6 +569,7 @@ export const en = {
     friendsAsking: (n: number) => `Friends, ${n} ${plural(n, 'request', 'requests')}`,
     profileButton: 'Your profile',
     signIn: 'Sign in with Google',
+    signInShort: 'Sign in',
     profile: 'Profile',
     deleted: 'Your account is deleted. You can keep playing as a guest.',
   },

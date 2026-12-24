@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { seededRng } from '@gur/engine';
-import { CODE_LENGTH, Lobbies, normalizeCode } from '../src/lobbies';
+import { CODE_LENGTH, Lobbies, normalizeCode, secureRandom } from '../src/lobbies';
 import { LobbyError } from '../src/lobby';
 import type { Lobby } from '../src/lobby';
+import { PishpirikLobbies } from '../src/pishpirik/lobbies';
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -38,6 +39,26 @@ describe('lobby codes', () => {
     expect(() => lobbies.find('ZZZZZ')).toThrow(/No lobby has that code/);
     expect(() => lobbies.find(undefined)).toThrow(LobbyError);
     expect(normalizeCode(12345)).toBe('');
+  });
+});
+
+describe('chance', () => {
+  it('deals and picks codes with secure random numbers, in both games, never with Math.random', () => {
+    const guessable = vi.spyOn(Math, 'random');
+    for (const lobbies of [new Lobbies({ onChange: () => {} }), new PishpirikLobbies({ onChange: () => {} })]) {
+      const lobby = lobbies.create();
+      const ana = lobby.join('Ana');
+      lobby.join('Ben');
+      lobby.start(ana);
+      expect(lobby.stateFor(ana).game).not.toBeNull();
+      lobbies.dispose();
+    }
+    expect(guessable).not.toHaveBeenCalled();
+    guessable.mockRestore();
+    const drawn = Array.from({ length: 2000 }, secureRandom);
+    expect(Math.min(...drawn)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...drawn)).toBeLessThan(1);
+    expect(new Set(drawn.map((x) => Math.floor(x * 10))).size).toBe(10);
   });
 });
 

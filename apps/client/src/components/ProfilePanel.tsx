@@ -8,20 +8,9 @@ import { CoinIcon } from './Coins';
 import { TitleLine } from './Look';
 import { Achievements, StatsBlock, TitleProgress, cardLook } from './PlayerStats';
 import type { StatsGame } from './PlayerStats';
+import { copyText } from '@/copyText';
 import { colors } from '@/theme';
 import { useT } from '@/i18n';
-
-/** Puts text on the clipboard. False where the browser does not allow it. */
-export async function copyText(text: string): Promise<boolean> {
-  try {
-    const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard : undefined;
-    if (!clipboard) return false;
-    await clipboard.writeText(text);
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 type Props = {
   /** Called when a button leaves for another screen (the shop), so the panel can close. */

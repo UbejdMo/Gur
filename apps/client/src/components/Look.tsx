@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import type { ImageSourcePropType } from 'react-native';
@@ -19,6 +20,15 @@ export function pictureOf(
 ): ImageSourcePropType | null {
   if (isAvatarId(avatar)) return avatarImages[avatar];
   return url ? { uri: url } : null;
+}
+
+/**
+ * A player's picture by its address, or null when there is none or it turned out not to load (one Google no longer
+ * serves, a blocked address): then their initial is shown. Give `onError` to the image.
+ */
+export function useLoadable(url: string | null | undefined): { url: string | null; onError: () => void } {
+  const [broken, setBroken] = useState<string | null>(null);
+  return { url: url && url !== broken ? url : null, onError: () => setBroken(url ?? null) };
 }
 
 /**

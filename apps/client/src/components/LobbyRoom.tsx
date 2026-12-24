@@ -1,14 +1,16 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, Share, StyleSheet, Switch, Text, View, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, ScrollView, Share, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Ack, LobbySettings, LobbyState } from '@gur/server/protocol';
 import { Avatar } from './Avatar';
 import { InviteFriends } from './InviteFriends';
 import { TableChat } from './TableChat';
+import { copyText } from '@/copyText';
 import type { TableLine } from '@/online/connection';
 import { startVotesAt } from '@/online/startVotes';
 import { useCountdown } from '@/online/useOnlineTable';
 import { avatarColor } from './PlayerPanel';
+import { Toggle } from './Toggle';
 import { brassButton, colors, leatherButton, leatherPanel, room, serif } from '@/theme';
 import { useT } from '@/i18n';
 
@@ -59,11 +61,9 @@ function FriendsLobby({ lobby, onSettings, onStart, onLeave, onInvite, chat, onS
   const share = async () => {
     const message = t.lobby.shareText(lobby.code);
     try {
-      // On a phone this opens the share sheet; where there is none, the code is copied instead.
-      const canShare = typeof navigator !== 'undefined' && 'share' in navigator;
-      const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard : undefined;
-      if (!canShare && clipboard) {
-        await clipboard.writeText(lobby.code);
+      // This opens the share sheet; in a browser that has none, the code is copied instead.
+      const sheet = Platform.OS !== 'web' || (typeof navigator !== 'undefined' && 'share' in navigator);
+      if (!sheet && (await copyText(lobby.code))) {
         setShared('copied');
       } else {
         await Share.share({ message });
@@ -144,12 +144,10 @@ function FriendsLobby({ lobby, onSettings, onStart, onLeave, onInvite, chat, onS
               <Text style={styles.optionTitle}>{t.common.allowAceHigh}</Text>
               <Text style={styles.optionHint}>{t.common.aceHighHint}</Text>
             </View>
-            <Switch
-              accessibilityLabel={t.common.allowAceHigh}
+            <Toggle
+              label={t.common.allowAceHigh}
               value={settings.aceHigh}
-              onValueChange={(aceHigh) => void run(onSettings({ aceHigh }))}
-              trackColor={{ true: colors.accent, false: colors.tableDark }}
-              thumbColor={colors.accentLight}
+              onChange={(aceHigh) => void run(onSettings({ aceHigh }))}
             />
           </View>
           <View style={styles.option}>
@@ -157,12 +155,10 @@ function FriendsLobby({ lobby, onSettings, onStart, onLeave, onInvite, chat, onS
               <Text style={styles.optionTitle}>{t.lobby.fillBots}</Text>
               <Text style={styles.optionHint}>{t.lobby.fillBotsHint}</Text>
             </View>
-            <Switch
-              accessibilityLabel={t.lobby.fillBots}
+            <Toggle
+              label={t.lobby.fillBots}
               value={settings.fillWithBots}
-              onValueChange={(fillWithBots) => void run(onSettings({ fillWithBots }))}
-              trackColor={{ true: colors.accent, false: colors.tableDark }}
-              thumbColor={colors.accentLight}
+              onChange={(fillWithBots) => void run(onSettings({ fillWithBots }))}
             />
           </View>
           <View style={styles.option}>

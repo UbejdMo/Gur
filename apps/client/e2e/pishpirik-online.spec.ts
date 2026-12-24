@@ -1,6 +1,7 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import type { Browser, Page } from '@playwright/test';
 import { SERVER_PORT } from '../playwright.config';
+import { test } from './helpers';
 
 /**
  * Pishpirik with friends, two players in browsers of their own against the game server the tests

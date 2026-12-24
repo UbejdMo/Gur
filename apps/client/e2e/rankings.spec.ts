@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { ACCOUNTS_KEY, ACCOUNTS_PORT } from '../playwright.config';
-import { becomeFriends, signedIn } from './helpers';
+import { becomeFriends, signedIn, test } from './helpers';
 
 // The leaderboards, from the one Rankings button under both games on Gurik's first page (supabase/migrations/0011_leaderboards.sql;
 // the stand-in gives "Taken" 3 Gur wins and 1 Pishpirik win).

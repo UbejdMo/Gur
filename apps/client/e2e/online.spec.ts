@@ -1,8 +1,8 @@
 import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import type { Browser } from '@playwright/test';
-import { ownGameServer } from './helpers';
+import { ownGameServer, test } from './helpers';
 
 // Strangers are matched on the server, so these tests get a game server of their own (one per
 // worker): players from other tests running at the same time must not sit at their tables.
@@ -197,4 +197,21 @@ test('opening Gurik starts waking the game server at once, before anyone taps to
   await page.goto('/');
   await knock;
   await context.close();
+});
+
+test('a player who goes back while looking for players is not sat down with the next one', async ({
+  browser,
+}, testInfo) => {
+  const ana = await guest(browser, testInfo.project.use);
+  await findPlayers(ana, 'Ana', true);
+  await ana.goBack();
+  await expect(ana.getByRole('button', { name: 'Play online' })).toBeVisible();
+  // Ben comes, and nobody is there: no game starts with an empty chair, however long he waits
+  const ben = await guest(browser, testInfo.project.use);
+  await findPlayers(ben, 'Ben', true);
+  await expect(ben.getByTestId('member')).toHaveCount(1);
+  await ben.waitForTimeout(4_000);
+  await expect(ben.getByTestId('rack-row')).toHaveCount(0);
+  await expect(ben.getByTestId('member')).toHaveCount(1);
+  for (const page of [ana, ben]) await page.context().close();
 });
