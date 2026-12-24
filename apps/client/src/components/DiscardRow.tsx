@@ -117,7 +117,10 @@ export function DiscardRow({
 export function SeatBadge({ name, seat, you }: { name: string; seat: number; you?: boolean }) {
   const t = useT();
   return (
-    <View style={[styles.badge, { backgroundColor: avatarColor(seat), backgroundImage: medallion(avatarColor(seat)) }]}>
+    <View
+      style={[styles.badge, { backgroundColor: avatarColor(seat), backgroundImage: medallion(avatarColor(seat)) }]}
+      testID="seat-badge"
+    >
       <Text style={styles.badgeText} selectable={false} allowFontScaling={false}>
         {you ? t.common.you : initialOf(name)}
       </Text>

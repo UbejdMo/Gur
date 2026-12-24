@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+import { becomeFriends, ownGameServer, signedIn } from './helpers';
 
 /**
  * Numbers and words are whole on every phone: none ends in "…" or is cut off at an edge.
@@ -69,27 +70,42 @@ function cutTexts(page: Page): Promise<string[]> {
         }
         return found;
       };
-      /** Partly outside a box that hides what is outside it, or the screen. (Wholly outside: left out on purpose.) */
+      /**
+       * Partly outside a box that hides what is outside it, or the screen. (Wholly outside one: left out on purpose,
+       * as by `WholeLines`.) What scrolls can be scrolled into view, but only the way it scrolls: a panel that goes
+       * up and down still cuts what runs out at its side.
+       */
       const clipped = (e: HTMLElement) => {
         const rects = wordsOf(e);
-        const boxes = [{ left: 0, top: 0, right: innerWidth, bottom: innerHeight }];
+        const boxes: { left: number; top: number; right: number; bottom: number; panel: boolean }[] = [];
+        const scrolls = { x: false, y: false };
+        const add = (r: { left: number; top: number; right: number; bottom: number }, panel: boolean) =>
+          boxes.push({
+            left: scrolls.x ? -Infinity : r.left,
+            right: scrolls.x ? Infinity : r.right,
+            top: scrolls.y ? -Infinity : r.top,
+            bottom: scrolls.y ? Infinity : r.bottom,
+            panel,
+          });
         for (let box = e.parentElement; box && box !== document.body; box = box.parentElement) {
           const { overflowX, overflowY } = getComputedStyle(box);
-          if (/auto|scroll/.test(overflowX + overflowY)) {
-            boxes.shift(); // it can be scrolled into view
-            break;
-          }
-          if (overflowX !== 'visible' || overflowY !== 'visible') boxes.push(box.getBoundingClientRect());
+          const [x, y] = [/auto|scroll/.test(overflowX), /auto|scroll/.test(overflowY)];
+          scrolls.x ||= x;
+          scrolls.y ||= y;
+          if (overflowX !== 'visible' || overflowY !== 'visible') add(box.getBoundingClientRect(), x || y);
         }
-        const outside = boxes.some((b) =>
-          rects.every((r) => r.right <= b.left || r.left >= b.right || r.bottom <= b.top || r.top >= b.bottom),
+        add({ left: 0, top: 0, right: innerWidth, bottom: innerHeight }, true);
+        const leftOut = boxes.some((b) =>
+          rects.every(
+            (r) => r.bottom <= b.top || r.top >= b.bottom || (!b.panel && (r.right <= b.left || r.left >= b.right)),
+          ),
         );
         const over = boxes.some((b) =>
           rects.some(
             (r) => r.top < b.top - 2 || r.bottom > b.bottom + 2 || r.left < b.left - 2 || r.right > b.right + 2,
           ),
         );
-        return over && !outside;
+        return over && !leftOut;
       };
       const cut = all.filter((e) => shortened(e) || clipped(e)).map((e) => e.textContent.trim());
       for (const [e, was] of before) e.style.letterSpacing = was;
@@ -97,6 +113,40 @@ function cutTexts(page: Page): Promise<string[]> {
     },
     { words: WIDER_WORDS, numbers: WIDER_NUMBERS },
   );
+}
+
+/**
+ * What lies over something it must not cover, with the texts as this machine draws them. On 24 December 2026 the
+ * badges of the players at the sides stood on the numbers of their tiles, the captured cards on the felt over how
+ * many are left in the deck, and the chat's button on the title of a waiting room.
+ */
+function lyingOver(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const all = (...ids: string[]) =>
+      ids.flatMap((id) =>
+        [...document.querySelectorAll<HTMLElement>(`[data-testid^="${id}"]`)].filter((e) => e.checkVisibility()),
+      );
+    const over = (a: HTMLElement, b: HTMLElement) => {
+      if (a === b || a.contains(b) || b.contains(a)) return false;
+      const [p, q] = [a.getBoundingClientRect(), b.getBoundingClientRect()];
+      return (
+        Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 &&
+        Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1
+      );
+    };
+    const buttons = [...document.querySelectorAll<HTMLElement>('[data-testid="top-bar"] [role="button"]')];
+    const titles = [...document.querySelectorAll<HTMLElement>('[role="heading"]')].filter((e) => e.checkVisibility());
+    const pairs: [HTMLElement[], HTMLElement[]][] = [
+      [all('seat-badge'), all('gone-discard', 'last-discard')],
+      [all('captured-pile-'), all('deck', 'pile-note', 'seat-0', 'seat-1', 'seat-2', 'seat-3')],
+      [all('table-chat-button'), titles],
+      [buttons, buttons],
+    ];
+    const name = (e: HTMLElement) => e.dataset.testid ?? e.getAttribute('aria-label') ?? e.textContent;
+    return pairs.flatMap(([these, those]) =>
+      these.flatMap((a) => those.filter((b) => over(a, b)).map((b) => `${name(a)} over ${name(b)}`)),
+    );
+  });
 }
 
 /** Nothing on the page is cut, on any of the project's screens (a text just sliding in gets a moment to settle). */
@@ -107,6 +157,8 @@ async function expectWhole(page: Page, where: string, sizes = SIZES[test.info().
     await page.waitForTimeout(80);
     const message = `cut short: ${where}, ${width}×${height}`;
     await expect.poll(() => cutTexts(page), { message, timeout: 3000 }).toEqual([]);
+    const covered = `covered: ${where}, ${width}×${height}`;
+    await expect.poll(() => lyingOver(page), { message: covered, timeout: 3000 }).toEqual([]);
   }
 }
 
@@ -146,6 +198,12 @@ async function sameDeals(page: Page) {
   );
 }
 
+/** Lets the page's clock run ahead until this is there, so nobody waits for the bots. (Needs `page.clock.install()`.) */
+async function hurry(page: Page, until: Locator) {
+  for (let steps = 0; steps < 200 && !(await until.isVisible()); steps += 1) await page.clock.runFor(250);
+  await expect(until).toBeVisible();
+}
+
 // each looks at many screens in many sizes
 test.describe.configure({ timeout: 90_000 });
 
@@ -165,6 +223,101 @@ test('every design shows its tiles and cards with whole numbers and letters', as
     // the 10 on a tile, and on a card
     await expect(board.getByText('10', { exact: true }).first()).toBeAttached();
     await expectWhole(page, design, [smallest!]);
+  }
+});
+
+test('signed in: the panels, the missions and the waiting rooms, in both languages', async ({ browser }, info) => {
+  const [ana, ben, cem] = [
+    await signedIn(browser, info.project.use),
+    await signedIn(browser, info.project.use),
+    await signedIn(browser, info.project.use),
+  ];
+  // she has a friend who wrote to her, and somebody with a name as long as they come who asks to be one
+  await becomeFriends(ana, ben);
+  await ben.page.getByRole('button', { name: 'Friends', exact: true }).click();
+  await ben.page.getByRole('button', { name: `Message ${ana.name}` }).click();
+  await ben.page.getByLabel(`Message to ${ana.name}`).fill('Up for a game?');
+  await ben.page.getByLabel(`Message to ${ana.name}`).press('Enter');
+  await expect(ben.page.getByTestId('mine')).toBeVisible();
+  await cem.page.getByRole('button', { name: 'Your profile' }).click();
+  await cem.page.getByRole('button', { name: 'Change name' }).click();
+  const longName = `Mirdita_${String(Date.now()).slice(-8)}`;
+  await cem.page.getByLabel('New name').fill(longName);
+  await cem.page.getByRole('button', { name: 'Save' }).click();
+  await expect(cem.page.getByTestId('account-name')).toHaveText(longName);
+  await cem.page.getByRole('button', { name: 'Close profile' }).click();
+  await cem.page.getByRole('button', { name: 'Friends', exact: true }).click();
+  await cem.page.getByLabel('Username or ID').fill(ana.id);
+  await cem.page.getByRole('button', { name: 'Send request' }).click();
+  await expect(cem.page.getByTestId('people-message')).toBeVisible();
+
+  const { page } = ana;
+  for (const language of ['en', 'sq'] as const) {
+    await page.evaluate((chosen) => localStorage.setItem('gur.language', chosen), language);
+    for (const address of [
+      '/',
+      '/pishpirik',
+      '/pishpirik/friends',
+      '/friends',
+      '/missions',
+      '/rankings?game=gur',
+      '/gur',
+    ]) {
+      await page.goto(address);
+      await expect(page.getByRole('button').first()).toBeVisible();
+      await expectWhole(page, `${address}, signed in (${language})`);
+    }
+    for (const panel of [/^(Your profile|Profili yt)$/, /^(Friends|Shokët)/, /^(Messages|Mesazhet)/]) {
+      await page.goto('/gur');
+      await page.getByRole('button', { name: panel }).click();
+      await expect(page.getByTestId('popover-backdrop')).toBeVisible();
+      await expectWhole(page, `${panel} (${language})`);
+    }
+    await page.getByTestId(`chat-${ben.name}`).click();
+    await expect(page.getByTestId('theirs')).toBeVisible();
+    await expectWhole(page, `a conversation (${language})`);
+
+    // the waiting rooms: the code, who is there, who can be invited
+    await page.goto('/friends');
+    await page.getByRole('button', { name: /^(Create a lobby|Krijo një dhomë)$/ }).click();
+    await expect(page.getByTestId('lobby-code')).toBeVisible();
+    await expectWhole(page, `Gur's waiting room (${language})`);
+    await page.getByTestId('table-chat-button').click();
+    await expect(page.getByTestId('table-chat')).toBeVisible();
+    await expectWhole(page, `the chat at a table (${language})`);
+    await page.goto('/pishpirik/friends');
+    await page.getByTestId('create-table').click();
+    await expect(page.getByTestId('pp-lobby-code')).toBeVisible();
+    await expectWhole(page, `Pishpirik's waiting room (${language})`);
+  }
+  for (const player of [ana, ben, cem]) await player.page.context().close();
+});
+
+test('looking for players online, in both games and languages', async ({ page }) => {
+  // a game server of its own, so nobody from another test sits down here
+  const server = await ownGameServer(60);
+  try {
+    await page.addInitScript(
+      (url) => Object.assign(window, { __GUR_SERVER__: url, __GUR_ACCOUNTS__: null }),
+      server.url,
+    );
+    await page.goto('/');
+    for (const language of ['en', 'sq'] as const) {
+      await page.evaluate((chosen) => localStorage.setItem('gur.language', chosen), language);
+      await page.goto('/pishpirik/online');
+      await page.getByLabel(/^(Your name|Emri yt)$/).fill('Ana');
+      await page.getByTestId('find-players').click();
+      await expect(page.getByTestId('pp-public-status')).toBeVisible();
+      await expectWhole(page, `looking for players, Pishpirik (${language})`);
+      await page.goto('/gur');
+      await page.getByRole('button', { name: /^(Play online|Luaj online)/ }).click();
+      await page.getByLabel(/^(Your name|Emri yt)$/).fill('Ana');
+      await page.getByRole('button', { name: /^(Find players|Gjej lojtarë)$/ }).click();
+      await expect(page.getByTestId('match-status')).toBeVisible();
+      await expectWhole(page, `looking for players, Gur (${language})`);
+    }
+  } finally {
+    await server.stop();
   }
 });
 
@@ -205,6 +358,41 @@ for (const language of ['en', 'sq'] as const) {
     await expect(yours).toHaveCount(0);
     await expect(yours).toBeVisible({ timeout: 15_000 });
     await expectWhole(page, 'your turn again');
+  });
+
+  test(`the results of a round, in both games (${language})`, async ({ page }) => {
+    await speak(page, language);
+    await sameDeals(page);
+    await page.clock.install();
+    const results = page.getByTestId('results');
+    const status = page.getByTestId('status');
+
+    // Gur: whoever closes, the points of all four are there, and the totals over the table behind
+    await page.goto('/play?aceHigh=0&seconds=1&bots=fast');
+    const yours = status.filter({ hasText: /^(Your turn|Radha jote)/ });
+    const throwing = status.filter({ hasText: /^(Drag a tile|Tërhiq|You can close|Mund të mbyllësh)/ });
+    for (;;) {
+      await hurry(page, yours.or(throwing).or(results));
+      if (await results.isVisible()) break;
+      if (await yours.isVisible()) await page.getByTestId('draw-middle').click();
+      await expect(page.getByTestId('rack-tile')).toHaveCount(15);
+      await page.getByTestId('rack-tile').last().click();
+      await page.getByRole('button', { name: /^(Discard|Hidh)$/ }).click();
+      await expect(throwing).toHaveCount(0);
+    }
+    await expectWhole(page, "Gur's results");
+
+    await page.goto('/pishpirik/play?mode=teams&bots=fast&timer=0&cut=0');
+    const turn = status.filter({ hasText: /Your turn|Radha jote/ });
+    for (;;) {
+      await hurry(page, turn.or(results));
+      if (await results.isVisible()) break;
+      const card = page.getByTestId('hand-card').first();
+      await card.click();
+      await card.click();
+      await expect(turn).toHaveCount(0);
+    }
+    await expectWhole(page, "Pishpirik's results");
   });
 
   test(`on the other screens (${language})`, async ({ page }) => {

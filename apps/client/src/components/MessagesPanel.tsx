@@ -225,29 +225,32 @@ function Conversation({ other, onBack }: { other: Other; onBack: (notice?: strin
 
   return (
     <View style={styles.box} testID="conversation">
+      {/* Beside a long name the two buttons have no room on a phone: they go below it. */}
       <View style={styles.head}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t.messages.all}
-          onPress={() => onBack()}
-          hitSlop={8}
-          style={({ pressed }) => [styles.back, pressed && styles.pressed]}
-        >
-          <Text style={styles.backText}>‹</Text>
-        </Pressable>
-        <Avatar name={other.username} url={other.avatarUrl} size={36} />
-        <Text style={styles.headName} numberOfLines={1} accessibilityRole="header">
-          {other.username}
-        </Text>
+        <View style={styles.headWho}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t.messages.all}
+            onPress={() => onBack()}
+            hitSlop={8}
+            style={({ pressed }) => [styles.back, pressed && styles.pressed]}
+          >
+            <Text style={styles.backText}>‹</Text>
+          </Pressable>
+          <Avatar name={other.username} url={other.avatarUrl} size={36} />
+          <Text style={styles.headName} numberOfLines={1} accessibilityRole="header">
+            {other.username}
+          </Text>
+        </View>
         {mode === 'chat' && (
-          <>
+          <View style={styles.headButtons}>
             <Small label={t.messages.report(other.username)} quiet onPress={() => setMode('report')}>
               {t.messages.shortReport}
             </Small>
             <Small label={t.messages.block(other.username)} quiet onPress={() => setMode('block')}>
               {t.messages.shortBlock}
             </Small>
-          </>
+          </View>
         )}
       </View>
 
@@ -543,10 +546,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   unreadText: { color: colors.text, fontSize: 11, fontWeight: '900' },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8 },
+  headWho: { flexDirection: 'row', alignItems: 'center', gap: 8, flexGrow: 1, flexShrink: 1, maxWidth: '100%' },
+  headButtons: { flexDirection: 'row', alignItems: 'center', gap: 8, marginLeft: 'auto' },
   back: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 10 },
   backText: { color: colors.text, fontSize: 28, fontWeight: '700', lineHeight: 30 },
-  headName: { flex: 1, color: colors.text, fontSize: 17, fontWeight: '900' },
+  headName: { flexShrink: 1, color: colors.text, fontSize: 17, fontWeight: '900' },
   lines: { backgroundColor: colors.table, borderRadius: 14 },
   linesInner: { padding: 10, gap: 8, flexGrow: 1, justifyContent: 'flex-end' },
   earlier: { alignSelf: 'center', paddingVertical: 6, paddingHorizontal: 12 },
@@ -559,10 +564,13 @@ const styles = StyleSheet.create({
   bubbleTheirs: { backgroundColor: colors.tile, borderBottomLeftRadius: 4 },
   bubbleText: { color: '#1B1B1B', fontSize: 15, lineHeight: 20 },
   bubbleTextMine: { color: '#2A2A2A' },
-  bubbleTime: { color: colors.textMuted, fontSize: 11 },
+  // Clear of the rounded corners of the row that slides (they took the edge off the time).
+  bubbleTime: { color: colors.textMuted, fontSize: 11, paddingHorizontal: 8 },
   composer: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   input: {
     flex: 1,
+    // A browser gives a field a width of its own: without this it pushes Send out of the panel on a small phone.
+    minWidth: 0,
     backgroundColor: colors.tile,
     color: '#1B1B1B',
     borderRadius: 20,

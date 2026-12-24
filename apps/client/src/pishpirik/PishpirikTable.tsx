@@ -967,7 +967,11 @@ function Pile({
           </View>
         )}
       </View>
-      {view.hiddenCount > 0 && <Text style={styles.pileNote}>{pt.hiddenUnder(view.hiddenCount)}</Text>}
+      {view.hiddenCount > 0 && (
+        <Text style={styles.pileNote} testID="pile-note">
+          {pt.hiddenUnder(view.hiddenCount)}
+        </Text>
+      )}
     </View>
   );
 }

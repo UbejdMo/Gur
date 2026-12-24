@@ -80,10 +80,11 @@ export function PlayerPanel({
 }: Props) {
   const t = useT();
   const color = avatarColor(seat);
-  // Short of room, only the points: everybody holds 14 tiles, 15 on their turn.
+  // Short of room, only the points: everybody holds 14 tiles, 15 on their turn. A line of its own has no
+  // room for the words either, yours beside the rack included ("14 gurë · 52 pikë" was cut there).
   const detail = brief
     ? t.table.seatPoints(points)
-    : tiny && !you
+    : tiny
       ? t.table.seatShort(tileCount, points)
       : t.table.seatLong(tileCount, points);
   const avatar = look?.avatar && !(you && tiny) ? pictureOf(look.avatar, null) : null;

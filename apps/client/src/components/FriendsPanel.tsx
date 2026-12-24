@@ -204,7 +204,10 @@ export function FriendsPanel({ profile, onMessage }: Props) {
   );
 }
 
-/** One player: picture, name and ID, with the buttons for them at the end. */
+/**
+ * One player: picture, name and ID, with the buttons for them at the end, or on a line of their own below when the
+ * whole name has no room beside them (on a phone a request's three buttons left it a single letter).
+ */
 export function PersonRow({
   person,
   children,
@@ -214,14 +217,16 @@ export function PersonRow({
 }) {
   return (
     <View style={styles.row} testID={`person-${person.username}`}>
-      <Avatar name={person.username} url={person.avatarUrl} size={40} />
-      <View style={styles.names}>
-        <Text style={styles.name} numberOfLines={1}>
-          {person.username}
-        </Text>
-        <Text style={styles.id}>ID {person.publicId}</Text>
+      <View style={styles.who}>
+        <Avatar name={person.username} url={person.avatarUrl} size={40} />
+        <View style={styles.names}>
+          <Text style={styles.name} numberOfLines={1}>
+            {person.username}
+          </Text>
+          <Text style={styles.id}>ID {person.publicId}</Text>
+        </View>
       </View>
-      {children}
+      {children && <View style={styles.rowButtons}>{children}</View>}
     </View>
   );
 }
@@ -276,8 +281,10 @@ const styles = StyleSheet.create({
   },
   primary: { paddingVertical: 12, borderRadius: 24, alignItems: 'center', ...brassButton },
   primaryText: { fontSize: 16, fontWeight: '800', color: '#2A2A2A' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  names: { flex: 1, gap: 1 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  who: { flexDirection: 'row', alignItems: 'center', gap: 8, flexGrow: 1, flexShrink: 1, maxWidth: '100%' },
+  names: { flexShrink: 1, gap: 1 },
+  rowButtons: { flexDirection: 'row', alignItems: 'center', gap: 8, marginLeft: 'auto' },
   name: { color: colors.text, fontSize: 16, fontWeight: '800' },
   id: { color: colors.textMuted, fontSize: 12, fontVariant: ['tabular-nums'] },
   small: { paddingVertical: 7, paddingHorizontal: 12, borderRadius: 16, borderWidth: 2, borderColor: colors.textMuted },

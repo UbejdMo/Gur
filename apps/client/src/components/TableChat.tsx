@@ -401,6 +401,8 @@ const styles = StyleSheet.create({
   composer: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   input: {
     flex: 1,
+    // A browser gives a field a width of its own: without this it pushes Send out of the panel on a small phone.
+    minWidth: 0,
     backgroundColor: colors.tile,
     color: '#1B1B1B',
     borderRadius: 20,

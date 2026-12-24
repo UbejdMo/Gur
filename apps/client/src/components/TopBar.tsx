@@ -46,8 +46,11 @@ export function TopBar({
   // Signed out (or the account deleted) from inside a panel: the panel has nothing left to show.
   const open = profile ? chosen : null;
   // An ordinary phone, upright: the buttons at the right a little smaller and closer, clear of those at the left.
-  const narrow = useWindowDimensions().width < 400;
+  const { width } = useWindowDimensions();
+  const narrow = width < 400;
   const icon = [styles.icon, narrow && styles.iconNarrow];
+  // Beside the way back the whole "Sign in with Google" has no room on a small phone (it ran off the screen).
+  const crowded = Boolean(onBack) && width < (backText ? 430 : 380);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ text: string; error: boolean; id: string } | null>(null);
 
@@ -70,7 +73,7 @@ export function TopBar({
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.bar}>
+      <View style={styles.bar} testID="top-bar">
         <View style={styles.left}>
           {onBack && (
             <Pressable
@@ -143,10 +146,11 @@ export function TopBar({
           {settled && !profile && (
             <Pressable
               accessibilityRole="button"
+              accessibilityLabel={t.topBar.signIn}
               onPress={() => void signIn()}
               style={({ pressed }) => [styles.signIn, busy && styles.dim, pressed && styles.pressed]}
             >
-              <Text style={styles.signInText}>{t.topBar.signIn}</Text>
+              <Text style={styles.signInText}>{crowded ? t.topBar.signInShort : t.topBar.signIn}</Text>
             </Pressable>
           )}
         </View>

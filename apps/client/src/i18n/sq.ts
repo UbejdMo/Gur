@@ -558,6 +558,7 @@ export const sq: Strings = {
     friendsAsking: (n: number) => `Shokët, ${n} ${n === 1 ? 'kërkesë' : 'kërkesa'}`,
     profileButton: 'Profili yt',
     signIn: 'Hyr me Google',
+    signInShort: 'Hyr',
     profile: 'Profili',
     deleted: 'Llogaria jote u fshi. Mund të vazhdosh të luash si mysafir.',
   },

@@ -564,6 +564,7 @@ export const en = {
     friendsAsking: (n: number) => `Friends, ${n} ${plural(n, 'request', 'requests')}`,
     profileButton: 'Your profile',
     signIn: 'Sign in with Google',
+    signInShort: 'Sign in',
     profile: 'Profile',
     deleted: 'Your account is deleted. You can keep playing as a guest.',
   },
