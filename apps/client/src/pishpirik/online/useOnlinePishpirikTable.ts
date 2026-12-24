@@ -89,11 +89,13 @@ export function useOnlinePishpirikTable(
   // A short public table plays one round; a game to 121 goes on round after round by itself.
   const oneRound = isPublic && lobby.length !== 'full';
 
+  /** The server's refusal, on the table; with the connection lost, the notice over it says so already. */
+  const say = (answer: Ack) => {
+    if (!answer.ok && pishpirikOnline.get().status !== 'offline') setMessage(pishpirikRefusal(answer.error));
+  };
   const play = (card: CardId) => {
     setSelected(null);
-    void pishpirikOnline.play(card).then((answer) => {
-      if (!answer.ok) setMessage(pishpirikRefusal(answer.error));
-    });
+    void pishpirikOnline.play(card).then(say);
   };
   const names = useMemo(() => lobby.members.map((m) => m.name), [lobby.members]);
   const avatars = useMemo(() => lobby.members.map((m) => m.avatarUrl), [lobby.members]);
@@ -127,9 +129,7 @@ export function useOnlinePishpirikTable(
     },
     play,
     showHidden: () => {
-      void pishpirikOnline.showHidden().then((answer) => {
-        if (!answer.ok) setMessage(pishpirikRefusal(answer.error));
-      });
+      void pishpirikOnline.showHidden().then(say);
     },
     nextRound: () => void pishpirikOnline.next(),
     // A public table: a new one with whoever is looking. With friends: back to the table's lobby.

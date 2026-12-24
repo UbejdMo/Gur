@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient, isAuthRetryableFetchError } from '@supabase/supabase-js';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
@@ -225,7 +225,9 @@ export function supabaseBackend(
       },
     },
     session: async () => {
-      const { data } = await client.auth.getSession();
+      const { data, error } = await client.auth.getSession();
+      // The sign-in is still kept, only it could not be renewed without a connection: not signed out.
+      if (error && isAuthRetryableFetchError(error)) throw error;
       return data.session ? { userId: data.session.user.id, token: data.session.access_token } : null;
     },
     onChange: (listener) => {
@@ -242,10 +244,13 @@ export function supabaseBackend(
       return error ? strings().profile.signInFailed : null;
     },
     signOut: async () => {
-      await client.auth.signOut();
+      // Of this device only, which needs no connection: the phone stays signed in when the player
+      // signs out on a computer.
+      await client.auth.signOut({ scope: 'local' });
     },
     profile: async (userId) => {
-      const { data } = await client.from('profiles').select(COLUMNS).eq('id', userId).maybeSingle<Row>();
+      const { data, error } = await client.from('profiles').select(COLUMNS).eq('id', userId).maybeSingle<Row>();
+      if (error) throw new Error(error.message);
       return data ? toProfile(data) : null;
     },
     rename: async (userId, username) => {

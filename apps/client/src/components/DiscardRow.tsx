@@ -5,6 +5,7 @@ import { DragSource } from './DragSource';
 import { avatarColor, initialOf } from './PlayerPanel';
 import { Tile } from './Tile';
 import {
+  BLOCK_BADGE,
   DISCARDS_SHOWN,
   DISCARD_BADGE,
   discardBlockHeight,
@@ -152,8 +153,8 @@ const styles = StyleSheet.create({
   // With its dashed edge the padding comes to ROW_PAD: a block is exactly as many tiles across as it should be.
   block: { flexWrap: 'wrap', alignContent: 'flex-start', alignItems: 'flex-start', padding: 3, paddingHorizontal: 3 },
   clear: { backgroundColor: 'rgba(0, 0, 0, 0.1)' },
-  // On the block's top edge, half over it, so it takes no room from the tiles.
-  onEdge: { position: 'absolute', top: -10 },
+  // Standing on the block's top edge, clear of the numbers on the tiles under it.
+  onEdge: { position: 'absolute', top: -BLOCK_BADGE },
   onLeft: { left: 5 },
   onRight: { right: 5 },
   frame: { borderRadius: 6, borderWidth: 1, borderColor: 'transparent' },

@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { DEFAULT_SETTINGS, createGameWithDeck } from '@gur/pishpirik';
 import type { Game, Settings } from '@gur/pishpirik';
+import type * as ReactNative from 'react-native';
 import { PishpirikTable } from '@/pishpirik/PishpirikTable';
 import { PishpirikHome } from '@/pishpirik/Home';
 import { Setup } from '@/pishpirik/Setup';
@@ -145,6 +146,27 @@ describe('the Pishpirik table', () => {
     expect(screen.getAllByTestId('captured-pile-1')).toHaveLength(1);
     expect(within(screen.getByTestId('seat-2')).queryByTestId('captured-pile-0')).toBeNull();
     expect(within(screen.getByTestId('seat-1')).getByTestId('captured-pile-1')).toBeOnTheScreen();
+  });
+
+  it('on an upright phone your captured cards are in your plaque: on the felt they lay over the words and the players there', async () => {
+    const screenOf = (width: number, height: number) =>
+      jest
+        .spyOn(jest.requireActual<typeof ReactNative>('react-native'), 'useWindowDimensions')
+        .mockReturnValue({ width, height, scale: 2, fontScale: 1 });
+    const inPlaque = () => within(screen.getByTestId('you')).queryByTestId('captured-pile-0');
+    for (const mode of ['1v1', 'teams'] as const) {
+      const size = screenOf(390, 664);
+      const view = await render(<Harness game={() => fixed({ ...DEFAULT_SETTINGS, mode })} />);
+      expect(inPlaque()).toBeOnTheScreen();
+      expect(screen.getAllByTestId('captured-pile-0')).toHaveLength(1);
+      // on a computer there is room for them on the table, as at a real one
+      size.mockReturnValue({ width: 1280, height: 800, scale: 1, fontScale: 1 });
+      await view.rerender(<Harness game={() => fixed({ ...DEFAULT_SETTINGS, mode })} />);
+      expect(inPlaque()).toBeNull();
+      expect(screen.getAllByTestId('captured-pile-0')).toHaveLength(1);
+      await view.unmount();
+      size.mockRestore();
+    }
   });
 
   it('leaving asks first', async () => {

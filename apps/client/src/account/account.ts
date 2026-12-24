@@ -25,7 +25,11 @@ export type AccountSnapshot = {
 
 export type RenameResult = { ok: true; profile: Profile } | { ok: false; reason: 'taken' | 'invalid' | 'failed' };
 
-/** What the account needs from the service behind it (Supabase). Tests put a stand-in here. */
+/**
+ * What the account needs from the service behind it (Supabase). Tests put a stand-in here.
+ * `session` and `profile` answer null only when there is none; when the service could not be asked
+ * (no connection), they fail.
+ */
 export interface AuthBackend {
   /** The saved sign-in, if there is one: who, and the token that proves it to the game server. */
   session: () => Promise<{ userId: string; token: string } | null>;
@@ -40,6 +44,9 @@ export interface AuthBackend {
   deleteAccount: () => Promise<boolean>;
 }
 
+/** After a sign-in could not be looked up, how long until the next try: soon at first, then every half minute. */
+const LOOK_AGAIN_MS = [2_000, 5_000, 15_000, 30_000] as const;
+
 /** The same rule as the database: 3 to 16 letters, digits or underscores. */
 export function usernameProblem(name: string): string | null {
   const t = strings();
@@ -53,6 +60,11 @@ export class Account {
   private snapshot: AccountSnapshot;
   private readonly listeners = new Set<() => void>();
   private started = false;
+  /** Counts the look-ups, so an answer that comes back late cannot overwrite a newer one. */
+  private looks = 0;
+  /** Look-ups that failed in a row, and the next try after one. */
+  private failures = 0;
+  private again: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private readonly backend: AuthBackend | null) {
     this.snapshot = { available: backend !== null, status: backend ? 'starting' : 'signedOut', profile: null };
@@ -97,6 +109,7 @@ export class Account {
 
   async signOut(): Promise<void> {
     await this.backend?.signOut();
+    this.newLook();
     this.update({ status: 'signedOut', profile: null });
   }
 
@@ -136,6 +149,7 @@ export class Account {
       gone = false;
     }
     if (!gone) return strings().profile.notDeleted;
+    this.newLook();
     this.update({ status: 'signedOut', profile: null });
     return null;
   }
@@ -150,16 +164,35 @@ export class Account {
     }
   }
 
+  /**
+   * Looks up who is signed in. It runs whenever the service says something may have changed, which
+   * includes every return to the game: a phone just taken out of a pocket often has no connection
+   * for a moment. Then a player stays signed in as they were, and it is tried again until it answers.
+   */
   private async refresh(): Promise<void> {
     if (!this.backend) return;
+    const look = this.newLook();
     try {
       const session = await this.backend.session();
       const profile = session ? await this.backend.profile(session.userId) : null;
+      if (look !== this.looks) return;
+      this.failures = 0;
       this.update(profile ? { status: 'signedIn', profile } : { status: 'signedOut', profile: null });
     } catch {
-      // Offline, or the service is down: play as a guest for now.
-      this.update({ status: 'signedOut', profile: null });
+      if (look !== this.looks) return;
+      // Opened without a connection, or the service is down: play as a guest for now.
+      if (this.snapshot.status === 'starting') this.update({ status: 'signedOut', profile: null });
+      const wait = LOOK_AGAIN_MS[Math.min(this.failures, LOOK_AGAIN_MS.length - 1)];
+      this.failures += 1;
+      this.again = setTimeout(() => void this.refresh(), wait);
     }
+  }
+
+  /** Starts a new look-up (or, on signing out, only makes sure an older one no longer counts). */
+  private newLook(): number {
+    if (this.again !== null) clearTimeout(this.again);
+    this.again = null;
+    return ++this.looks;
   }
 
   private update(change: Partial<AccountSnapshot>): void {

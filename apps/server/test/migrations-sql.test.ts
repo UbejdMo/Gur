@@ -1022,7 +1022,9 @@ describe('the shop, coins, stats and titles', () => {
       claim_daily: 'daily_last = current_date',
     };
     for (const [name, look] of Object.entries(looks)) {
-      const { rows } = await db.query<{ code: string }>('select prosrc as code from pg_proc where proname = $1', [name]);
+      const { rows } = await db.query<{ code: string }>('select prosrc as code from pg_proc where proname = $1', [
+        name,
+      ]);
       const code = rows[0]!.code;
       const takes = Math.max(code.indexOf('public.take_wallet(me)'), code.indexOf('for update'));
       expect(takes, name).toBeGreaterThan(0);

@@ -80,6 +80,12 @@ export function PlayerPanel({
 }: Props) {
   const t = useT();
   const color = avatarColor(seat);
+  // Short of room, only the points: everybody holds 14 tiles, 15 on their turn.
+  const detail = brief
+    ? t.table.seatPoints(points)
+    : tiny && !you
+      ? t.table.seatShort(tileCount, points)
+      : t.table.seatLong(tileCount, points);
   const avatar = look?.avatar && !(you && tiny) ? pictureOf(look.avatar, null) : null;
   const badgeSize = tiny ? 24 : slim ? 28 : compact || small ? 34 : 46;
   // The words keep clear of a big frame, beside the picture or below it (a wreath reaches out past the gap).
@@ -146,13 +152,12 @@ export function PlayerPanel({
             {name}
           </Text>
         )}
-        <Text style={[styles.detail, tiny && styles.detailTiny]} numberOfLines={1} maxFontSizeMultiplier={tableTextMax}>
-          {/* Short of room, only the points: everybody holds 14 tiles, 15 on their turn. */}
-          {brief
-            ? t.table.seatPoints(points)
-            : tiny && !you
-              ? t.table.seatShort(tileCount, points)
-              : t.table.seatLong(tileCount, points)}
+        <Text
+          style={[styles.detail, tiny && styles.detailTiny, slim && detail.length > 7 && styles.detailLong]}
+          numberOfLines={1}
+          maxFontSizeMultiplier={tableTextMax}
+        >
+          {detail}
         </Text>
         {!tiny && <TitleLine look={look} small={compact || small} />}
         {secondsLeft !== undefined && secondsLeft !== null && (
@@ -226,6 +231,8 @@ const styles = StyleSheet.create({
   infoSlim: { flex: 1, gap: 1 },
   nameTiny: { fontSize: 12 },
   detailTiny: { fontSize: 10 },
+  // Three of these share an upright phone's width: "-10 pikë" has to be whole there as well.
+  detailLong: { fontSize: 11, letterSpacing: 0 },
   timerTiny: { position: 'absolute', left: 0, right: 0, bottom: -5, width: 'auto', height: 3, marginTop: 0 },
   // Upright: a thin line under the words, so a panel is as high with it as without and the table keeps its size.
   timerSlim: { position: 'absolute', left: 0, right: 0, bottom: -5, width: 'auto', height: 3, marginTop: 0 },

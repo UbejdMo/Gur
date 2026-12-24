@@ -88,9 +88,7 @@ export function StatsBlock({ game, stats }: { game: StatsGame; stats: GameStats 
       {rows.map(([label, value]) => (
         <View key={label} style={styles.stat} accessible accessibilityLabel={`${label}: ${value}`}>
           <Text style={styles.value}>{value}</Text>
-          <Text style={styles.label} numberOfLines={2}>
-            {label}
-          </Text>
+          <Text style={styles.label}>{label}</Text>
         </View>
       ))}
     </View>
@@ -134,7 +132,7 @@ export function Achievements({ game, earned }: { game: StatsGame; earned: readon
               accessibilityLabel={`${t.achievements.name(id)}${hint ? ` (${hint})` : ''}`}
               accessibilityState={{ checked: on }}
             >
-              <Text style={[styles.badgeText, on && styles.badgeTextOn]} numberOfLines={1}>
+              <Text style={[styles.badgeText, on && styles.badgeTextOn]}>
                 {on ? '★ ' : ''}
                 {t.achievements.name(id)}
                 {hint ? ` · ${hint}` : ''}

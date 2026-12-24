@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { account, friends, useAccount, useFriends, useMessages, useShop } from '@/account';
 import { Avatar } from './Avatar';
 import { FriendsPanel } from './FriendsPanel';
@@ -45,6 +45,9 @@ export function TopBar({
   const [chosen, setOpen] = useState<Open>(null);
   // Signed out (or the account deleted) from inside a panel: the panel has nothing left to show.
   const open = profile ? chosen : null;
+  // An ordinary phone, upright: the buttons at the right a little smaller and closer, clear of those at the left.
+  const narrow = useWindowDimensions().width < 400;
+  const icon = [styles.icon, narrow && styles.iconNarrow];
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ text: string; error: boolean; id: string } | null>(null);
 
@@ -83,7 +86,7 @@ export function TopBar({
           <FullscreenButton compact />
           <LanguageSwitch />
         </View>
-        <View style={styles.right}>
+        <View style={[styles.right, narrow && styles.rightNarrow]}>
           {settled && profile && (
             <>
               <CoinsButton crowded={Boolean(onBack)} />
@@ -94,7 +97,7 @@ export function TopBar({
                   setChatWith(null);
                   setOpen('messages');
                 }}
-                style={({ pressed }) => [styles.icon, pressed && styles.pressed]}
+                style={({ pressed }) => [icon, pressed && styles.pressed]}
               >
                 <ChatIcon size={22} />
                 {unread > 0 && (
@@ -111,7 +114,7 @@ export function TopBar({
                   // Look for news at once: a request or an answer may have come since the last check.
                   void friends.refresh();
                 }}
-                style={({ pressed }) => [styles.icon, pressed && styles.pressed]}
+                style={({ pressed }) => [icon, pressed && styles.pressed]}
               >
                 <FriendsIcon size={22} />
                 {asking > 0 && (
@@ -129,7 +132,7 @@ export function TopBar({
                 <Avatar
                   name={profile.username}
                   url={profile.avatarUrl}
-                  size={40}
+                  size={narrow ? 36 : 40}
                   testID="profile-picture"
                   avatar={mine.loadout.avatar}
                   frame={mine.loadout.frame}
@@ -211,6 +214,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     ...leatherButton,
   },
+  iconNarrow: { width: 40, height: 40, borderRadius: 13 },
+  rightNarrow: { gap: 5 },
   me: { borderRadius: 14, borderWidth: 2, borderColor: colors.accent, padding: 1 },
   badge: {
     position: 'absolute',

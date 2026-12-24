@@ -109,9 +109,7 @@ export function Results({ model, onHome }: { model: PishpirikTableModel; onHome:
               </View>
               {rows.map((row, i) => (
                 <Appear key={row.label} delay={150 + i * step} style={[styles.row, short && styles.rowShort]}>
-                  <Text style={[styles.cell, styles.labelCell]} numberOfLines={1}>
-                    {row.label}
-                  </Text>
+                  <Text style={[styles.cell, styles.labelCell]}>{row.label}</Text>
                   {sides.map((s) => (
                     <Text key={s} style={[styles.cell, styles.value]}>
                       {row.value(s)}
@@ -120,9 +118,7 @@ export function Results({ model, onHome }: { model: PishpirikTableModel; onHome:
                 </Appear>
               ))}
               <Appear delay={150 + rows.length * step} style={[styles.row, styles.rowStrong, short && styles.rowShort]}>
-                <Text style={[styles.cell, styles.labelCell, styles.labelStrong]} numberOfLines={1}>
-                  {pt.roundPoints}
-                </Text>
+                <Text style={[styles.cell, styles.labelCell, styles.labelStrong]}>{pt.roundPoints}</Text>
                 {sides.map((s) => (
                   <Counted key={s} to={result.sides[s]!.total} from={0} delay={150 + rows.length * step} />
                 ))}

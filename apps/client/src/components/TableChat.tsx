@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type React from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import type { Ack } from '@gur/server/protocol';
 import { useAccount, useShop } from '@/account';
 import { ChatBackdrop, artOf } from '@/cosmetics/designArt';
@@ -13,6 +13,7 @@ import type { ChatTable } from '@/online/tableChat';
 import { ChatIcon } from './icons';
 import { avatarColor } from './PlayerPanel';
 import { Popover } from './Popover';
+import { Toggle } from './Toggle';
 import { brassButton, colors } from '@/theme';
 import { useT } from '@/i18n';
 
@@ -320,13 +321,7 @@ function ReportForm({
       />
       <View style={styles.option}>
         <Text style={styles.optionText}>{t.messages.alsoBlock(name)}</Text>
-        <Switch
-          accessibilityLabel={t.messages.alsoBlock(name)}
-          value={alsoBlock}
-          onValueChange={setAlsoBlock}
-          trackColor={{ true: colors.accent, false: colors.tableDark }}
-          thumbColor={colors.accentLight}
-        />
+        <Toggle label={t.messages.alsoBlock(name)} value={alsoBlock} onChange={setAlsoBlock} />
       </View>
       <View style={styles.row}>
         <Pressable

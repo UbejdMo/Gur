@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAccount } from '@/account';
 import { online } from '@/online/connection';
 import { useHeldSeat } from '@/online/heldSeat';
+import { useSlow } from '@/online/useSlow';
 import { brassButton, colors, leatherButton, leatherPanel, room, serif } from '@/theme';
 import { useT } from '@/i18n';
 
@@ -24,20 +25,14 @@ export default function Friends() {
   const [code, setCode] = useState(() => (params.code ?? '').toUpperCase());
   const [step, setStep] = useState<'choose' | 'join'>(() => (params.code ? 'join' : 'choose'));
   const [busy, setBusy] = useState<'create' | 'join' | null>(null);
-  const [slow, setSlow] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // A lobby from an earlier visit (the page was closed or reloaded): offer the way back in.
   const seat = useHeldSeat(online);
 
   // The free server sleeps when nobody plays; say so when an answer is taking long.
-  useEffect(() => {
-    if (!busy) return;
-    const t = setTimeout(() => setSlow(true), 4000);
-    return () => {
-      clearTimeout(t);
-      setSlow(false);
-    };
-  }, [busy]);
+  const slow = useSlow(busy !== null);
+  // Gone before the lobby was there: it is not wanted any more, and nobody is taken to it later.
+  useEffect(() => () => online.giveUp(), []);
 
   const go = async (what: 'create' | 'join') => {
     if (busy) return;
@@ -55,6 +50,7 @@ export default function Friends() {
     <ScrollView
       style={styles.screen}
       keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
       contentContainerStyle={[
         styles.content,
         {

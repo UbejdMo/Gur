@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { Ack } from '@gur/server/protocol';
 import type { OnlineChoice, OnlineRounds } from '@/online/onlineSettings';
+import { useSlow } from '@/online/useSlow';
+import { Toggle } from './Toggle';
 import { brassButton, colors, serif } from '@/theme';
 import { useT } from '@/i18n';
 
@@ -11,6 +13,8 @@ type Props = {
   initialName: string;
   initial: OnlineChoice;
   onFind: (name: string, choice: OnlineChoice) => Promise<Ack>;
+  /** The options were closed: a table still being looked for is not wanted any more. */
+  onGone: () => void;
 };
 
 const ROUNDS: readonly OnlineRounds[] = [1, 3, 5];
@@ -19,25 +23,23 @@ const ROUNDS: readonly OnlineRounds[] = [1, 3, 5];
  * Before Play online: the name a guest plays under, 12-13-1, and how many rounds, as with
  * friends. Players are only matched with players who made the same choices.
  */
-export function OnlineSetup({ username, initialName, initial, onFind }: Props) {
+export function OnlineSetup({ username, initialName, initial, onFind, onGone }: Props) {
   const t = useT();
   const [typed, setTyped] = useState(initialName);
   const [aceHigh, setAceHigh] = useState(initial.aceHigh);
   const [rounds, setRounds] = useState<OnlineRounds>(initial.rounds);
   const [busy, setBusy] = useState(false);
-  const [slow, setSlow] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const name = username ?? typed;
 
   // The free server sleeps when nobody plays; say so when an answer is taking long.
-  useEffect(() => {
-    if (!busy) return;
-    const t = setTimeout(() => setSlow(true), 4000);
-    return () => {
-      clearTimeout(t);
-      setSlow(false);
-    };
-  }, [busy]);
+  const slow = useSlow(busy);
+
+  const gone = useRef(onGone);
+  useLayoutEffect(() => {
+    gone.current = onGone;
+  });
+  useEffect(() => () => gone.current(), []);
 
   const find = async () => {
     if (busy) return;
@@ -81,13 +83,7 @@ export function OnlineSetup({ username, initialName, initial, onFind }: Props) {
           <Text style={styles.optionTitle}>{t.common.allowAceHigh}</Text>
           <Text style={styles.hint}>{t.onlineSetup.sameChoice}</Text>
         </View>
-        <Switch
-          accessibilityLabel={t.common.allowAceHigh}
-          value={aceHigh}
-          onValueChange={setAceHigh}
-          trackColor={{ true: colors.accent, false: colors.table }}
-          thumbColor={colors.accentLight}
-        />
+        <Toggle label={t.common.allowAceHigh} value={aceHigh} onChange={setAceHigh} />
       </View>
       <View style={styles.option}>
         <View style={styles.optionText}>

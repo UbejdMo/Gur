@@ -259,6 +259,25 @@ describe("the app's code, for phones", () => {
     expect(loose).toEqual([]);
   });
 
+  it('scrolls what is typed in up over the keyboard, which lies over the screen on an iPhone', () => {
+    const scrolls = (f: string) => /automaticallyAdjustKeyboardInsets/.test(readFileSync(f, 'utf8'));
+    // a panel's box to type in is in the Popover's scroll view; a screen's is in its own
+    const panels = ['FriendsPanel', 'MessagesPanel', 'OnlineSetup', 'ProfilePanel', 'TableChat'];
+    expect(files.filter((f) => f.endsWith('/components/Popover.tsx')).every(scrolls)).toBe(true);
+    const covered = files
+      .filter((f) => /<TextInput\b/.test(readFileSync(f, 'utf8')))
+      .filter((f) => !panels.some((panel) => f.endsWith(`/components/${panel}.tsx`)) && !scrolls(f))
+      .map((f) => f.split('/src/')[1]);
+    expect(covered).toEqual([]);
+  });
+
+  it("copies text only through copyText: a phone has no browser's clipboard, and the Copy buttons did nothing", () => {
+    const direct = files
+      .filter((f) => !/\/copyText(\.native)?\.ts$/.test(f) && /navigator\??\.clipboard/.test(readFileSync(f, 'utf8')))
+      .map((f) => f.split('/src/')[1]);
+    expect(direct).toEqual([]);
+  });
+
   it('names one font, not a CSS font list (an iPhone takes the whole list as one unknown name)', () => {
     const lists = files.flatMap((f) =>
       [...readFileSync(f, 'utf8').matchAll(/fontFamily:\s*'([^']*,[^']*)'/g)]

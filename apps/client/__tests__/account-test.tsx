@@ -4,6 +4,7 @@ import { Account, usernameProblem } from '@/account/account';
 import type { AuthBackend, Profile, RenameResult } from '@/account/account';
 import type { Person } from '@/account/friends';
 import Friends from '@/app/friends';
+import { setStringAsync } from 'expo-clipboard';
 import { router } from 'expo-router';
 import { CLASSIC } from '@/account/shop';
 import type { ShopSnapshot } from '@/account/shop';
@@ -69,6 +70,7 @@ jest.mock('@/account', () => ({
     close: jest.fn(),
   },
 }));
+jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: jest.fn(() => ({})),
@@ -86,6 +88,7 @@ jest.mock('@/online/connection', () => ({
     poke: jest.fn(async () => ({ ok: true })),
     get: jest.fn(() => ({ lobby: null })),
     leave: jest.fn(async () => undefined),
+    giveUp: jest.fn(),
   },
   pishpirikOnline: {
     join: jest.fn(),
@@ -162,10 +165,17 @@ function fakeBackend(
   return { backend, calls, arrive };
 }
 
+const running: Account[] = [];
+// One that could not reach its service goes on trying until it is signed out.
+afterEach(async () => {
+  for (const account of running.splice(0)) await account.signOut();
+});
+
 /** An account that has finished looking up the saved sign-in. */
 async function started(start: Parameters<typeof fakeBackend>[0] = {}) {
   const fake = fakeBackend(start);
   const account = new Account(fake.backend);
+  running.push(account);
   account.start();
   await waitFor(() => expect(account.get().status).not.toBe('starting'));
   return { ...fake, account };
@@ -292,6 +302,74 @@ describe('the account', () => {
   });
 });
 
+describe('a connection that comes and goes', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+  const wait = (ms: number) => act(async () => void (await jest.advanceTimersByTimeAsync(ms)));
+
+  /** A service that can be out of reach, for its sign-ins or only for the profiles. */
+  function patchy(out: { session: boolean; profile: boolean }) {
+    const fake = fakeBackend({ signedIn: true });
+    const { session, profile } = fake.backend;
+    const backend: AuthBackend = {
+      ...fake.backend,
+      session: () => (out.session ? Promise.reject(new Error('offline')) : session()),
+      profile: (id) => (out.profile ? Promise.reject(new Error('offline')) : profile(id)),
+    };
+    return { ...fake, account: new Account(backend) };
+  }
+
+  it('back in the game without a connection for a moment, a player stays signed in', async () => {
+    const out = { session: false, profile: false };
+    const { account, arrive } = patchy(out);
+    account.start();
+    await wait(0);
+    expect(account.get().status).toBe('signedIn');
+    const seen: string[] = [];
+    account.subscribe(() => seen.push(account.get().status));
+    // a phone taken out of a pocket: the service says "look again" before the phone is online
+    for (const what of ['profile', 'session'] as const) {
+      out[what] = true;
+      arrive();
+      await wait(60_000);
+      expect(account.get()).toMatchObject({ status: 'signedIn', profile: ANA });
+      out[what] = false;
+      await wait(30_000);
+    }
+    expect(new Set(seen)).toEqual(new Set(['signedIn']));
+  });
+
+  it('opened without a connection, it plays as a guest and signs in by itself once there is one', async () => {
+    const out = { session: false, profile: true };
+    const { account } = patchy(out);
+    account.start();
+    await wait(0);
+    expect(account.get()).toMatchObject({ status: 'signedOut', profile: null });
+    await wait(1_500);
+    out.profile = false;
+    await wait(1_000);
+    expect(account.get()).toMatchObject({ status: 'signedIn', profile: ANA });
+    // and then it is left in peace
+    out.profile = true;
+    await wait(120_000);
+    expect(account.get().status).toBe('signedIn');
+  });
+
+  it('signing out counts at once, whatever was still being looked up', async () => {
+    const out = { session: false, profile: false };
+    const { account, arrive } = patchy(out);
+    account.start();
+    await wait(0);
+    out.profile = true;
+    arrive();
+    await wait(100);
+    await account.signOut();
+    out.profile = false;
+    await wait(120_000);
+    expect(account.get()).toMatchObject({ status: 'signedOut', profile: null });
+  });
+});
+
 describe('the top bar of the first screen', () => {
   it('shows nothing on the right in a build without accounts', async () => {
     await render(<TopBar />);
@@ -327,8 +405,7 @@ describe('the top bar of the first screen', () => {
   });
 
   it('the profile shows your name and ID, which can be copied', async () => {
-    const writeText = jest.fn(async () => undefined);
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    const copy = jest.mocked(setStringAsync);
     mockHolder.account = (await started({ signedIn: true })).account;
     await render(<TopBar />);
     expect(screen.queryByTestId('account-name')).toBeNull();
@@ -336,13 +413,14 @@ describe('the top bar of the first screen', () => {
     expect(screen.getByTestId('account-name')).toHaveTextContent('AnaKrasniqi');
     expect(screen.getByTestId('account-id')).toHaveTextContent('ID 48213377');
     await fireEvent.press(screen.getByRole('button', { name: 'Copy your ID' }));
-    expect(writeText).toHaveBeenCalledWith('48213377');
+    // on a phone, by the phone's own clipboard: it has no browser's (that one: e2e/account.spec.ts)
+    expect(copy).toHaveBeenCalledWith('48213377');
     expect(screen.getByText('Copied')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Close profile' }));
     expect(screen.queryByTestId('account-name')).toBeNull();
 
-    // where the browser refuses, the player is told how to copy it themselves
-    writeText.mockRejectedValueOnce(new Error('not allowed'));
+    // where that does not work, the player is told how to copy it themselves
+    copy.mockRejectedValueOnce(new Error('not allowed'));
     await fireEvent.press(screen.getByRole('button', { name: 'Your profile' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Copy your ID' }));
     expect(screen.getByText(/Select the number/)).toBeOnTheScreen();

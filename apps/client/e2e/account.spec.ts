@@ -56,6 +56,13 @@ test('a player signs in, renames themselves, and plays under that name with thei
 
   await testInfo.attach('profile', { body: await ana.screenshot(), contentType: 'image/png' });
 
+  // her ID, to send to a friend
+  await ana.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await ana.getByRole('button', { name: 'Copy your ID' }).click();
+  await expect(ana.getByText('Copied', { exact: true })).toBeVisible();
+  const copied = await ana.evaluate(() => navigator.clipboard.readText());
+  await expect(ana.getByTestId('account-id')).toHaveText(`ID ${copied}`);
+
   // still signed in after closing and opening the page
   await ana.reload();
   await ana.getByRole('button', { name: 'Your profile' }).click();

@@ -4,10 +4,11 @@ import type { Game, PlayerView } from '@gur/engine';
 import type { Ack, LobbyState } from '@gur/server/protocol';
 import Friends from '@/app/friends';
 import Home from '@/app/gur';
+import LobbyScreen from '@/app/lobby';
 import { LobbyRoom } from '@/components/LobbyRoom';
 import { OnlineTable } from '@/components/OnlineTable';
 import { ResultsOverlay } from '@/components/ResultsOverlay';
-import type { Connection } from '@/online/connection';
+import type { Connection, OnlineSnapshot } from '@/online/connection';
 import type * as ReactNative from 'react-native';
 import { FILLER, NORMAL, t, ts } from '../test-utils/deal';
 
@@ -15,32 +16,54 @@ jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn() },
   useLocalSearchParams: jest.fn(() => ({})),
 }));
-jest.mock('@/online/connection', () => ({
-  online: {
-    savedName: jest.fn(() => 'Ana'),
-    hasSavedSession: jest.fn(() => false),
-    peekSaved: jest.fn(async () => ({ state: 'unknown', waitsMs: null })),
-    create: jest.fn(),
-    join: jest.fn(),
-    find: jest.fn(),
-  },
-}));
+jest.mock('@/online/connection', () => {
+  const nothing: OnlineSnapshot = { status: 'idle', lobby: null, clockOffset: 0, notice: null, chat: [] };
+  let snapshot = nothing;
+  const listeners = new Set<() => void>();
+  const set = (change: Partial<OnlineSnapshot>) => {
+    snapshot = { ...nothing, ...change };
+    for (const l of [...listeners]) l();
+  };
+  return {
+    online: {
+      subscribe: (l: () => void) => {
+        listeners.add(l);
+        return () => listeners.delete(l);
+      },
+      get: () => snapshot,
+      set,
+      clearNotice: jest.fn(() => set({ notice: null })),
+      savedName: jest.fn(() => 'Ana'),
+      hasSavedSession: jest.fn(() => false),
+      peekSaved: jest.fn(async () => ({ state: 'unknown', waitsMs: null })),
+      create: jest.fn(),
+      join: jest.fn(),
+      find: jest.fn(),
+      giveUp: jest.fn(),
+      resume: jest.fn(async () => false),
+      stopResuming: jest.fn(),
+    },
+  };
+});
+
+type FakeLine = Record<
+  | 'clearNotice'
+  | 'savedName'
+  | 'hasSavedSession'
+  | 'peekSaved'
+  | 'create'
+  | 'join'
+  | 'find'
+  | 'giveUp'
+  | 'resume'
+  | 'stopResuming',
+  jest.Mock
+> & { set: (change: Partial<OnlineSnapshot>) => void };
 
 const mocks = () => ({
   router: (jest.requireMock('expo-router') as { router: { push: jest.Mock; replace: jest.Mock } }).router,
   params: (jest.requireMock('expo-router') as { useLocalSearchParams: jest.Mock }).useLocalSearchParams,
-  online: (
-    jest.requireMock('@/online/connection') as {
-      online: {
-        savedName: jest.Mock;
-        hasSavedSession: jest.Mock;
-        peekSaved: jest.Mock;
-        create: jest.Mock;
-        join: jest.Mock;
-        find: jest.Mock;
-      };
-    }
-  ).online,
+  online: (jest.requireMock('@/online/connection') as { online: FakeLine }).online,
 });
 
 beforeEach(() => jest.clearAllMocks());
@@ -90,6 +113,38 @@ describe('Home', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Play with friends' }));
     expect(mocks().router.push).toHaveBeenCalledWith('/friends');
   });
+
+  it('says for a while why you are no longer at your table, when that is what brought you here', async () => {
+    jest.useFakeTimers();
+    try {
+      mocks().online.set({ notice: 'You are no longer in that lobby' });
+      await render(<Home />);
+      expect(screen.getByRole('alert')).toHaveTextContent('You are no longer in that lobby');
+      await act(() => jest.advanceTimersByTime(16_000));
+      expect(screen.queryByRole('alert')).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});
+
+describe('going back into a lobby', () => {
+  it('says so when the server is slow (asleep), and there is a way back meanwhile', async () => {
+    jest.useFakeTimers();
+    try {
+      mocks().online.resume.mockReturnValueOnce(new Promise(() => {}));
+      await render(<LobbyScreen />);
+      expect(screen.getByText('Getting you back to your lobby…')).toBeOnTheScreen();
+      expect(screen.queryByText(/waking/i)).toBeNull();
+      await act(() => jest.advanceTimersByTime(4_100));
+      expect(screen.getByText(/waking/i)).toBeOnTheScreen();
+      await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+      expect(mocks().online.stopResuming).toHaveBeenCalled();
+      expect(mocks().router.replace).toHaveBeenCalledWith('/gur');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });
 
 describe('Play online', () => {
@@ -126,6 +181,20 @@ describe('Play online', () => {
     expect(screen.getByTestId('online-error')).toHaveTextContent(
       'The server is full right now. Please try again later',
     );
+    expect(mocks().router.push).not.toHaveBeenCalled();
+  });
+
+  it('closed while the server wakes, the table is not wanted any more: nobody is taken to it later', async () => {
+    let answer: (found: Ack<{ code: string }>) => void = () => {};
+    mocks().online.find.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    mocks().online.giveUp.mockImplementation(() => answer({ ok: false, error: 'The server did not answer' }));
+    await render(<Home />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Play online' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Find players' }));
+    expect(mocks().online.giveUp).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Close play online' }));
+    expect(mocks().online.giveUp).toHaveBeenCalled();
+    await act(async () => {});
     expect(mocks().router.push).not.toHaveBeenCalled();
   });
 
@@ -279,6 +348,15 @@ describe('Play with friends', () => {
     expect(router.replace).not.toHaveBeenCalled();
   });
 
+  it('left before the lobby is there, it is not wanted any more', async () => {
+    mocks().online.create.mockReturnValue(new Promise(() => {}));
+    const view = await render(<Friends />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Create a lobby' }));
+    expect(mocks().online.giveUp).not.toHaveBeenCalled();
+    await view.unmount();
+    expect(mocks().online.giveUp).toHaveBeenCalledTimes(1);
+  });
+
   it('asks for a name and a code before bothering the server', async () => {
     const { online } = mocks();
     online.savedName.mockReturnValueOnce('');
@@ -423,7 +501,8 @@ describe('the online table', () => {
   function connection(answer: Ack = { ok: true }) {
     const act = jest.fn(async () => answer);
     const next = jest.fn(async (): Promise<Ack> => ({ ok: true }));
-    return { act, next, fake: { act, next } as unknown as Connection };
+    const get = jest.fn(() => ({ status: 'online' }));
+    return { act, next, get, fake: { act, next, get } as unknown as Connection };
   }
   const table = (g: Game, seat = 0, over: Partial<LobbyState> = {}) =>
     lobby({ you: seat, game: playerView(g, seat), ...over }) as LobbyState & { game: PlayerView };
@@ -552,6 +631,30 @@ describe('the online table', () => {
       <OnlineTable lobby={table(game(1))} connection={c.fake} clockOffset={0} status="offline" onLeave={jest.fn()} />,
     );
     expect(screen.getByTestId('connection-lost')).toHaveTextContent(/Connection lost/);
+  });
+
+  it('a move that could not be sent says nothing beside that, and the server is told again how the rack lies', async () => {
+    const g = game(0);
+    const c = connection({ ok: false, error: 'Connection lost. Getting you back to the table…' });
+    c.get.mockReturnValue({ status: 'offline' });
+    const drawn = (status: 'online' | 'offline') => (
+      <OnlineTable lobby={table(g)} connection={c.fake} clockOffset={0} status={status} onLeave={jest.fn()} />
+    );
+    const view = await render(drawn('offline'));
+    const arranged = () =>
+      (c.act.mock.calls as unknown[][]).filter(([a]) => (a as { type: string }).type === 'arrange');
+    expect(arranged()).toHaveLength(1);
+    await fireEvent.press(screen.getByRole('button', { name: 'red 9' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Discard' }));
+    expect(c.act).toHaveBeenLastCalledWith({ type: 'discard', tile: t('R9b') });
+    expect(screen.queryByTestId('message')).toBeNull();
+    expect(screen.getAllByTestId('rack-tile')).toHaveLength(15);
+    // back in the seat: the server sends the table again, still with the rack as it was dealt
+    c.act.mockResolvedValue({ ok: true });
+    c.get.mockReturnValue({ status: 'online' });
+    await view.rerender(drawn('online'));
+    expect(arranged()).toHaveLength(2);
+    expect(screen.queryByTestId('connection-lost')).toBeNull();
   });
 
   it('after a round the host can start the next one at once; the others see the countdown', async () => {

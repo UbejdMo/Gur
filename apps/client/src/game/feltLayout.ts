@@ -31,8 +31,14 @@ export function discardRowHeight(tile: number): number {
 }
 
 /**
+ * How far a block's badge stands up from its top edge: over the table's empty corner, beside the row
+ * of the player across, and never on the tiles, whose numbers it would cover.
+ */
+export const BLOCK_BADGE = 18;
+
+/**
  * A player at the side may have their six tiles in a block instead: two across and three down on an
- * upright table, three across and two down on a low one. Its badge, if any, sits on its top edge.
+ * upright table, three across and two down on a low one. Its badge, if any, stands on its top edge.
  */
 export const BLOCK_COLS = { tall: 2, low: 3 } as const;
 
@@ -142,7 +148,9 @@ export function feltLayout(width: number, height: number, tile: number, options:
   const sideCols = BLOCK_COLS.tall;
   const rows = seats === 3 ? 1 : 2;
   const discardTile = biggest((n) => {
-    const middle = Math.max(pile, seats > 2 ? discardBlockHeight(n, sideCols) : 0);
+    // With nobody across there is no empty corner over the blocks: their badges need the room there.
+    const badge = seats === 3 ? BLOCK_BADGE : 0;
+    const middle = Math.max(pile, seats > 2 ? badge + discardBlockHeight(n, sideCols) : 0);
     const down = rows * (discardRowHeight(n) + GAP) + middle;
     return down <= height && Math.max(discardRowWidth(n), pileAtLeast + sides(n, sideCols)) <= width;
   });

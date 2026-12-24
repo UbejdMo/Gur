@@ -87,7 +87,12 @@ export function Popover({ title, open, onClose, children, place = 'topRight', te
             <CloseIcon size={16} />
           </Pressable>
         </View>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
+        {/* On an iPhone the keyboard lies over the screen: the panel scrolls what is typed in up over it. */}
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+          contentContainerStyle={styles.body}
+        >
           {children}
         </ScrollView>
       </View>

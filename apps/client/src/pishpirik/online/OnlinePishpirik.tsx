@@ -10,7 +10,6 @@ import { useEffect, useState } from 'react';
 import {
   Animated,
   Easing,
-  Platform,
   Pressable,
   ScrollView,
   Share,
@@ -29,11 +28,14 @@ import { avatarColor, initialOf } from '@/components/PlayerPanel';
 import { InviteFriends } from '@/components/InviteFriends';
 import { AwayNotice, OpponentLeftOverlay } from '@/components/OpponentLeft';
 import { TableChat } from '@/components/TableChat';
+import { useAccount } from '@/account';
+import { copyText } from '@/copyText';
 import { useT } from '@/i18n';
 import { pishpirikOnline } from '@/online/connection';
 import type { PishpirikSnapshot } from '@/online/connection';
 import { useHeldSeat } from '@/online/heldSeat';
 import { startVotesAt } from '@/online/startVotes';
+import { useSlow } from '@/online/useSlow';
 import { Card } from '../Card';
 import { brassButton, ink, leatherButton, material, medallion, serif } from '../look';
 import { Appear, Pop } from '../Motion';
@@ -52,6 +54,8 @@ export function OnlineLobby({ onHome }: { onHome: () => void }) {
   const snapshot = usePishpirikOnline();
   const lobby = snapshot.lobby;
   const missing = lobby === null;
+  // As in Gur: with a sleeping server this takes a minute or two, so there is a way back meanwhile.
+  const slow = useSlow(missing);
   useEffect(() => {
     if (!missing) return;
     let gone = false;
@@ -79,6 +83,17 @@ export function OnlineLobby({ onHome }: { onHome: () => void }) {
       <View style={styles.homeContent}>
         <Searching />
         <Text style={styles.note}>{pt.gettingBack}</Text>
+        {slow && <Text style={styles.note}>{pt.waking}</Text>}
+        <Pressable
+          style={[styles.button, leatherButton]}
+          onPress={() => {
+            pishpirikOnline.stopResuming();
+            onHome();
+          }}
+          accessibilityRole="button"
+        >
+          <Text style={styles.leatherText}>{pt.backToBots}</Text>
+        </Pressable>
       </View>
     </Room>
   );
@@ -146,9 +161,13 @@ function OnlineHome({
   onBack: () => void;
   onLobby: () => void;
 }) {
+  const t = useT();
   const pt = usePT();
   const seat = useHeldSeat(pishpirikOnline);
-  const [name, setName] = useState(() => pishpirikOnline.savedName());
+  // As in Gur: a signed-in player goes by the name on their profile; a guest types one.
+  const { profile } = useAccount();
+  const [typed, setTyped] = useState(() => pishpirikOnline.savedName());
+  const name = profile?.username ?? typed;
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [working, setWorking] = useState<'find' | 'create' | 'join' | null>(null);
@@ -161,6 +180,8 @@ function OnlineHome({
     saveOnlineLength(next);
   };
   const waking = working !== null && snapshot.status === 'connecting';
+  // Gone before the table was there: it is not wanted any more, and nobody is taken to it later.
+  useEffect(() => () => pishpirikOnline.giveUp(), []);
 
   const run = async (kind: 'find' | 'create' | 'join') => {
     setError(null);
@@ -179,7 +200,11 @@ function OnlineHome({
 
   return (
     <Room>
-      <ScrollView contentContainerStyle={styles.homeContent} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={styles.homeContent}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+      >
         <Appear>
           <Text style={styles.title} accessibilityRole="header">
             {mode === 'online' ? pt.onlineTitle : pt.playFriends}
@@ -200,17 +225,23 @@ function OnlineHome({
         )}
         <Appear delay={80} style={styles.board}>
           <View style={styles.felt}>
-            <Text style={styles.label}>{pt.yourName}</Text>
-            <TextInput
-              value={name}
-              onChangeText={setName}
-              placeholder={pt.namePlaceholder}
-              placeholderTextColor={ink.ivoryFaint}
-              accessibilityLabel={pt.yourName}
-              maxLength={16}
-              style={styles.input}
-              autoCapitalize="words"
-            />
+            <Text style={styles.label}>{profile ? t.common.playingAs : pt.yourName}</Text>
+            {profile ? (
+              <Text style={styles.playingAs} numberOfLines={1} testID="pp-playing-as">
+                {profile.username}
+              </Text>
+            ) : (
+              <TextInput
+                value={typed}
+                onChangeText={setTyped}
+                placeholder={pt.namePlaceholder}
+                placeholderTextColor={ink.ivoryFaint}
+                accessibilityLabel={pt.yourName}
+                maxLength={16}
+                style={styles.input}
+                autoCapitalize="words"
+              />
+            )}
             {mode === 'online' && (
               <>
                 <Group label={pt.gameLength} hint={pt.gameLengthHint} testID="game-length">
@@ -233,7 +264,7 @@ function OnlineHome({
                     />
                   </View>
                 </Group>
-                <Text style={styles.hint}>{pt.findHint}</Text>
+                <Text style={[styles.hint, styles.hintStart]}>{pt.findHint}</Text>
               </>
             )}
             {mode === 'friends' && (
@@ -353,9 +384,7 @@ function PublicWaiting({
       </View>
       <ScrollView contentContainerStyle={styles.homeContent}>
         <Appear>
-          <Text style={styles.title} accessibilityRole="header">
-            {pt.lookingTitle}
-          </Text>
+          <RoomTitle>{pt.lookingTitle}</RoomTitle>
         </Appear>
         <Searching />
         <Text style={styles.footerNote} testID="pp-public-status">
@@ -497,13 +526,12 @@ function LobbyRoom({
     const answer = translated(await pishpirikOnline.start());
     if (!answer.ok) setError(answer.error);
   };
-  const share = async () => {
-    const nav = (globalThis as { navigator?: { clipboard?: { writeText: (t: string) => Promise<void> } } }).navigator;
-    if (Platform.OS === 'web' && nav?.clipboard) {
-      await nav.clipboard.writeText(lobby.code).catch(() => {});
+  const copy = async () => {
+    if (await copyText(lobby.code)) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } else {
+      // A browser that does not allow it: the code goes out by the share sheet instead.
       await Share.share({ message: `${pt.title}: ${lobby.code}` }).catch(() => {});
     }
   };
@@ -658,9 +686,7 @@ function LobbyRoom({
       </View>
       <ScrollView contentContainerStyle={styles.lobbyContent}>
         <Appear>
-          <Text style={styles.title} accessibilityRole="header">
-            {pt.lobbyTitle}
-          </Text>
+          <RoomTitle>{pt.lobbyTitle}</RoomTitle>
         </Appear>
         <Pop from={0.7} style={styles.codeCard}>
           <Text style={styles.codeLabel}>{pt.shareCode}</Text>
@@ -670,7 +696,7 @@ function LobbyRoom({
             </Text>
             <Pressable
               style={[styles.smallButton, leatherButton]}
-              onPress={() => void share()}
+              onPress={() => void copy()}
               accessibilityRole="button"
             >
               <Text style={styles.leatherText}>{copied ? pt.copied : pt.copyCode}</Text>
@@ -723,6 +749,20 @@ function LobbyRoom({
         </View>
       </Footer>
     </Room>
+  );
+}
+
+/** What the chat button takes of a waiting room's top corner, with some air beside it. */
+const CHAT_CORNER = 54;
+
+/** A waiting room's title: as big as it goes on one line between the two corners, clear of the chat button. */
+function RoomTitle({ children }: { children: string }) {
+  const room = useWindowDimensions().width - 2 * CHAT_CORNER;
+  const size = Math.min(34, Math.floor(room / (children.length * 0.55)));
+  return (
+    <Text style={[styles.title, { fontSize: size, maxWidth: room }]} accessibilityRole="header">
+      {children}
+    </Text>
   );
 }
 
@@ -785,6 +825,8 @@ const styles = StyleSheet.create({
   label: { color: ink.ivory, fontSize: 16, fontWeight: '700', fontFamily: serif },
   subLabel: { color: ink.ivoryMuted, fontSize: 14, fontWeight: '700' },
   hint: { color: ink.ivoryMuted, fontSize: 13, textAlign: 'center', marginTop: -4 },
+  hintStart: { textAlign: 'left' },
+  playingAs: { color: ink.ivory, fontSize: 20, fontWeight: '700', fontFamily: serif, marginBottom: 4 },
   lengths: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   rules: { color: ink.ivoryMuted, fontSize: 13, textAlign: 'center', maxWidth: 420 },
   searching: { flexDirection: 'row', gap: 10, marginVertical: 6 },

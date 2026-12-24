@@ -1,4 +1,5 @@
 import {
+  BLOCK_BADGE,
   discardBlockHeight,
   discardBlockWidth,
   discardRowHeight,
@@ -75,6 +76,19 @@ describe('feltLayout, upright', () => {
     expect(fits(332, 274, 30, 4)).toBeGreaterThanOrEqual(30);
     expect(fits(328, 295, 30, 4)).toBeGreaterThanOrEqual(33);
     expect(fits(301, 228, 27, 4)).toBeGreaterThanOrEqual(23);
+  });
+
+  it('has room for the badges over the tiles at the sides, which must not cover their numbers', () => {
+    for (const [width, height] of [
+      [313, 178], // an iPhone SE in Safari
+      [330, 290],
+      [390, 420],
+    ] as const) {
+      // with nobody across there is no empty corner over the blocks: the badges stand between them and the edge
+      const { discardTile: n, sideCols } = feltLayout(width, height, 24, { wide: false, seats: 3 });
+      const beside = BLOCK_BADGE + discardBlockHeight(n, sideCols);
+      expect(beside + 8 + discardRowHeight(n)).toBeLessThanOrEqual(height);
+    }
   });
 
   it('with fewer players the tiles are at least as big', () => {

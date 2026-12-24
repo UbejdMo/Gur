@@ -18,7 +18,14 @@ import { RACK_HIGH } from './RackBody';
 import { Tile } from './Tile';
 import { VibrateButton } from './VibrateButton';
 import { WholeLines } from './WholeLines';
-import { SIDEWAYS_RACK_COLS, discardRowHeight, feltLayout, pileHeight, sidewaysRack } from '@/game/feltLayout';
+import {
+  BLOCK_BADGE,
+  SIDEWAYS_RACK_COLS,
+  discardRowHeight,
+  feltLayout,
+  pileHeight,
+  sidewaysRack,
+} from '@/game/feltLayout';
 import type { RowBadge } from '@/game/feltLayout';
 import { MIDDLE_REACH, MIDDLE_REACH_LOW, seatsAround, within } from '@/game/tableModel';
 import { vibration } from '@/hooks/vibration';
@@ -402,7 +409,7 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
       {!hasEmblem(loadout.table) && <Markings wide={false} label={false} />}
       {/* As the players sit: across on top, left and right beside the pile, you at the bottom. */}
       {leftFor(around.across) ?? <View />}
-      <View style={styles.feltBeside}>
+      <View style={[styles.feltBeside, around.across === null && seats === 3 && { paddingTop: BLOCK_BADGE }]}>
         {leftFor(around.left, 'full', 'left')}
         <View style={styles.feltMiddle}>{pile}</View>
         {leftFor(around.right, 'full', 'right')}

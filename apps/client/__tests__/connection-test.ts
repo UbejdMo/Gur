@@ -57,7 +57,7 @@ const lobbyState = (over: Partial<LobbyState> = {}): LobbyState => ({
 
 /** Lets the connection finish looking up the sign-in token, which it does before it sends. */
 async function settle() {
-  for (let i = 0; i < 5; i++) await Promise.resolve();
+  for (let i = 0; i < 10; i++) await Promise.resolve();
 }
 
 function setup(saved: Record<string, string> = {}, getToken?: () => Promise<string | null>) {
@@ -109,7 +109,8 @@ describe('the connection to the game server', () => {
 
   it('sends the sign-in token of a player with an account, and none for a guest', async () => {
     const signedIn = setup({}, () => Promise.resolve('token-1'));
-    void signedIn.connection.create('Ana');
+    const created = signedIn.connection.create('Ana');
+    signedIn.socket.fire('connect');
     await settle();
     expect(signedIn.socket.last('create').payload).toEqual({
       name: 'Ana',
@@ -117,6 +118,8 @@ describe('the connection to the game server', () => {
       token: 'token-1',
       theme: 'classic',
     });
+    signedIn.socket.last('create').reply({ ok: false, error: 'Not now' });
+    await created;
     void signedIn.connection.join('ABCDE', 'Ana');
     await settle();
     expect(signedIn.socket.last('join').payload).toEqual({
@@ -129,6 +132,7 @@ describe('the connection to the game server', () => {
     // a sign-in that cannot be read is no reason not to play: the player goes in as a guest
     const broken = setup({}, () => Promise.reject(new Error('storage is blocked')));
     void broken.connection.join('ABCDE', 'Ben');
+    broken.socket.fire('connect');
     await settle();
     expect(broken.socket.last('join').payload).toEqual({ code: 'ABCDE', name: 'Ben', theme: 'classic' });
     // Answered, so no request is left waiting after the test (Jest could not end for three minutes).
@@ -483,6 +487,33 @@ describe('being reachable for friends', () => {
     socket.fire('connect');
     await settle();
     expect(socket.sent.filter((s) => s.event === 'hello')).toHaveLength(0);
+    connection.setPresent(false);
+  });
+
+  it('tells it again in a while when that did not work: the sign-in could not be read or checked just then', async () => {
+    jest.useFakeTimers();
+    try {
+      let signedIn: string | null = null;
+      const { socket, connection } = setup({}, () => Promise.resolve(signedIn));
+      const hellos = () => socket.sent.filter((s) => s.event === 'hello');
+      connection.setPresent(true);
+      socket.fire('connect');
+      await jest.advanceTimersByTimeAsync(1_000);
+      expect(hellos()).toHaveLength(0);
+      signedIn = 'token-1';
+      await jest.advanceTimersByTimeAsync(30_000);
+      expect(hellos()).toHaveLength(1);
+      // the server could not reach the accounts: friends could not invite you for as long as the app stayed open
+      hellos()[0]!.reply({ ok: false, error: 'Something went wrong on the server' });
+      await jest.advanceTimersByTimeAsync(30_000);
+      expect(hellos()).toHaveLength(2);
+      hellos()[1]!.reply({ ok: true });
+      await jest.advanceTimersByTimeAsync(120_000);
+      expect(hellos()).toHaveLength(2);
+      connection.setPresent(false);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
 

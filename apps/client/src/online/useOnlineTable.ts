@@ -63,7 +63,10 @@ export function useOnlineTable(
   useEffect(() => {
     if (view.status !== 'playing' || inSync || sent.current === key) return;
     sent.current = key;
-    void connection.act({ type: 'arrange', groups });
+    void connection.act({ type: 'arrange', groups }).then((answer) => {
+      // It never got there (the connection was lost): told again with the next state from the server.
+      if (!answer.ok && sent.current === key) sent.current = null;
+    });
   }, [connection, view.status, inSync, key, groups]);
 
   // What the action functions below need. They stay the same functions for the whole game (the
@@ -77,7 +80,9 @@ export function useOnlineTable(
     /** Sends a move; the server's refusal, if any, becomes the message on the table. */
     const send = async (action: GameAction) => {
       const answer = await connection.act(action);
-      dispatch({ type: 'message', text: answer.ok ? null : answer.error });
+      // A move that could not be sent: the banner over the table says the connection is lost.
+      const lost = connection.get().status === 'offline';
+      dispatch({ type: 'message', text: answer.ok || lost ? null : answer.error });
     };
     /** A close is judged on the rack as it lies, so the server is told that first. */
     const closeWith = async (tile: TileId) => {

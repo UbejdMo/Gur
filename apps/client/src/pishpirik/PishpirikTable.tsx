@@ -173,6 +173,9 @@ function TableInRoundDesign({ model, onLeave }: Props) {
   // Captured cards lie on the felt next to their player, as at a real table, wherever there is
   // room: not on short screens, and not beside the slim side plaques of an upright phone.
   const pilesOnFelt = !short;
+  // Yours lie in the felt's corner nearest you; on an upright phone that corner is taken (by the player
+  // at your left, or by how many cards are left in the deck), so there they are in your plaque.
+  const yourPileOnFelt = pilesOnFelt && (landscape || W >= 600);
   const feltPileW = Math.round(handWidth * (landscape ? 0.42 : 0.36));
   const seat = (s: number, where: 'top' | 'side') => {
     const side = view.players[s]!.side;
@@ -282,7 +285,7 @@ function TableInRoundDesign({ model, onLeave }: Props) {
                             model={model}
                             handWidth={handWidth}
                             pt={pt}
-                            yourPileOnFelt={pilesOnFelt}
+                            yourPileOnFelt={yourPileOnFelt}
                             spread={spread}
                           />
                           <Beside>{around.right !== null && seat(around.right, 'side')}</Beside>
@@ -294,16 +297,22 @@ function TableInRoundDesign({ model, onLeave }: Props) {
                         {tallSides ? (
                           <View style={styles.middleRow}>
                             <Beside tall>{around.left !== null && seat(around.left, 'side')}</Beside>
-                            <Center model={model} handWidth={handWidth} pt={pt} yourPileOnFelt={pilesOnFelt} column />
+                            <Center
+                              model={model}
+                              handWidth={handWidth}
+                              pt={pt}
+                              yourPileOnFelt={yourPileOnFelt}
+                              column
+                            />
                             <Beside tall>{around.right !== null && seat(around.right, 'side')}</Beside>
                           </View>
                         ) : (
-                          <Center model={model} handWidth={handWidth} pt={pt} yourPileOnFelt={pilesOnFelt} />
+                          <Center model={model} handWidth={handWidth} pt={pt} yourPileOnFelt={yourPileOnFelt} />
                         )}
                       </>
                     )}
                   </View>
-                  {pilesOnFelt && (
+                  {yourPileOnFelt && (
                     <View style={[styles.yourPile, landscape && styles.yourPileWide]}>
                       <CapturedPile view={view} side={view.side} cardW={feltPileW} pt={pt} />
                     </View>
@@ -365,7 +374,7 @@ function TableInRoundDesign({ model, onLeave }: Props) {
               model={model}
               pt={pt}
               compact={short || crowded}
-              pileInside={!pilesOnFelt}
+              pileInside={!yourPileOnFelt}
               speech={speech[view.seat] ?? null}
             />
             <Status model={model} pt={pt} compact={short} />
@@ -707,6 +716,9 @@ function ThinkingDots() {
   );
 }
 
+/** On a table's middle narrower than this (an upright phone), what is left in the deck is said in fewer words. */
+const NARROW_CENTER = 360;
+
 /** How much of a card in the pile shows beside the one on it, of its width: just the corner, rank and suit. */
 const PEEK = 0.27;
 
@@ -777,7 +789,7 @@ function Center({
             <Deck view={view} width={deckW} pt={pt} />
           </View>
         ) : (
-          <Deck view={view} width={deckW} pt={pt} narrow={column} />
+          <Deck view={view} width={deckW} pt={pt} narrow={column || size.w < NARROW_CENTER} />
         )}
         <Pile
           model={model}
@@ -971,7 +983,7 @@ function YouPanel({
   model: PishpirikTableModel;
   pt: PishpirikStrings;
   compact: boolean;
-  /** Your captured cards are shown here (on short screens), not on the felt. */
+  /** Your captured cards are shown here (on short screens and upright phones), not on the felt. */
   pileInside: boolean;
   /** What you just said (online). */
   speech: Speech;

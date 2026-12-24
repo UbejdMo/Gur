@@ -225,7 +225,9 @@ describe('the game server', () => {
     );
     if (!mine.ok) throw new Error(mine.error);
     // a friend's lobby whose four seats went while Ana was reading the invitation
-    const others = await Promise.all(['Ben', 'Cem', 'Dea', 'Era'].map(async (name) => ({ name, ...(await connect(url)) })));
+    const others = await Promise.all(
+      ['Ben', 'Cem', 'Dea', 'Era'].map(async (name) => ({ name, ...(await connect(url)) })),
+    );
     const [ben, ...rest] = others;
     const full = await ask<{ code: string; memberId: string }>((reply) =>
       ben!.socket.emit('create', { name: 'Ben' }, reply),
