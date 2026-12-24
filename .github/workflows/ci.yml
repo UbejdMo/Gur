@@ -12,12 +12,13 @@ concurrency:
 permissions:
   contents: read
 
+# The jobs run side by side, so a change is checked (and, after a merge, live) in the time of the slowest one:
+# the browser tests of one screen size. One after another they took over 20 minutes.
 jobs:
-  check:
-    name: Lint, typecheck, test, build
+  code:
+    name: Format, lint, types, unit tests
     runs-on: ubuntu-latest
-    # The browser tests alone take 12 minutes or more (three screen sizes), and the runners vary.
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 
@@ -53,16 +54,6 @@ jobs:
 
       - name: Build (engine and web app)
         run: pnpm build
-        # Pishpirik is hidden in the live game until launch; the browser tests need it, so this build turns it on.
-        # The deploy workflow builds the live game itself, without this.
-        env:
-          EXPO_PUBLIC_PISHPIRIK: '1'
-
-      - name: Install Playwright browser
-        run: pnpm --filter @gur/client exec playwright install --with-deps chromium
-
-      - name: Browser tests (web build)
-        run: pnpm test:e2e
 
       - name: Upload coverage
         if: always()
@@ -72,17 +63,67 @@ jobs:
           path: packages/*/coverage/
           if-no-files-found: ignore
 
-      - name: Upload Playwright report
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: playwright-report
-          path: apps/client/playwright-report/
-          if-no-files-found: ignore
-
       - name: Upload web build
         uses: actions/upload-artifact@v7
         with:
           name: web-build
           path: apps/client/dist/
           retention-days: 7
+
+  browser:
+    name: Browser tests (${{ matrix.screen }})
+    runs-on: ubuntu-latest
+    # They take 6 to 9 minutes, and the runners vary.
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        # the projects of apps/client/playwright.config.ts
+        screen: [desktop, phone, phone-sideways]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build (web app and game server)
+        run: pnpm build
+
+      - name: Install Playwright browser
+        run: pnpm --filter @gur/client exec playwright install --with-deps chromium
+
+      - name: Browser tests
+        run: pnpm --filter @gur/client exec playwright test --project=${{ matrix.screen }}
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-${{ matrix.screen }}
+          path: apps/client/playwright-report/
+          if-no-files-found: ignore
+
+  # The one check the main branch asks for before a merge (its rules know it by this name): all of the above
+  # passed. It always runs: GitHub counts a job that is skipped as passed.
+  check:
+    name: Lint, typecheck, test, build
+    needs: [code, browser]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Everything passed
+        env:
+          CODE: ${{ needs.code.result }}
+          BROWSER: ${{ needs.browser.result }}
+        run: |
+          echo "Format, lint, types, unit tests: $CODE"
+          echo "Browser tests: $BROWSER"
+          [ "$CODE" = success ] && [ "$BROWSER" = success ]
