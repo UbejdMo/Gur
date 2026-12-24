@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import type { Ack } from '@gur/server/protocol';
 import type { OnlineChoice, OnlineRounds } from '@/online/onlineSettings';
 import { useSlow } from '@/online/useSlow';
@@ -25,6 +25,9 @@ const ROUNDS: readonly OnlineRounds[] = [1, 3, 5];
  */
 export function OnlineSetup({ username, initialName, initial, onFind, onGone }: Props) {
   const t = useT();
+  // A phone on its side has little height: only what there is to choose, closer together, so the button is in view.
+  const screen = useWindowDimensions();
+  const low = screen.height < 520 && screen.width >= 600;
   const [typed, setTyped] = useState(initialName);
   const [aceHigh, setAceHigh] = useState(initial.aceHigh);
   const [rounds, setRounds] = useState<OnlineRounds>(initial.rounds);
@@ -52,17 +55,17 @@ export function OnlineSetup({ username, initialName, initial, onFind, onGone }: 
   };
 
   return (
-    <View style={styles.box} testID="online-setup">
-      <Text style={styles.hint}>{t.onlineSetup.hint}</Text>
+    <View style={[styles.box, low && styles.boxLow]} testID="online-setup">
+      {!low && <Text style={styles.hint}>{t.onlineSetup.hint}</Text>}
       {username ? (
-        <View style={styles.optionColumn}>
+        <View style={low ? styles.option : styles.optionColumn}>
           <Text style={styles.label}>{t.common.playingAs}</Text>
           <Text style={styles.optionTitle} testID="online-playing-as">
             {username}
           </Text>
         </View>
       ) : (
-        <View style={styles.optionColumn}>
+        <View style={low ? styles.option : styles.optionColumn}>
           <Text style={styles.label}>{t.common.name}</Text>
           <TextInput
             accessibilityLabel={t.common.name}
@@ -73,7 +76,7 @@ export function OnlineSetup({ username, initialName, initial, onFind, onGone }: 
             autoCorrect={false}
             placeholder={t.common.namePlaceholder}
             placeholderTextColor={colors.placeholder}
-            style={styles.input}
+            style={[styles.input, low && styles.inputLow]}
             onSubmitEditing={() => void find()}
           />
         </View>
@@ -110,7 +113,7 @@ export function OnlineSetup({ username, initialName, initial, onFind, onGone }: 
         accessibilityRole="button"
         accessibilityLabel={t.onlineSetup.find}
         onPress={() => void find()}
-        style={({ pressed }) => [styles.start, busy && styles.dim, pressed && styles.pressed]}
+        style={({ pressed }) => [styles.start, low && styles.startLow, busy && styles.dim, pressed && styles.pressed]}
       >
         <Text style={styles.startText}>{busy ? t.onlineSetup.finding : t.onlineSetup.find}</Text>
       </Pressable>
@@ -130,6 +133,7 @@ export function OnlineSetup({ username, initialName, initial, onFind, onGone }: 
 
 const styles = StyleSheet.create({
   box: { gap: 16 },
+  boxLow: { gap: 10 },
   option: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   optionColumn: { gap: 6 },
   optionText: { flex: 1, gap: 2 },
@@ -145,7 +149,10 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '700',
   },
+  // beside its label (in a browser a field has a width of its own, unless it may be narrower)
+  inputLow: { flex: 1, minWidth: 0, paddingVertical: 8 },
   start: { paddingVertical: 14, borderRadius: 26, alignItems: 'center', ...brassButton },
+  startLow: { paddingVertical: 11 },
   startText: { fontSize: 17, fontWeight: '800', color: '#2A2A2A' },
   dim: { opacity: 0.6 },
   pressed: { opacity: 0.8 },

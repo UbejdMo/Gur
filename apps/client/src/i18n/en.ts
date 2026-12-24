@@ -22,6 +22,12 @@ export const en = {
     retry: 'Try again',
     home: 'Back to the games',
   },
+
+  /** An address there is no screen at (`+not-found.tsx`). */
+  notFound: {
+    title: 'There is nothing here',
+    body: 'No page has this address. The link may be old, or there is a mistake in it.',
+  },
   common: {
     you: 'You',
     youMark: ' (you)',

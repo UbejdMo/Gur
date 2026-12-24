@@ -28,6 +28,18 @@ test("Gur's own first screen links to them too", async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Privacy policy' })).toBeVisible();
 });
 
+test('an address there is nothing at says so, in the room, with the way to the games', async ({ page }) => {
+  // (the second is a list of every screen, which the framework adds unless told not to)
+  for (const address of ['/nowhere/at-all', '/_sitemap']) {
+    await page.goto(address);
+    await expect(page.getByRole('heading', { name: 'There is nothing here' })).toBeVisible();
+    await expect(page.getByRole('link')).toHaveCount(0);
+  }
+  await page.getByRole('button', { name: 'Back to the games' }).click();
+  await expect(page.getByRole('button', { name: 'Pishpirik', exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+});
+
 test('the two pages answer by their own address and say what they must', async ({ page, request }) => {
   for (const address of ['/privacy.html', '/terms.html']) {
     const answer = await request.get(address);

@@ -157,6 +157,11 @@ function lyingOver(page: Page): Promise<string[]> {
     const captured = starting('captured-pile-');
     const buttons = [...document.querySelectorAll<HTMLElement>('[data-testid="top-bar"] [role="button"]')];
     const titles = [...document.querySelectorAll<HTMLElement>('[role="heading"]')].filter((e) => e.checkVisibility());
+    // while somebody thinks, three dots light up on their plaque
+    const dots = all('thinking');
+    const words = dots.flatMap((e) =>
+      [...e.parentElement!.querySelectorAll<HTMLElement>('*')].filter((w) => !w.childElementCount && w.textContent),
+    );
     /**
      * What must not lie over what, and by how much their boxes may: the tables lean, so what stands on them is not
      * quite square, and panels and buttons have round corners, which may meet.
@@ -167,6 +172,7 @@ function lyingOver(page: Page): Promise<string[]> {
       [panels, all('discards', 'middle', 'deck'), 3],
       [all('discards'), all('discards', 'middle'), 3],
       [captured, [...captured, ...panels, ...all('deck', 'pile-note')], 1],
+      [dots, [...words, ...captured], 1],
       [all('table-chat-button'), titles, 1],
       [buttons, buttons, 1],
     ];
@@ -191,6 +197,14 @@ async function expectWhole(
     await expect.poll(() => cutTexts(page, names), { message, timeout: 3000 }).toEqual([]);
     const covered = `covered: ${where}, ${width}×${height}`;
     await expect.poll(() => lyingOver(page), { message: covered, timeout: 3000 }).toEqual([]);
+  }
+}
+
+/** What a screen is there for can be pressed without scrolling to it, on any of the project's screens. */
+async function expectAtHand(page: Page, button: Locator, where: string) {
+  for (const [width, height] of SIZES[test.info().project.name]!) {
+    await page.setViewportSize({ width, height });
+    await expect(button, `at hand: ${where}, ${width}×${height}`).toBeInViewport({ ratio: 1 });
   }
 }
 
@@ -431,16 +445,19 @@ for (const language of ['en', 'sq'] as const) {
   test(`at Pishpirik's table (${language})`, async ({ page }) => {
     await speak(page, language);
     await sameDeals(page);
-    await page.goto('/pishpirik/play?mode=teams&bots=fast&timer=0&cut=0');
+    await page.clock.install();
+    await page.goto('/pishpirik/play?mode=teams&seconds=10&timer=0&cut=0');
     const yours = page.getByTestId('status').filter({ hasText: /Your turn|Radha jote/ });
     const card = page.getByTestId('hand-card').first();
-    await expect(yours).toBeVisible({ timeout: 15_000 });
+    await hurry(page, yours);
     await expectWhole(page, 'your turn');
     await card.click();
     await expectWhole(page, 'a card picked');
     await card.click();
     await expect(yours).toHaveCount(0);
-    await expect(yours).toBeVisible({ timeout: 15_000 });
+    await hurry(page, page.getByTestId('thinking'));
+    await expectWhole(page, 'a bot thinking');
+    await hurry(page, yours);
     await expectWhole(page, 'your turn again');
   });
 
@@ -484,6 +501,8 @@ for (const language of ['en', 'sq'] as const) {
     for (const address of [
       '/',
       '/friends',
+      '/friends?code=ABCDE',
+      '/nowhere',
       '/pishpirik',
       '/pishpirik/bots',
       '/pishpirik/friends',
@@ -499,11 +518,17 @@ for (const language of ['en', 'sq'] as const) {
       await expectWhole(page, address);
     }
     // two of the ways to play Gur ask for their options over its first screen
-    for (const way of [/^(Play against bots|Luaj kundër kompjuterit)/, /^(Play online|Luaj online)/]) {
+    for (const [way, go] of [
+      [/^(Play against bots|Luaj kundër kompjuterit)/, /^(Start the game|Fillo lojën)$/],
+      [/^(Play online|Luaj online)/, /^(Find players|Gjej lojtarë)$/],
+    ] as const) {
       await page.goto('/gur');
       await page.getByRole('button', { name: way }).click();
       await expect(page.getByRole('radio').first()).toBeVisible();
       await expectWhole(page, `the options of ${way}`);
+      await expectAtHand(page, page.getByRole('button', { name: go }), `the options of ${way}`);
     }
+    await page.goto('/friends');
+    await expectAtHand(page, page.getByRole('button', { name: /^(Back|Kthehu)$/ }), '/friends');
   });
 }

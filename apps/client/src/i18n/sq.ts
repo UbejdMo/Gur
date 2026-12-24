@@ -20,6 +20,11 @@ export const sq: Strings = {
     retry: 'Provo përsëri',
     home: 'Kthehu te lojërat',
   },
+
+  notFound: {
+    title: 'Këtu nuk ka asgjë',
+    body: 'Asnjë faqe nuk e ka këtë adresë. Lidhja mund të jetë e vjetër ose me ndonjë gabim.',
+  },
   common: {
     you: 'Ti',
     youMark: ' (ti)',

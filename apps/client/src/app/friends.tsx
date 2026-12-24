@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAccount } from '@/account';
@@ -17,6 +17,9 @@ import { useT } from '@/i18n';
 export default function Friends() {
   const t = useT();
   const insets = useSafeAreaInsets();
+  // A phone on its side is wide and low: what stands under each other goes side by side, and Back is in view.
+  const screen = useWindowDimensions();
+  const low = screen.height < 520 && screen.width >= 600;
   const params = useLocalSearchParams<{ code?: string }>();
   // A signed-in player goes by the name on their profile; a guest types one.
   const { profile } = useAccount();
@@ -54,8 +57,8 @@ export default function Friends() {
       contentContainerStyle={[
         styles.content,
         {
-          paddingTop: 24 + insets.top,
-          paddingBottom: 24 + insets.bottom,
+          paddingTop: (low ? 8 : 24) + insets.top,
+          paddingBottom: (low ? 12 : 24) + insets.bottom,
           paddingLeft: 24 + insets.left,
           paddingRight: 24 + insets.right,
         },
@@ -78,7 +81,7 @@ export default function Friends() {
         </Pressable>
       )}
 
-      <View style={styles.card}>
+      <View style={[styles.card, low && styles.cardLow]}>
         <Text style={styles.label}>{profile ? t.common.playingAs : t.common.name}</Text>
         {profile ? (
           <Text style={styles.cardTitle} testID="playing-as">
@@ -94,18 +97,23 @@ export default function Friends() {
             autoCorrect={false}
             placeholder={t.common.namePlaceholder}
             placeholderTextColor={colors.placeholder}
-            style={styles.input}
+            style={[styles.input, low && styles.beside]}
           />
         )}
       </View>
 
       {step === 'choose' ? (
-        <View style={styles.choices}>
+        <View style={[styles.choices, low && styles.choicesLow]}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t.friendsScreen.create}
             onPress={() => void go('create')}
-            style={({ pressed }) => [styles.choice, busy !== null && styles.dim, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.choice,
+              low && styles.beside,
+              busy !== null && styles.dim,
+              pressed && styles.pressed,
+            ]}
           >
             <Text style={styles.choiceTitle}>
               {busy === 'create' ? t.friendsScreen.creating : t.friendsScreen.create}
@@ -119,14 +127,14 @@ export default function Friends() {
               setError(null);
               setStep('join');
             }}
-            style={({ pressed }) => [styles.choice, styles.choiceJoin, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.choice, styles.choiceJoin, low && styles.beside, pressed && styles.pressed]}
           >
             <Text style={styles.choiceTitle}>{t.friendsScreen.join}</Text>
             <Text style={styles.choiceHint}>{t.friendsScreen.joinHint}</Text>
           </Pressable>
         </View>
       ) : (
-        <View style={styles.card}>
+        <View style={[styles.card, low && styles.cardLow]}>
           <Text style={styles.cardTitle}>{t.friendsScreen.join}</Text>
           <TextInput
             accessibilityLabel={t.friendsScreen.codeLabel}
@@ -138,7 +146,7 @@ export default function Friends() {
             autoFocus={!params.code}
             placeholder={t.friendsScreen.codePlaceholder}
             placeholderTextColor={colors.placeholder}
-            style={[styles.input, styles.codeInput]}
+            style={[styles.input, styles.codeInput, low && styles.beside]}
             onSubmitEditing={() => void go('join')}
           />
           <Pressable
@@ -184,6 +192,7 @@ const styles = StyleSheet.create({
   content: { alignItems: 'center', gap: 14 },
   title: { fontSize: 32, fontWeight: '700', color: colors.accentLight, marginTop: 8, fontFamily: serif },
   card: { width: '100%', maxWidth: 380, borderRadius: 14, padding: 14, gap: 10, ...leatherPanel },
+  cardLow: { maxWidth: 620, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 },
   cardTitle: { color: colors.text, fontSize: 17, fontWeight: '800' },
   label: { color: colors.textMuted, fontSize: 12, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' },
   hint: { color: colors.textMuted, fontSize: 13, textAlign: 'center', maxWidth: 340 },
@@ -198,11 +207,14 @@ const styles = StyleSheet.create({
   },
   codeInput: { textAlign: 'center', letterSpacing: 6, fontSize: 24 },
   choices: { width: '100%', maxWidth: 380, gap: 14 },
+  choicesLow: { maxWidth: 620, flexDirection: 'row' },
+  // (in a browser a text field has a width of its own, unless it may be narrower)
+  beside: { flex: 1, minWidth: 0 },
   choice: { borderRadius: 18, paddingVertical: 18, paddingHorizontal: 18, gap: 4, ...brassButton },
   choiceJoin: { backgroundColor: colors.meld },
   choiceTitle: { color: colors.cardText, fontSize: 21, fontWeight: '700', fontFamily: serif },
   choiceHint: { color: '#4A3418', fontSize: 13 },
-  primary: { paddingVertical: 12, borderRadius: 24, alignItems: 'center', ...brassButton },
+  primary: { paddingVertical: 12, paddingHorizontal: 28, borderRadius: 24, alignItems: 'center', ...brassButton },
   primaryText: { fontSize: 16, fontWeight: '800', color: '#2A2A2A' },
   // Digits of one width, so the countdown does not make the button wobble.
   count: { fontVariant: ['tabular-nums'] },
