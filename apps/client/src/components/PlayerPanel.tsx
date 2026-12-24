@@ -1,6 +1,6 @@
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { SeatLook } from '@gur/server/protocol';
-import { Framed, TitleLine, pictureOf } from './Look';
+import { Framed, TitleLine, pictureOf, useLoadable } from './Look';
 import { SpeechBubble } from './SpeechBubble';
 import { frameReach } from '@/cosmetics/designArt';
 import { colors, material, medallion, serif, shadow, tableTextMax } from '@/theme';
@@ -89,6 +89,7 @@ export function PlayerPanel({
   // Short of room, only the points: everybody holds 14 tiles, 15 on their turn.
   const detail = brief ? t.table.seatPoints(points) : t.table.seatLong(tileCount, points);
   const avatar = look?.avatar && !(you && tiny) ? pictureOf(look.avatar, null) : null;
+  const picture = useLoadable(avatarUrl);
   const badgeSize = tiny ? 24 : slim ? 28 : compact || small ? 34 : 46;
   // The words keep clear of a big frame, beside the picture or below it (a wreath reaches out past the gap).
   const reach = frameReach(look?.frame, badgeSize);
@@ -127,11 +128,12 @@ export function PlayerPanel({
           {/* Your own badge keeps saying "You": on the one-line panel it is the only thing that does. */}
           {avatar ? (
             <Image source={avatar} style={styles.picture} testID={`avatar-${seat}`} accessibilityIgnoresInvertColors />
-          ) : avatarUrl && !you ? (
+          ) : picture.url && !you ? (
             <Image
-              source={{ uri: avatarUrl }}
+              source={{ uri: picture.url }}
               style={styles.picture}
               testID={`picture-${seat}`}
+              onError={picture.onError}
               accessibilityIgnoresInvertColors
             />
           ) : (
@@ -144,7 +146,15 @@ export function PlayerPanel({
           )}
         </View>
       </Framed>
-      <View style={[styles.info, tiny && styles.infoTiny, slim && styles.infoSlim, clear]}>
+      <View
+        style={[
+          styles.info,
+          tiny && styles.infoTiny,
+          slim && styles.infoSlim,
+          compact && !slim && styles.infoBelow,
+          clear,
+        ]}
+      >
         {/* Your own one-line panel skips the name: the badge already says "You". */}
         {!(tiny && you) && (
           <Text
@@ -162,7 +172,8 @@ export function PlayerPanel({
         >
           {detail}
         </Text>
-        {!tiny && <TitleLine look={look} small={compact || small} />}
+        {/* A low panel has no line to spare for a title: it is on the player's card, a tap away. */}
+        {!tiny && !slim && <TitleLine look={look} small={compact || small} />}
         {secondsLeft !== undefined && secondsLeft !== null && (
           // On the one-line panel the timer runs along the bottom edge, so the text keeps the width.
           <View style={[styles.timerTrack, tiny ? styles.timerTiny : (compact || slim || fit) && styles.timerSlim]}>
@@ -236,6 +247,8 @@ const styles = StyleSheet.create({
   initialTiny: { fontSize: 9 },
   infoTiny: { gap: 0 },
   infoSlim: { flex: 1, gap: 1 },
+  // Below the picture the words have the panel's width, and no more: a longer name is cut short.
+  infoBelow: { maxWidth: '100%' },
   nameTiny: { fontSize: 12 },
   // The heights are given, as every phone's font has its own and the panel is as low as it can be.
   nameLow: { lineHeight: 14 },

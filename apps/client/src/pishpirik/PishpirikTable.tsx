@@ -42,9 +42,10 @@ import type { PishpirikStrings } from './strings';
 import type { SeatLook } from '@gur/server/protocol';
 import { useShop } from '@/account';
 import { FeltDress, feltStyle, hasEmblem, tableSkinOf } from '@/components/FeltDress';
-import { Framed, TitleLine, pictureOf } from '@/components/Look';
+import { Framed, TitleLine, pictureOf, useLoadable } from '@/components/Look';
 import { PlayerCardSheet } from '@/components/PlayerStats';
 import { useT } from '@/i18n';
+import { frameReach } from '@/cosmetics/designArt';
 import { ThemeContext } from '@/cosmetics/themes';
 
 type Props = { model: PishpirikTableModel; onLeave: () => void };
@@ -196,6 +197,7 @@ function TableInRoundDesign({ model, onLeave }: Props) {
         // Their cards under the name, not beside it, where both have no room in a side's fifth of the table.
         stacked={landscape && where === 'side' && (short || W < ROOM_BESIDE_NAMES)}
         tall={tall}
+        titled={!short && !crowded}
         pileOutside={outside}
         speech={speech[s] ?? null}
         speechBelow={where === 'top'}
@@ -468,13 +470,18 @@ function Medallion({
   frame?: string | null;
 }) {
   const inner = size - 4;
-  const picture = pictureOf(avatar, url);
+  const loadable = useLoadable(url);
+  const picture = pictureOf(avatar, loadable.url);
   return (
     <Framed frame={frame} size={size} radius={size / 2}>
       <View style={[styles.medallionRing, { width: size, height: size, borderRadius: size / 2 }]}>
         {plis && <Plis size={size} label={plis} />}
         {picture ? (
-          <Image source={picture} style={{ width: inner, height: inner, borderRadius: inner / 2 }} />
+          <Image
+            source={picture}
+            style={{ width: inner, height: inner, borderRadius: inner / 2 }}
+            onError={loadable.onError}
+          />
         ) : (
           <View
             style={[
@@ -522,6 +529,13 @@ function MiniHand({ count: dealt, width }: { count: number; width: number }) {
   );
 }
 
+/** Between a medallion and the words beside it, or below it on an upright phone's side plaques; and in your own plaque. */
+const SEAT_GAP = 8;
+const TALL_GAP = 4;
+const YOU_GAP = 10;
+/** What keeps the words clear of a frame that reaches `by` points past its medallion, over the gap there is. */
+const clearOf = (by: number, gap: number) => Math.max(0, Math.ceil(by) + 2 - gap);
+
 /** Another player's plaque on the table: medallion, name, score, their cards face down, their captures. */
 function Seat({
   view,
@@ -532,6 +546,7 @@ function Seat({
   slim,
   stacked,
   tall,
+  titled,
   pileOutside,
   speech,
   speechBelow,
@@ -550,6 +565,8 @@ function Seat({
   stacked?: boolean;
   /** A slim upright plaque along a side of the table (upright phones with 3 or 4 players). */
   tall?: boolean;
+  /** There is a line to spare for a title. A phone's low screens have none: it is on the player's card, a tap away. */
+  titled?: boolean;
   /** The captured cards lie on the felt beside this place, not in it. */
   pileOutside?: boolean;
   /** What this player just said (online), popping up over their place. */
@@ -569,6 +586,10 @@ function Seat({
   const partner = view.settings.mode === 'teams' && player.side === view.side;
   // In teams one partner's place holds the team's captured cards.
   const holdsPile = pileSeat(view, player.side) === seat;
+  // The words keep clear of a big frame, beside the medallion or below it, as at Gur's table.
+  const size = slim ? 26 : compact ? 30 : 38;
+  const reach = frameReach(look?.frame, size);
+  const clear = { marginLeft: clearOf(reach.right, SEAT_GAP) };
   const captures = (cardW: number) =>
     holdsPile ? (
       <View style={styles.captures}>
@@ -577,12 +598,12 @@ function Seat({
       </View>
     ) : null;
   const name = (
-    <View>
+    <View style={slim && clear}>
       <Text style={[styles.seatName, compact && styles.seatNameSmall]} numberOfLines={1}>
         {names[seat]}
         {partner ? ' ★' : ''}
       </Text>
-      {!slim && <TitleLine look={look} small />}
+      {titled && <TitleLine look={look} small />}
     </View>
   );
   const avatar = (
@@ -595,7 +616,7 @@ function Seat({
       <Medallion
         name={names[seat]!}
         url={avatars?.[seat] ?? null}
-        size={slim ? 26 : compact ? 30 : 38}
+        size={size}
         color={sideColor(view, seat)}
         plis={plis ? pt.plis : null}
         avatar={look?.avatar}
@@ -627,7 +648,7 @@ function Seat({
       <View style={[styles.seat, styles.seatTall]} testID={`seat-${seat}`}>
         {halo}
         {avatar}
-        <Text style={styles.seatNameTall} numberOfLines={1}>
+        <Text style={[styles.seatNameTall, { marginTop: clearOf(reach.below, TALL_GAP) }]} numberOfLines={1}>
           {names[seat]}
           {partner ? ' ★' : ''}
         </Text>
@@ -649,7 +670,7 @@ function Seat({
         {halo}
         <View style={styles.seatHead}>
           {avatar}
-          <View style={styles.seatNames}>
+          <View style={[styles.seatNames, clear]}>
             {name}
             {score}
           </View>
@@ -667,7 +688,7 @@ function Seat({
       {halo}
       <View style={styles.seatHead}>
         {avatar}
-        <View style={styles.seatNames}>
+        <View style={[styles.seatNames, clear]}>
           {name}
           {score}
         </View>
@@ -727,6 +748,9 @@ const ROOM_BESIDE_NAMES = 1400;
 
 /** On a table's middle narrower than this (an upright phone), what is left in the deck is said in fewer words. */
 const NARROW_CENTER = 360;
+
+/** Beside a table's emblem: a side narrower than this has no room for all the words under the deck and the pile. */
+const ROOM_FOR_WORDS = 170;
 
 /** What is not a card where the deck stands above the pile: the words under each, and the space between the two. */
 const COLUMN_NOTES = 72;
@@ -805,7 +829,7 @@ function Center({
       <View style={column ? styles.centerColumn : apart > 0 ? styles.centerApart : styles.centerRow}>
         {apart > 0 ? (
           <View style={[styles.deckSide, { width: size.w / 2 - apart / 2, marginRight: apart - inOver }]}>
-            <Deck view={view} width={deckW} pt={pt} />
+            <Deck view={view} width={deckW} pt={pt} narrow={right < ROOM_FOR_WORDS} />
           </View>
         ) : (
           <Deck view={view} width={deckW} pt={pt} narrow={column || size.w < NARROW_CENTER} />
@@ -815,6 +839,7 @@ function Center({
           cardW={cardW}
           maxW={pileW}
           maxH={size.h}
+          narrow={apart > 0 && right < ROOM_FOR_WORDS}
           pt={pt}
           // How far a card travels from a seat to the pile, and back to a seat's captured cards.
           toward={(seat) => {
@@ -885,6 +910,7 @@ function Pile({
   maxW,
   maxH,
   pt,
+  narrow,
   toward,
   collectAt,
 }: {
@@ -893,6 +919,8 @@ function Pile({
   maxW: number;
   maxH: number;
   pt: PishpirikStrings;
+  /** Little room at its sides: the words under it a little smaller. */
+  narrow?: boolean;
   /** From a seat to the pile, in points: where a thrown card comes from. */
   toward: (seat: number) => { x: number; y: number };
   /** From the pile to where a side's captured cards lie. */
@@ -987,7 +1015,7 @@ function Pile({
         )}
       </View>
       {view.hiddenCount > 0 && (
-        <Text style={styles.pileNote} testID="pile-note">
+        <Text style={[styles.pileNote, narrow && styles.pileNoteNarrow]} testID="pile-note">
           {pt.hiddenUnder(view.hiddenCount)}
         </Text>
       )}
@@ -1014,6 +1042,8 @@ function YouPanel({
   const { view } = model;
   const turn = model.yourTurn;
   const low = model.secondsLeft !== null && model.secondsLeft <= 5;
+  const size = compact ? 32 : 42;
+  const reach = frameReach(model.looks?.[view.seat]?.frame, size);
   return (
     <View style={[styles.you, compact && styles.youCompact]} testID="you">
       {turn && <Halo radius={14} />}
@@ -1023,11 +1053,11 @@ function YouPanel({
         url={model.avatars?.[view.seat] ?? null}
         avatar={model.looks?.[view.seat]?.avatar}
         frame={model.looks?.[view.seat]?.frame}
-        size={compact ? 32 : 42}
+        size={size}
         color={sideColor(view, view.seat)}
         plis={model.plis?.includes(view.seat) ? pt.plis : null}
       />
-      <View style={styles.youBody}>
+      <View style={[styles.youBody, { marginLeft: clearOf(reach.right, YOU_GAP) }]}>
         <View style={styles.youLine}>
           <Text style={styles.youName}>{pt.you}</Text>
           <Text style={styles.seatScore}>{pt.score(view.sides[view.side]!.score)}</Text>
@@ -1483,7 +1513,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
     paddingVertical: 8,
     alignItems: 'center',
-    gap: 4,
+    gap: TALL_GAP,
     borderRadius: 14,
   },
   seatNameTall: { color: ink.ivory, fontWeight: '700', fontSize: 12, fontFamily: serif, maxWidth: 68 },
@@ -1533,14 +1563,14 @@ const styles = StyleSheet.create({
   seatSlim: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: SEAT_GAP,
     paddingVertical: 4,
     minWidth: 0,
     borderRadius: 12,
   },
   seatWithPileRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   seatWithPileCol: { alignSelf: 'stretch', alignItems: 'center', gap: 12 },
-  seatHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  seatHead: { flexDirection: 'row', alignItems: 'center', gap: SEAT_GAP },
   seatNames: { flexShrink: 1 },
   seatName: { color: ink.ivory, fontWeight: '700', fontSize: 15, fontFamily: serif },
   seatNameSmall: { fontSize: 13 },
@@ -1583,12 +1613,13 @@ const styles = StyleSheet.create({
   pileBox: { alignItems: 'center', gap: 6 },
   pileSlot: { left: 0, top: 0 },
   pileNote: { ...feltNote },
+  pileNoteNarrow: { fontSize: 10, letterSpacing: 0.2, paddingHorizontal: 5 },
   bottom: { gap: 8 },
   bottomWide: { flexDirection: 'row', alignItems: 'stretch' },
   youCol: { gap: 8 },
   you: {
     flexDirection: 'row',
-    gap: 10,
+    gap: YOU_GAP,
     alignItems: 'center',
     backgroundColor: '#1E1712',
     backgroundImage: material.plaque,

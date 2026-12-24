@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { SERVER_PORT } from '../playwright.config';
+import { ACCOUNTS_PORT } from '../playwright.config';
 import { becomeFriends, ownGameServer, signedIn } from './helpers';
 
 /**
@@ -19,11 +19,12 @@ const SIZES: Record<string, readonly (readonly [number, number])[]> = {
     [1024, 768],
     [1366, 650],
   ],
-  // a small Android, an iPhone SE and an ordinary iPhone in the browser, a big iPhone
+  // a small Android, an iPhone SE and an ordinary iPhone in the browser, the ordinary one in the app, a big iPhone
   phone: [
     [360, 640],
     [375, 553],
     [390, 664],
+    [390, 763],
     [440, 770],
   ],
   // the same sideways, where the browser's bars leave little height
@@ -352,52 +353,56 @@ test('looking for players online, in both games and languages', async ({ page })
   }
 });
 
-test('four players with the longest names there are, at both tables', async ({ browser }, info) => {
-  const names = ['Bardhyl Krasniqi', 'Mirdita Berishaj', 'Shpresa Gashi WM', 'Valdrin Hoxha MW'];
-  const players = await Promise.all(
-    names.map(async (name) => {
-      const context = await browser.newContext(info.project.use);
-      await context.addInitScript(
-        (server) => Object.assign(window, { __GUR_SERVER__: server, __GUR_ACCOUNTS__: null }),
-        `http://localhost:${SERVER_PORT}`,
-      );
-      return { name, page: await context.newPage() };
-    }),
-  );
-  const [host, ben] = [players[0]!, players[1]!];
+test('four players with the longest names, titles and frames, at both tables', async ({ browser }, info) => {
+  const names = ['Bardhyl_Krasniqi', 'Mirdita_Berishaj', 'Shpresa_Gashi_WM', 'Valdrin_Hoxha_MW'];
+  const frames = ['kosovoDiamond', 'eagleDiamond', 'royalGoldLuxe', 'emeraldRoyal'];
+  const pages: Page[] = [];
+  for (const [i, username] of names.entries()) {
+    const { page, id } = await signedIn(browser, info.project.use);
+    const grown = await fetch(`http://localhost:${ACCOUNTS_PORT}/test/player`, {
+      method: 'POST',
+      body: JSON.stringify({ publicId: id, username, title: 'pro', owner: true, frame: frames[i] }),
+    });
+    expect(grown.ok).toBe(true);
+    // (Profesionist, the longest title, is Albanian)
+    await page.evaluate(() => localStorage.setItem('gur.language', 'sq'));
+    pages.push(page);
+  }
+  const [host, ben] = [pages[0]!, pages[1]!];
 
-  await host.page.goto('/friends');
-  await host.page.getByLabel('Your name').fill(host.name);
-  await host.page.getByRole('button', { name: 'Create a lobby' }).click();
-  const code = (await host.page.getByTestId('lobby-code').textContent())!;
-  for (const { name, page } of players.slice(1)) {
+  await host.goto('/friends');
+  await expect(host.getByTestId('playing-as')).toHaveText(names[0]!);
+  await host.getByRole('button', { name: 'Krijo një dhomë' }).click();
+  const code = (await host.getByTestId('lobby-code').textContent())!;
+  for (const [i, page] of pages.slice(1).entries()) {
     await page.goto(`/friends?code=${code}`);
-    await page.getByLabel('Your name').fill(name);
-    await page.getByRole('button', { name: 'Join', exact: true }).click();
+    await expect(page.getByTestId('playing-as')).toHaveText(names[i + 1]!);
+    await page.getByRole('button', { name: 'Hyr', exact: true }).click();
     await expect(page.getByTestId('lobby-code')).toBeVisible();
   }
-  await expectWhole(ben.page, "long names in Gur's waiting room", { names });
-  await host.page.getByRole('button', { name: 'Start the game' }).click();
-  await expect(ben.page.getByTestId('rack')).toBeVisible();
-  await expectWhole(ben.page, "long names at Gur's table", { names });
+  await expectWhole(ben, "long names in Gur's waiting room", { names });
+  await host.getByRole('button', { name: 'Fillo lojën' }).click();
+  await expect(ben.getByTestId('rack')).toBeVisible();
+  await expect(ben.getByTestId('frame-kosovoDiamond')).toBeVisible();
+  await expectWhole(ben, "long names at Gur's table", { names });
 
-  await host.page.goto('/pishpirik/friends');
-  await host.page.getByLabel('Your name').fill(host.name);
-  await host.page.getByTestId('create-table').click();
-  const table = (await host.page.getByTestId('pp-lobby-code').textContent())!.trim();
-  for (const { name, page } of players.slice(1)) {
+  await host.goto('/pishpirik/friends');
+  await expect(host.getByTestId('pp-playing-as')).toHaveText(names[0]!);
+  await host.getByTestId('create-table').click();
+  const table = (await host.getByTestId('pp-lobby-code').textContent())!.trim();
+  for (const [i, page] of pages.slice(1).entries()) {
     await page.goto('/pishpirik/friends');
-    await page.getByLabel('Your name').fill(name);
-    await page.getByLabel('Code').fill(table);
+    await expect(page.getByTestId('pp-playing-as')).toHaveText(names[i + 1]!);
+    await page.getByLabel('Kodi').fill(table);
     await page.getByTestId('join-table').click();
     await expect(page.getByTestId('pp-lobby-code')).toBeVisible();
   }
-  await host.page.getByRole('radio', { name: '2 v 2' }).click();
-  await expectWhole(ben.page, "long names in Pishpirik's waiting room", { names });
-  await host.page.getByTestId('pp-start').click();
-  await expect(ben.page.getByTestId('hand-card').first()).toBeVisible();
-  await expectWhole(ben.page, "long names at Pishpirik's table", { names });
-  for (const { page } of players) await page.context().close();
+  await host.getByRole('radio', { name: '2 kundër 2' }).click();
+  await expectWhole(ben, "long names in Pishpirik's waiting room", { names });
+  await host.getByTestId('pp-start').click();
+  await expect(ben.getByTestId('hand-card').first()).toBeVisible();
+  await expectWhole(ben, "long names at Pishpirik's table", { names });
+  for (const page of pages) await page.context().close();
 });
 
 for (const language of ['en', 'sq'] as const) {

@@ -1,7 +1,6 @@
-import { useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { colors } from '@/theme';
-import { Framed, pictureOf } from './Look';
+import { Framed, pictureOf, useLoadable } from './Look';
 
 type Props = {
   name: string;
@@ -32,17 +31,17 @@ export function Avatar({ name, url, size = 40, color = colors.selected, testID, 
 }
 
 function PlainAvatar({ name, url, size = 40, color = colors.selected, testID, avatar }: Props) {
-  const [broken, setBroken] = useState<string | null>(null);
+  const picture = useLoadable(url);
   const box = { width: size, height: size, borderRadius: size * 0.3 };
   const shopAvatar = pictureOf(avatar, null);
   if (shopAvatar) return <Image source={shopAvatar} style={box} testID={testID} accessibilityIgnoresInvertColors />;
-  if (url && broken !== url) {
+  if (picture.url) {
     return (
       <Image
-        source={{ uri: url }}
+        source={{ uri: picture.url }}
         style={box}
         testID={testID}
-        onError={() => setBroken(url)}
+        onError={picture.onError}
         accessibilityIgnoresInvertColors
       />
     );

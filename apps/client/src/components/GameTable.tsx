@@ -213,8 +213,9 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
         small={(wide && !short) || (!wide && seat === YOU && (snug || width < 380))}
         tiny={low}
         slim={snug && seat !== YOU}
-        // Only the points where the number of tiles has no room: the Close button takes a good part of your line.
-        brief={low || (wide ? room !== undefined && room < ROOM_FOR_ALL : seat === YOU ? p.canClose : snug)}
+        // Only the points where the number of tiles has no room: three panels side by side on an upright phone, or
+        // yours while the Close button takes a good part of its line.
+        brief={low || (wide ? room !== undefined && room < ROOM_FOR_ALL : seat === YOU ? p.canClose : width < 560)}
         speech={speech?.[seat] ?? null}
         // Players near the top of the screen get theirs below, so it stays on screen; on a low table that is everybody.
         speechBelow={seat !== YOU && (!wide || low || seat === around.across)}
