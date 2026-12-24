@@ -37,12 +37,24 @@ test('the lobby leader invites a friend, who gets the invite wherever they are i
   await expect(ben.page.getByRole('switch', { name: 'Allow 12-13-1' })).toHaveCount(0);
   await expect(ben.page.getByTestId('invite-friends')).toContainText('All your friends are here');
   await testInfo.attach('member', { body: await ben.page.screenshot(), contentType: 'image/png' });
+  // his game against the bots does not play on underneath
+  await expect(ben.page.getByTestId('rack')).toHaveCount(0);
 
   // Ana sees him arrive; he drops off her invite list
   await expect(ana.page.getByTestId('members')).toContainText(ben.name);
   await expect(ana.page.getByTestId('invite-friends')).toContainText('All your friends are here');
 
-  // in the game, Ben can leave; the game goes on for Ana
+  // she opens another lobby and invites him again, while he sits in the first: he moves to the new one
+  await ana.page.getByRole('button', { name: 'Leave the lobby' }).click();
+  await ana.page.getByRole('button', { name: 'Play with friends' }).click();
+  await ana.page.getByRole('button', { name: 'Create a lobby' }).click();
+  const second = (await ana.page.getByTestId('lobby-code').textContent())!;
+  await ana.page.getByRole('button', { name: `Invite ${ben.name}` }).click();
+  await ben.page.getByRole('button', { name: `Join ${ana.name}` }).click();
+  await expect(ben.page.getByTestId('lobby-code')).toHaveText(second);
+  await expect(ana.page.getByTestId('members')).toContainText(ben.name);
+
+  // in the game, at one table and not two, Ben can leave; the game goes on for Ana
   await ana.page.getByRole('button', { name: 'Start the game' }).click();
   await expect(ben.page.getByTestId('rack-row')).toHaveCount(2);
   await ben.page.getByRole('button', { name: 'Leave the game' }).click();

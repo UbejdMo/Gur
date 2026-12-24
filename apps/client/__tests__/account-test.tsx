@@ -74,6 +74,7 @@ jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: jest.fn(() => ({})),
+  usePathname: jest.fn(() => '/gur'),
 }));
 jest.mock('@/online/connection', () => ({
   online: {
@@ -771,6 +772,36 @@ describe('an invitation', () => {
     expect(connection().leave).toHaveBeenCalledTimes(1);
     expect(router.push).toHaveBeenCalledWith('/pishpirik/lobby');
     connection().get.mockReturnValue({ lobby: null });
+  });
+
+  it("the friend's table takes the place of the one you are at, never lying over a game that goes on under it", async () => {
+    const { router, usePathname } = jest.requireMock('expo-router') as {
+      router: { push: jest.Mock; replace: jest.Mock };
+      usePathname: jest.Mock;
+    };
+    mockHolder.account = (await started({ signedIn: true })).account;
+    jest.useFakeTimers();
+    connection().join.mockResolvedValue({ ok: true, code: 'WRCCS' });
+    const joinFrom = async (here: string) => {
+      router.push.mockClear();
+      router.replace.mockClear();
+      usePathname.mockReturnValue(here);
+      const { unmount } = await render(<Invites />);
+      await arrive();
+      await fireEvent.press(screen.getByRole('button', { name: 'Join BenM' }));
+      await unmount();
+    };
+    // in a game against the bots, or at a Pishpirik table: that one is over
+    for (const table of ['/play', '/pishpirik/play', '/pishpirik/lobby']) {
+      await joinFrom(table);
+      expect(router.replace).toHaveBeenCalledWith('/lobby');
+      expect(router.push).not.toHaveBeenCalled();
+    }
+    // at another Gur table already: that screen shows the friend's by itself
+    await joinFrom('/lobby');
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(router.push).not.toHaveBeenCalled();
+    usePathname.mockReturnValue('/gur');
   });
 
   it('is not shown for the Pishpirik table you are at, and says in your language why joining one did not work', async () => {

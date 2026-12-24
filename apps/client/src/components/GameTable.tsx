@@ -28,6 +28,7 @@ import {
 } from '@/game/feltLayout';
 import type { RowBadge } from '@/game/feltLayout';
 import { MIDDLE_REACH, MIDDLE_REACH_LOW, seatsAround, within } from '@/game/tableModel';
+import { useAskBeforeBack } from '@/hooks/askBeforeBack';
 import { vibration } from '@/hooks/vibration';
 import { useTurnBuzz } from '@/hooks/useTurnBuzz';
 import type { TableModel } from '@/game/tableModel';
@@ -118,6 +119,8 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
   const rackRef = useRef<RackHandle>(null);
   const middleRef = useRef<ComponentRef<typeof View>>(null);
   const [leaving, setLeaving] = useState(false);
+  // Going back (Android's button or edge, a browser's Back) asks as the X does, and going back again takes it away.
+  useAskBeforeBack(Boolean(onLeave) && view.status !== 'matchOver', () => setLeaving((asking) => !asking));
   const { drawMiddle, takeDiscard, takeIndicator, dropUp: playUp } = p;
   // A tile dragged up off the rack: let go on the middle it closes, anywhere else it is thrown away.
   // The same function from render to render, as the rack's drag handling needs.

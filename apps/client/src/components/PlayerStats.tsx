@@ -6,6 +6,7 @@ import type { GameStats, PlayerCard } from '@/account/shop';
 import { useT } from '@/i18n';
 import { brassButton, colors, leatherButton, leatherPanel, serif, shadow } from '@/theme';
 import { Avatar } from './Avatar';
+import { useBackCloses } from '@/hooks/backCloses';
 import { useInsetPadding } from '@/hooks/insets';
 import { TitleLine } from './Look';
 
@@ -201,6 +202,7 @@ export function PlayerCardSheet({
 }) {
   const t = useT();
   const clear = useInsetPadding(16);
+  useBackCloses(true, onClose);
   const own = useShop().card;
   const friendship = useFriendship(publicId, you);
   const [fetched, setFetched] = useState<{ id: string; card: PlayerCard | null } | null>(null);

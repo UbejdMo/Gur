@@ -10,6 +10,7 @@ import { avatarColor, initialOf } from '@/components/PlayerPanel';
 import { SpeechBubble } from '@/components/SpeechBubble';
 import { TableChat } from '@/components/TableChat';
 import { WholeLines } from '@/components/WholeLines';
+import { useAskBeforeBack } from '@/hooks/askBeforeBack';
 import type { TableLine } from '@/online/connection';
 import { useTableChat } from '@/online/tableChat';
 import type { ChatTable } from '@/online/tableChat';
@@ -122,6 +123,8 @@ function TableInRoundDesign({ model, onLeave }: Props) {
   const landscape = W > H;
   const short = landscape && H < 560;
   const [confirmLeave, setConfirmLeave] = useState(false);
+  // Going back (Android's button or edge, a browser's Back) asks as the X does, and going back again takes it away.
+  useAskBeforeBack(view.status !== 'over', () => setConfirmLeave((asking) => !asking));
   const moment = usePishpirikMoment(model, 1800);
   // Your table, in the design you use (Classic until you choose); a player's card, by seat.
   const tableDesign = useShop().loadout.table;
