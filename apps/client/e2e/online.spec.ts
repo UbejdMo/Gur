@@ -198,3 +198,20 @@ test('opening Gurik starts waking the game server at once, before anyone taps to
   await knock;
   await context.close();
 });
+
+test('a player who goes back while looking for players is not sat down with the next one', async ({
+  browser,
+}, testInfo) => {
+  const ana = await guest(browser, testInfo.project.use);
+  await findPlayers(ana, 'Ana', true);
+  await ana.goBack();
+  await expect(ana.getByRole('button', { name: 'Play online' })).toBeVisible();
+  // Ben comes, and nobody is there: no game starts with an empty chair, however long he waits
+  const ben = await guest(browser, testInfo.project.use);
+  await findPlayers(ben, 'Ben', true);
+  await expect(ben.getByTestId('member')).toHaveCount(1);
+  await ben.waitForTimeout(4_000);
+  await expect(ben.getByTestId('rack-row')).toHaveCount(0);
+  await expect(ben.getByTestId('member')).toHaveCount(1);
+  for (const page of [ana, ben]) await page.context().close();
+});

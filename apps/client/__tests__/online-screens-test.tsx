@@ -39,6 +39,8 @@ jest.mock('@/online/connection', () => {
       create: jest.fn(),
       join: jest.fn(),
       find: jest.fn(),
+      act: jest.fn(async () => ({ ok: true })),
+      leave: jest.fn(async () => {}),
       giveUp: jest.fn(),
       resume: jest.fn(async () => false),
       stopResuming: jest.fn(),
@@ -54,6 +56,7 @@ type FakeLine = Record<
   | 'create'
   | 'join'
   | 'find'
+  | 'leave'
   | 'giveUp'
   | 'resume'
   | 'stopResuming',
@@ -144,6 +147,41 @@ describe('going back into a lobby', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+});
+
+describe('gone from the table by going back, not with its Leave button', () => {
+  /** How often the seat was given up when the screen went, with this lobby on it. */
+  const givenUp = async (at: LobbyState | null) => {
+    const { online } = mocks();
+    online.leave.mockClear();
+    online.set({ status: 'online', lobby: at });
+    const { unmount } = await render(<LobbyScreen />);
+    expect(online.leave).not.toHaveBeenCalled();
+    await unmount();
+    online.set({});
+    return online.leave.mock.calls.length;
+  };
+
+  it('gives the seat up before a game and after one: nobody is sat down with a player who is not there', async () => {
+    expect(await givenUp(lobby())).toBe(1);
+    expect(await givenUp(lobby({ kind: 'public' }))).toBe(1);
+    let over = game(1);
+    while (over.status === 'playing') over = timeoutMove(over);
+    expect(await givenUp(lobby({ game: playerView(over, 0) }))).toBe(1);
+  });
+
+  it('keeps it in the middle of a match, between two rounds too; and stops waiting to get back to one', async () => {
+    expect(await givenUp(lobby({ game: playerView(game(), 0) }))).toBe(0);
+    let between = game(1, 3);
+    while (between.status === 'playing') between = timeoutMove(between);
+    expect(between.status).toBe('roundOver');
+    expect(await givenUp(lobby({ game: playerView(between, 0) }))).toBe(0);
+
+    mocks().online.stopResuming.mockClear();
+    mocks().online.resume.mockReturnValueOnce(new Promise(() => {}));
+    expect(await givenUp(null)).toBe(0);
+    expect(mocks().online.stopResuming).toHaveBeenCalled();
   });
 });
 

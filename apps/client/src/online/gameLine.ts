@@ -284,7 +284,8 @@ export abstract class GameLine<State extends { now: number }, Event extends stri
   async leave(): Promise<void> {
     if (this.socket?.connected) await this.request('leave');
     this.forget(null);
-    if (!this.staysOpen()) this.hangUp();
+    // Unless a new table was asked for meanwhile: hanging up would refuse it.
+    if (this.wanted === null && !this.staysOpen()) this.hangUp();
   }
 
   // ---------- at the table ----------

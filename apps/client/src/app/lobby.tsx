@@ -6,6 +6,7 @@ import type { LobbyState } from '@gur/server/protocol';
 import { LobbyRoom } from '@/components/LobbyRoom';
 import { OnlineTable } from '@/components/OnlineTable';
 import { online } from '@/online/connection';
+import { useSeatGivenUp } from '@/online/goneFromTable';
 import { useOnline } from '@/online/useOnline';
 import { useSlow } from '@/online/useSlow';
 import { colors, leatherButton, room } from '@/theme';
@@ -22,6 +23,7 @@ export default function LobbyScreen() {
   const missing = lobby === null;
   // A sleeping server takes a minute or two to say whether the seat is still there: there is a way back meanwhile.
   const slow = useSlow(missing);
+  useSeatGivenUp(online, Boolean(lobby?.game) && lobby?.game?.status !== 'matchOver');
 
   useEffect(() => {
     if (!missing) return;

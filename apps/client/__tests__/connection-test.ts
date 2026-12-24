@@ -379,6 +379,26 @@ describe('the connection to the game server', () => {
     expect(socket.connected).toBe(false);
   });
 
+  it('a new table asked for while the last one is still being left is found: the line is not hung up on it', async () => {
+    const { socket, store, connection } = setup();
+    const asked = connection.create('Ana');
+    socket.fire('connect');
+    await settle();
+    socket.last('create').reply({ ok: true, code: 'ABCDE', memberId: 'key-1' });
+    await asked;
+    socket.fire('state', lobbyState());
+    // on a slow line: Leave, and straight on to Find players, before the server has answered the first
+    const left = connection.leave();
+    const found = connection.find('Ana', true);
+    await settle();
+    socket.last('leave').reply({ ok: true });
+    await left;
+    expect(socket.connected).toBe(true);
+    socket.last('find').reply({ ok: true, code: 'FGHJK', memberId: 'key-2' });
+    expect(await found).toMatchObject({ ok: true, code: 'FGHJK' });
+    expect(JSON.parse(store.data.get('gur.session')!)).toEqual({ code: 'FGHJK', memberId: 'key-2' });
+  });
+
   it('waits for a server slow to wake (two minutes), and answers for one that never does after three', async () => {
     jest.useFakeTimers();
     try {

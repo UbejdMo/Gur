@@ -33,6 +33,7 @@ import { copyText } from '@/copyText';
 import { useT } from '@/i18n';
 import { pishpirikOnline } from '@/online/connection';
 import type { PishpirikSnapshot } from '@/online/connection';
+import { useSeatGivenUp } from '@/online/goneFromTable';
 import { useHeldSeat } from '@/online/heldSeat';
 import { startVotesAt } from '@/online/startVotes';
 import { useSlow } from '@/online/useSlow';
@@ -56,6 +57,7 @@ export function OnlineLobby({ onHome }: { onHome: () => void }) {
   const missing = lobby === null;
   // As in Gur: with a sleeping server this takes a minute or two, so there is a way back meanwhile.
   const slow = useSlow(missing);
+  useSeatGivenUp(pishpirikOnline, Boolean(lobby?.game) && lobby?.game?.status !== 'over');
   useEffect(() => {
     if (!missing) return;
     let gone = false;

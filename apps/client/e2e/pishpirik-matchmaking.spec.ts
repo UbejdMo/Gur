@@ -157,3 +157,22 @@ test('as in Gur, two strangers both press Start now: the game starts without wai
     await slow.stop();
   }
 });
+
+test('a player who goes back while looking for players is not sat down with the next one', async ({
+  browser,
+}, testInfo) => {
+  const ana = await guest(browser, testInfo.project.use);
+  await ana.goto('/pishpirik');
+  await ana.getByRole('button', { name: 'Play online' }).click();
+  await findPlayers(ana, 'Ana');
+  await expect(ana.getByTestId('pp-public-status')).toBeVisible();
+  await ana.goBack();
+  await expect(ana.getByRole('button', { name: 'Play online' })).toBeVisible();
+  const ben = await guest(browser, testInfo.project.use);
+  await findPlayers(ben, 'Ben');
+  await expect(ben.getByTestId('pp-member')).toHaveCount(1);
+  await ben.waitForTimeout(4_000);
+  await expect(ben.getByTestId('hand-card')).toHaveCount(0);
+  await expect(ben.getByTestId('pp-member')).toHaveCount(1);
+  for (const page of [ana, ben]) await page.context().close();
+});

@@ -271,6 +271,25 @@ describe('Pishpirik with friends: the waiting room', () => {
   });
 });
 
+describe('Pishpirik: gone from the table by going back, not with its Leave button', () => {
+  it('gives the seat up before a game and after one, as in Gur, and keeps it in the middle of one', async () => {
+    const givenUp = async (at: PishpirikLobbyState) => {
+      line().leave.mockClear();
+      line().set({ status: 'online', lobby: at });
+      const { unmount } = await render(<OnlineLobby onHome={() => {}} />);
+      expect(line().leave).not.toHaveBeenCalled();
+      await unmount();
+      return line().leave.mock.calls.length;
+    };
+    expect(await givenUp(lobby())).toBe(1);
+    expect(await givenUp(lobby({ kind: 'public' }))).toBe(1);
+    const playing = playerView(fixed(), 0);
+    expect(await givenUp(lobby({ game: playing }))).toBe(0);
+    expect(await givenUp(lobby({ game: { ...playing, status: 'roundOver' } }))).toBe(0);
+    expect(await givenUp(lobby({ game: { ...playing, status: 'over', winners: [0] } }))).toBe(1);
+  });
+});
+
 describe('Pishpirik with friends: teams in 2v2', () => {
   const teams = (over: Partial<PishpirikLobbyState> = {}) =>
     lobby({ settings: { ...DEFAULT_SETTINGS, mode: 'teams', fillWithBots: true }, ...over });
