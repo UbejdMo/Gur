@@ -714,7 +714,7 @@ function Beside({ tall, clear, children }: { tall?: boolean; clear?: boolean; ch
   );
 }
 
-/** Three dots that light up in turn while a player thinks. */
+/** Three dots that light up in turn while a player thinks, on the plaque's upper edge, where they cover nothing. */
 function ThinkingDots() {
   const [t] = useState(() => new Animated.Value(0));
   useEffect(() => {
@@ -723,7 +723,7 @@ function ThinkingDots() {
     return () => loop.stop();
   }, [t]);
   return (
-    <View style={styles.dots}>
+    <View style={styles.dots} testID="thinking">
       {[0, 1, 2].map((i) => (
         <Animated.View
           key={i}
@@ -1595,8 +1595,8 @@ const styles = StyleSheet.create({
   yourPile: { position: 'absolute', left: 18, bottom: 16 },
   yourPileWide: { left: '11%', bottom: 18 },
   pileTop: { boxShadow: '0px 2px 2px rgba(0, 0, 0, 0.3), 0px 8px 16px rgba(0, 0, 0, 0.35)' },
-  dots: { position: 'absolute', bottom: 6, right: 8, flexDirection: 'row', gap: 3 },
-  dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: ink.brassLight },
+  dots: { position: 'absolute', top: 4, right: 11, flexDirection: 'row', gap: 3 },
+  dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: ink.brassLight },
   center: { flex: 1, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
   centerRow: { flexDirection: 'row', alignItems: 'center', gap: 24 },
   centerApart: { flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch' },
