@@ -79,7 +79,9 @@ export function Results({ model, onHome }: { model: PishpirikTableModel; onHome:
           <View style={styles.frame} pointerEvents="none" />
           {over && !plain && (
             <Pop from={2.4}>
-              <Text style={styles.crown}>♛</Text>
+              <Text style={styles.crown} testID="results-crown">
+                ♛
+              </Text>
             </Pop>
           )}
           {over && !short && showcase && (

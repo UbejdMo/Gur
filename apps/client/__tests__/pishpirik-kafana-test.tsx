@@ -1,3 +1,4 @@
+import type * as ReactNative from 'react-native';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { DEFAULT_SETTINGS, createGameWithDeck } from '@gur/pishpirik';
 import type { Game, Settings } from '@gur/pishpirik';
@@ -121,6 +122,24 @@ describe('the score on paper', () => {
     // you took every card: 3 for the majority, the bot nothing
     expect(paper.getAllByLabelText('3')).toHaveLength(1);
     expect(paper.queryByTestId('circled')).toBeNull();
+  });
+
+  it('on a small phone the end of a game leaves its ornaments out, so its buttons fit on the screen', async () => {
+    const size = jest.spyOn(jest.requireActual<typeof ReactNative>('react-native'), 'useWindowDimensions');
+    for (const [height, crowns] of [
+      [664, 0],
+      [800, 1],
+    ] as const) {
+      size.mockReturnValue({ width: 390, height, scale: 3, fontScale: 1 });
+      const view = await render(<Harness game={() => lastTrick([118, 40])} />);
+      await play('7 of spades');
+      await wait(5000);
+      const results = within(screen.getByTestId('results'));
+      expect(results.getByRole('header', { name: 'You win!' })).toBeOnTheScreen();
+      expect(results.queryAllByTestId('results-crown')).toHaveLength(crowns);
+      await view.unmount();
+    }
+    size.mockRestore();
   });
 
   it('partners head their column each on a line of their own, so no long name runs into the next column', async () => {
