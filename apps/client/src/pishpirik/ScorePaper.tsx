@@ -1,6 +1,7 @@
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import type { RoundScore } from '@gur/pishpirik';
 import { Appear, useCountUp } from './Motion';
+import { SideNames } from './SideNames';
 import { usePT } from './strings';
 
 /** Handwriting from the device, the way the score is kept on a scrap of paper at the kafana. */
@@ -29,8 +30,8 @@ export function ScorePaper({
 }: {
   results: readonly RoundScore[];
   sides: readonly number[];
-  /** What heads each side's column. */
-  names: readonly string[];
+  /** Who plays for each side: they head its column. */
+  names: readonly (readonly string[])[];
   /** Each side's score now. */
   totals: readonly number[];
   mine: number;
@@ -53,9 +54,7 @@ export function ScorePaper({
         <View style={[styles.row, styles.ruled]}>
           <Text style={styles.no} />
           {sides.map((s) => (
-            <Text key={s} style={[styles.cell, styles.name, s === mine && styles.mine]} numberOfLines={1}>
-              {names[s]}
-            </Text>
+            <SideNames key={s} names={names[s]!} style={[styles.name, s === mine && styles.mine]} />
           ))}
         </View>
         {results.map((round, i) => (
@@ -129,7 +128,7 @@ const styles = StyleSheet.create({
   no: { width: 24, marginLeft: -26, fontFamily: hand, color: pencil, fontSize: 12, opacity: 0.6, textAlign: 'right' },
   cell: { flex: 1, textAlign: 'center', fontFamily: hand, color: pencil },
   cellBox: { flex: 1, alignItems: 'center' },
-  name: { fontSize: 13, fontWeight: '700' },
+  name: { fontFamily: hand, color: pencil, fontSize: 13 },
   mine: { color: '#1F4FA0' },
   line: { fontSize: 16 },
   fresh: { fontWeight: '700' },
