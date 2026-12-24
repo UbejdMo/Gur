@@ -51,6 +51,37 @@ describe('feltLayout, sideways', () => {
     expect(at(3)).toBeGreaterThanOrEqual(at(4)); // nobody across
   });
 
+  it("keeps everybody's panel in its place, however long their names: over nobody's tiles and nobody's panel", () => {
+    // the felt inside its rim, from a small Android phone in its browser to a big iPhone, a tablet and a desktop
+    for (const [width, height, tile, tight] of [
+      [582, 118, 23, true],
+      [609, 127, 25, true],
+      [692, 131, 26, true],
+      [786, 152, 30, true],
+      [874, 190, 28, false],
+      [780, 250, 33, false],
+      [866, 380, 42, false],
+      [1130, 440, 44, false],
+    ] as const) {
+      const low = height < 200;
+      const panelWidth = low ? 128 : 154;
+      const l = feltLayout(width, height, tile, { wide: true, dense: tight, panelWidth, maxDiscard: 36 });
+      const n = l.discardTile;
+      const row = discardRowWidth(n, 'none');
+      const beside = l.arrangement === 'crossFlat' ? Math.max(l.panelRoom.across, pileWidth(l.stacks, tile)) : 0;
+      const centre =
+        l.arrangement === 'crossFlat'
+          ? beside + 8 + row
+          : Math.max(l.panelRoom.across + 8 + row, pileWidth(3, tile), discardRowWidth(n));
+      expect(l.panelRoom.side).toBeGreaterThanOrEqual(discardBlockWidth(n, l.sideCols));
+      expect(centre + 2 * (l.panelRoom.side + 8)).toBeLessThanOrEqual(width);
+    }
+    // on a big screen there is room for the longest name, whole
+    const desktop = feltLayout(1130, 440, 44, { wide: true, panelWidth: 154, panelHeight: 50, maxDiscard: 36 });
+    expect(desktop.panelRoom.across).toBeGreaterThanOrEqual(200);
+    expect(desktop.panelRoom.side).toBeGreaterThanOrEqual(200);
+  });
+
   it('never makes tiles smaller than 12 points or larger than asked', () => {
     expect(feltLayout(300, 60, 22, { wide: true }).discardTile).toBe(12);
     expect(feltLayout(2000, 900, 44, { wide: true, maxDiscard: 30 }).discardTile).toBe(30);

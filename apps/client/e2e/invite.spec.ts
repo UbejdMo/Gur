@@ -112,8 +112,9 @@ test('Pishpirik: anyone at a table invites a friend, who joins from wherever the
   await becomeFriends(ana, ben);
 
   // Ana opens a Pishpirik table; her friends are there to invite, as in Gur
+  // (and, as in Gur, she plays under the name on her profile: there is none to type)
   await ana.page.goto('/pishpirik/friends');
-  await ana.page.getByLabel('Your name').fill('Ana');
+  await expect(ana.page.getByTestId('pp-playing-as')).toHaveText(ana.name);
   await ana.page.getByTestId('create-table').click();
   const code = (await ana.page.getByTestId('pp-lobby-code').textContent())!;
   const list = ana.page.getByTestId('invite-friends');

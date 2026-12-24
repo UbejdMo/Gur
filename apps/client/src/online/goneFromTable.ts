@@ -15,7 +15,7 @@ type Line = {
  *
  * In the middle of a match (`matchOn`) the seat stays theirs, to go back to; there going back asks first anyway
  * (`useAskBeforeBack`). Closing the app or loading the page again is not leaving: the server keeps the seat for
- * a while, as ever.
+ * a while, as ever. Nothing is ever opened on top of a table's screen, so when the screen goes, the player went.
  */
 export function useSeatGivenUp(line: Line, matchOn: boolean) {
   const gone = useEffectEvent(() => {

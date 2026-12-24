@@ -483,7 +483,6 @@ export const sq: Strings = {
     connectionLost: 'Lidhja u ndërpre. Po të kthejmë në tavolinë…',
     seat: (name: string, tiles: number, points: number, now: boolean) =>
       `${name}, ${tiles} gurë, ${points} pikë${now ? ', po luan tani' : ''}`,
-    seatShort: (tiles: number, points: number) => `${tiles} · ${points} pikë`,
     seatLong: (tiles: number, points: number) => `${tiles} gurë · ${points} pikë`,
     seatPoints: (points: number) => `${points} pikë`,
     inTheMiddle: ' gurë në mes',

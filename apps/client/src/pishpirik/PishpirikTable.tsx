@@ -176,9 +176,9 @@ function TableInRoundDesign({ model, onLeave }: Props) {
   // Captured cards lie on the felt next to their player, as at a real table, wherever there is
   // room: not on short screens, and not beside the slim side plaques of an upright phone.
   const pilesOnFelt = !short;
-  // Yours lie in the felt's corner nearest you; on an upright phone that corner is taken (by the player
-  // at your left, or by how many cards are left in the deck), so there they are in your plaque.
-  const yourPileOnFelt = pilesOnFelt && (landscape || W >= 600);
+  // Yours lie in the felt's corner nearest you; on an upright phone, or in a laptop's low window, that corner
+  // is taken (by the player at your left and their cards, or by how many are left), so there they are in your plaque.
+  const yourPileOnFelt = pilesOnFelt && (landscape ? H >= 760 : W >= 600);
   const feltPileW = Math.round(handWidth * (landscape ? 0.42 : 0.36));
   const seat = (s: number, where: 'top' | 'side') => {
     const side = view.players[s]!.side;
@@ -193,7 +193,8 @@ function TableInRoundDesign({ model, onLeave }: Props) {
         seat={s}
         compact={short || !landscape}
         slim={short && where === 'top'}
-        stacked={short && where === 'side'}
+        // Their cards under the name, not beside it, where both have no room in a side's fifth of the table.
+        stacked={landscape && where === 'side' && (short || W < ROOM_BESIDE_NAMES)}
         tall={tall}
         pileOutside={outside}
         speech={speech[s] ?? null}
@@ -283,7 +284,7 @@ function TableInRoundDesign({ model, onLeave }: Props) {
                           {around.across !== null && seat(around.across, 'top')}
                         </View>
                         <View style={styles.middleRow}>
-                          <Beside>{around.left !== null && seat(around.left, 'side')}</Beside>
+                          <Beside clear={short}>{around.left !== null && seat(around.left, 'side')}</Beside>
                           <Center
                             model={model}
                             handWidth={handWidth}
@@ -545,7 +546,7 @@ function Seat({
   seat: number;
   compact: boolean;
   slim: boolean;
-  /** Name on top, cards and captures below: for upright phones and the sides of short screens. */
+  /** Name on top, cards and captures below: for the sides of a table held sideways, up to a desktop's. */
   stacked?: boolean;
   /** A slim upright plaque along a side of the table (upright phones with 3 or 4 players). */
   tall?: boolean;
@@ -654,7 +655,7 @@ function Seat({
           </View>
         </View>
         <View style={[styles.seatHead, styles.wrap]}>
-          {player.cardCount > 0 && <MiniHand count={player.cardCount} width={14} />}
+          {player.cardCount > 0 && <MiniHand count={player.cardCount} width={compact ? 14 : 20} />}
           {captures(24)}
         </View>
         {turn && <ThinkingDots />}
@@ -680,11 +681,13 @@ function Seat({
 
 /**
  * The place beside the middle of the table. The player's plaque stands halfway up, or, on a table lower than
- * the plaque, from the bottom up, over the free felt, so that it never hangs over the table's edge.
+ * the plaque, from the bottom up, over the free felt, so that it never hangs over the table's edge. Nor is it
+ * ever wider than its place: a long name is cut short. `clear`: beside the table's buttons, which on a phone
+ * held sideways reach in over its left edge.
  */
-function Beside({ tall, children }: { tall?: boolean; children: ReactNode }) {
+function Beside({ tall, clear, children }: { tall?: boolean; clear?: boolean; children: ReactNode }) {
   return (
-    <View style={[styles.sideCol, tall && styles.sideColTall]}>
+    <View style={[styles.sideCol, tall && styles.sideColTall, clear && styles.sideColClear]}>
       <View style={styles.sideSeat}>{children}</View>
     </View>
   );
@@ -719,8 +722,14 @@ function ThinkingDots() {
   );
 }
 
+/** On a screen this wide the longest name (16 letters) has room at a side of the table with the cards beside it. */
+const ROOM_BESIDE_NAMES = 1400;
+
 /** On a table's middle narrower than this (an upright phone), what is left in the deck is said in fewer words. */
 const NARROW_CENTER = 360;
+
+/** What is not a card where the deck stands above the pile: the words under each, and the space between the two. */
+const COLUMN_NOTES = 72;
 
 /** How much of a card in the pile shows beside the one on it, of its width: just the corner, rank and suit. */
 const PEEK = 0.27;
@@ -754,9 +763,16 @@ function Center({
       old && Math.abs(old.w - width) < 1 && Math.abs(old.h - height) < 1 ? old : { w: width, h: height },
     );
   };
-  // Table cards are a little smaller than your own, and must fit the space the felt leaves.
+  // Table cards are a little smaller than your own, and must fit the space the felt leaves. One above the
+  // other, the deck and the pile leave room for the words under each, or on the smallest phone the deck went
+  // under the plaque of the player across.
   const fit = column
-    ? Math.min(handWidth * 0.8, (size.h * 0.36) / CARD_RATIO, size.w / 2.6)
+    ? Math.min(
+        handWidth * 0.8,
+        (size.h * 0.36) / CARD_RATIO,
+        (size.h - COLUMN_NOTES) / (1.82 * CARD_RATIO),
+        size.w / 2.6,
+      )
     : Math.min(handWidth * 0.9, (size.h * 0.62) / CARD_RATIO, size.w / 5);
   const cardW = Math.max(30, Math.floor(fit));
   const deckW = Math.floor(cardW * 0.82);
@@ -1460,6 +1476,7 @@ const styles = StyleSheet.create({
   sideSeat: { width: '100%', alignItems: 'center', marginVertical: 'auto' },
   portraitTop: { alignItems: 'center', paddingTop: 6, minHeight: 20 },
   sideColTall: { width: 78 },
+  sideColClear: { marginLeft: 12 },
   seatTall: {
     minWidth: 0,
     width: 76,
@@ -1508,9 +1525,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: material.plaqueEdge,
     minWidth: 120,
+    maxWidth: '100%',
     boxShadow: shadow.plaque,
   },
-  seatStacked: { minWidth: 0, flex: 1, maxWidth: 170, paddingHorizontal: 8, gap: 5 },
+  seatStacked: { minWidth: 0, flex: 1, paddingHorizontal: 8, gap: 5 },
   wrap: { flexWrap: 'wrap', rowGap: 4 },
   seatSlim: {
     flexDirection: 'row',
@@ -1521,7 +1539,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   seatWithPileRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  seatWithPileCol: { alignItems: 'center', gap: 12 },
+  seatWithPileCol: { alignSelf: 'stretch', alignItems: 'center', gap: 12 },
   seatHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   seatNames: { flexShrink: 1 },
   seatName: { color: ink.ivory, fontWeight: '700', fontSize: 15, fontFamily: serif },

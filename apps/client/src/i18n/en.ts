@@ -488,7 +488,6 @@ export const en = {
     connectionLost: 'Connection lost. Getting you back to the table…',
     seat: (name: string, tiles: number, points: number, now: boolean) =>
       `${name}, ${tiles} tiles, ${points} points${now ? ', playing now' : ''}`,
-    seatShort: (tiles: number, points: number) => `${tiles} · ${points} pts`,
     seatLong: (tiles: number, points: number) => `${tiles} tiles · ${points} pts`,
     seatPoints: (points: number) => `${points} pts`,
     inTheMiddle: ' tiles in the middle',

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
+import { SERVER_PORT } from '../playwright.config';
 import { becomeFriends, ownGameServer, signedIn } from './helpers';
 
 /**
@@ -13,7 +14,11 @@ import { becomeFriends, ownGameServer, signedIn } from './helpers';
 const WIDER_WORDS = 0.05;
 const WIDER_NUMBERS = 0.3;
 const SIZES: Record<string, readonly (readonly [number, number])[]> = {
-  desktop: [[1024, 768]],
+  // a tablet, and a laptop's browser window
+  desktop: [
+    [1024, 768],
+    [1366, 650],
+  ],
   // a small Android, an iPhone SE and an ordinary iPhone in the browser, a big iPhone
   phone: [
     [360, 640],
@@ -30,10 +35,13 @@ const SIZES: Record<string, readonly (readonly [number, number])[]> = {
   ],
 };
 
-/** The texts on the page that are cut, once stretched. Only what players choose themselves (names, messages) may be. */
-function cutTexts(page: Page): Promise<string[]> {
+/**
+ * The texts on the page that are cut, once stretched. What players choose themselves may end in "…" (the `names`
+ * at the table, say), but not run out of its panel or off the table.
+ */
+function cutTexts(page: Page, names: readonly string[]): Promise<string[]> {
   return page.evaluate(
-    ({ words, numbers }) => {
+    ({ words, numbers, names }) => {
       const all = [...document.querySelectorAll<HTMLElement>('[dir="auto"]')].filter(
         // (some words are there only for screen readers and tests: nobody sees them)
         (e) => e.textContent.trim() !== '' && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
@@ -68,7 +76,12 @@ function cutTexts(page: Page): Promise<string[]> {
             found.push(range.getBoundingClientRect());
           }
         }
-        return found;
+        if (getComputedStyle(e).overflowX === 'visible') return found;
+        // (what its own box hides is not seen: see `shortened`)
+        const own = e.getBoundingClientRect();
+        return found
+          .filter((r) => r.left < own.right)
+          .map((r) => new DOMRect(r.x, r.y, Math.min(r.right, own.right) - r.x, r.height));
       };
       /**
        * Partly outside a box that hides what is outside it, or the screen. (Wholly outside one: left out on purpose,
@@ -107,56 +120,74 @@ function cutTexts(page: Page): Promise<string[]> {
         );
         return over && !leftOut;
       };
-      const cut = all.filter((e) => shortened(e) || clipped(e)).map((e) => e.textContent.trim());
+      const isName = (e: HTMLElement) => names.some((name) => e.textContent.trim().startsWith(name));
+      const cut = all.filter((e) => (shortened(e) && !isName(e)) || clipped(e)).map((e) => e.textContent.trim());
       for (const [e, was] of before) e.style.letterSpacing = was;
       return [...new Set(cut)];
     },
-    { words: WIDER_WORDS, numbers: WIDER_NUMBERS },
+    { words: WIDER_WORDS, numbers: WIDER_NUMBERS, names },
   );
 }
 
 /**
  * What lies over something it must not cover, with the texts as this machine draws them. On 24 December 2026 the
  * badges of the players at the sides stood on the numbers of their tiles, the captured cards on the felt over how
- * many are left in the deck, and the chat's button on the title of a waiting room.
+ * many are left in the deck, the chat's button on the title of a waiting room; and players with long names had
+ * panels that lay over each other and over the tiles (bots are only ever called "Bot 2").
  */
 function lyingOver(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const all = (...ids: string[]) =>
       ids.flatMap((id) =>
-        [...document.querySelectorAll<HTMLElement>(`[data-testid^="${id}"]`)].filter((e) => e.checkVisibility()),
+        [...document.querySelectorAll<HTMLElement>(`[data-testid="${id}"]`)].filter((e) => e.checkVisibility()),
       );
-    const over = (a: HTMLElement, b: HTMLElement) => {
+    const starting = (id: string) =>
+      [...document.querySelectorAll<HTMLElement>(`[data-testid^="${id}"]`)].filter((e) => e.checkVisibility());
+    const over = (a: HTMLElement, b: HTMLElement, by: number) => {
       if (a === b || a.contains(b) || b.contains(a)) return false;
       const [p, q] = [a.getBoundingClientRect(), b.getBoundingClientRect()];
       return (
-        Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 &&
-        Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1
+        Math.min(p.right, q.right) - Math.max(p.left, q.left) > by &&
+        Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > by
       );
     };
+    const badges = all('seat-badge');
+    const panels = [...all('seat'), ...starting('seat-').filter((e) => !badges.includes(e))];
+    const captured = starting('captured-pile-');
     const buttons = [...document.querySelectorAll<HTMLElement>('[data-testid="top-bar"] [role="button"]')];
     const titles = [...document.querySelectorAll<HTMLElement>('[role="heading"]')].filter((e) => e.checkVisibility());
-    const pairs: [HTMLElement[], HTMLElement[]][] = [
-      [all('seat-badge'), all('gone-discard', 'last-discard')],
-      [all('captured-pile-'), all('deck', 'pile-note', 'seat-0', 'seat-1', 'seat-2', 'seat-3')],
-      [all('table-chat-button'), titles],
-      [buttons, buttons],
+    /**
+     * What must not lie over what, and by how much their boxes may: the tables lean, so what stands on them is not
+     * quite square, and panels and buttons have round corners, which may meet.
+     */
+    const pairs: [HTMLElement[], HTMLElement[], number][] = [
+      [badges, all('gone-discard', 'last-discard'), 1],
+      [panels, [...panels, ...all('leave', 'sound', 'vibrate')], 8],
+      [panels, all('discards', 'middle', 'deck'), 3],
+      [all('discards'), all('discards', 'middle'), 3],
+      [captured, [...captured, ...panels, ...all('deck', 'pile-note')], 1],
+      [all('table-chat-button'), titles, 1],
+      [buttons, buttons, 1],
     ];
     const name = (e: HTMLElement) => e.dataset.testid ?? e.getAttribute('aria-label') ?? e.textContent;
-    return pairs.flatMap(([these, those]) =>
-      these.flatMap((a) => those.filter((b) => over(a, b)).map((b) => `${name(a)} over ${name(b)}`)),
+    return pairs.flatMap(([these, those, by]) =>
+      these.flatMap((a) => those.filter((b) => over(a, b, by)).map((b) => `${name(a)} over ${name(b)}`)),
     );
   });
 }
 
 /** Nothing on the page is cut, on any of the project's screens (a text just sliding in gets a moment to settle). */
-async function expectWhole(page: Page, where: string, sizes = SIZES[test.info().project.name]!) {
+async function expectWhole(
+  page: Page,
+  where: string,
+  { sizes = SIZES[test.info().project.name]!, names = [] as readonly string[] } = {},
+) {
   for (const [width, height] of sizes) {
     await page.setViewportSize({ width, height });
     // the page lays itself out again, and measures itself while it does
     await page.waitForTimeout(80);
     const message = `cut short: ${where}, ${width}×${height}`;
-    await expect.poll(() => cutTexts(page), { message, timeout: 3000 }).toEqual([]);
+    await expect.poll(() => cutTexts(page, names), { message, timeout: 3000 }).toEqual([]);
     const covered = `covered: ${where}, ${width}×${height}`;
     await expect.poll(() => lyingOver(page), { message: covered, timeout: 3000 }).toEqual([]);
   }
@@ -222,7 +253,7 @@ test('every design shows its tiles and cards with whole numbers and letters', as
     await expect(board).toBeVisible();
     // the 10 on a tile, and on a card
     await expect(board.getByText('10', { exact: true }).first()).toBeAttached();
-    await expectWhole(page, design, [smallest!]);
+    await expectWhole(page, design, { sizes: [smallest!] });
   }
 });
 
@@ -319,6 +350,54 @@ test('looking for players online, in both games and languages', async ({ page })
   } finally {
     await server.stop();
   }
+});
+
+test('four players with the longest names there are, at both tables', async ({ browser }, info) => {
+  const names = ['Bardhyl Krasniqi', 'Mirdita Berishaj', 'Shpresa Gashi WM', 'Valdrin Hoxha MW'];
+  const players = await Promise.all(
+    names.map(async (name) => {
+      const context = await browser.newContext(info.project.use);
+      await context.addInitScript(
+        (server) => Object.assign(window, { __GUR_SERVER__: server, __GUR_ACCOUNTS__: null }),
+        `http://localhost:${SERVER_PORT}`,
+      );
+      return { name, page: await context.newPage() };
+    }),
+  );
+  const [host, ben] = [players[0]!, players[1]!];
+
+  await host.page.goto('/friends');
+  await host.page.getByLabel('Your name').fill(host.name);
+  await host.page.getByRole('button', { name: 'Create a lobby' }).click();
+  const code = (await host.page.getByTestId('lobby-code').textContent())!;
+  for (const { name, page } of players.slice(1)) {
+    await page.goto(`/friends?code=${code}`);
+    await page.getByLabel('Your name').fill(name);
+    await page.getByRole('button', { name: 'Join', exact: true }).click();
+    await expect(page.getByTestId('lobby-code')).toBeVisible();
+  }
+  await expectWhole(ben.page, "long names in Gur's waiting room", { names });
+  await host.page.getByRole('button', { name: 'Start the game' }).click();
+  await expect(ben.page.getByTestId('rack')).toBeVisible();
+  await expectWhole(ben.page, "long names at Gur's table", { names });
+
+  await host.page.goto('/pishpirik/friends');
+  await host.page.getByLabel('Your name').fill(host.name);
+  await host.page.getByTestId('create-table').click();
+  const table = (await host.page.getByTestId('pp-lobby-code').textContent())!.trim();
+  for (const { name, page } of players.slice(1)) {
+    await page.goto('/pishpirik/friends');
+    await page.getByLabel('Your name').fill(name);
+    await page.getByLabel('Code').fill(table);
+    await page.getByTestId('join-table').click();
+    await expect(page.getByTestId('pp-lobby-code')).toBeVisible();
+  }
+  await host.page.getByRole('radio', { name: '2 v 2' }).click();
+  await expectWhole(ben.page, "long names in Pishpirik's waiting room", { names });
+  await host.page.getByTestId('pp-start').click();
+  await expect(ben.page.getByTestId('hand-card').first()).toBeVisible();
+  await expectWhole(ben.page, "long names at Pishpirik's table", { names });
+  for (const { page } of players) await page.context().close();
 });
 
 for (const language of ['en', 'sq'] as const) {
