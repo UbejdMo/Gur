@@ -1,6 +1,7 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import type { Browser } from '@playwright/test';
 import { ACCOUNTS_KEY, ACCOUNTS_PORT, SERVER_PORT } from '../playwright.config';
+import { test } from './helpers';
 
 /** A 1x1 picture, served for every player's "Google picture". */
 const PIXEL = Buffer.from(

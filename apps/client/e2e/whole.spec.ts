@@ -1,7 +1,7 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { ACCOUNTS_PORT } from '../playwright.config';
-import { becomeFriends, ownGameServer, signedIn } from './helpers';
+import { becomeFriends, ownGameServer, signedIn, test } from './helpers';
 
 /**
  * Numbers and words are whole on every phone: none ends in "…" or is cut off at an edge.

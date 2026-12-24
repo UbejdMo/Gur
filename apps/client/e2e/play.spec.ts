@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { longBuzzes, watchVibration } from './helpers';
+import { longBuzzes, test, watchVibration } from './helpers';
 
 // The web build is a single-page app: open it from the home page, the way players arrive.
 // The tests let the bots take 1 second a turn, the shortest there is.

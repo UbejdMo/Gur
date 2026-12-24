@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
-import { signedIn } from './helpers';
+import { expect } from '@playwright/test';
+import { signedIn, test } from './helpers';
 
 // The missions page (supabase/migrations/0012_missions.sql), opened by the coins in the top bar.
 // The stand-in gives every new player 20,000 coins, today's bonus (+10) and three missions.

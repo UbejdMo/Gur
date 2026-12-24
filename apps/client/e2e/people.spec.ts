@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
-import { signedIn } from './helpers';
+import { expect } from '@playwright/test';
+import { signedIn, test } from './helpers';
 
 test('two players become friends: one asks by ID, the other accepts; later one removes the other', async ({
   browser,

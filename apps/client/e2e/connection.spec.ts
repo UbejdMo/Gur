@@ -1,9 +1,9 @@
 import { connect, createServer } from 'node:net';
 import type { Server, Socket } from 'node:net';
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import type { Browser } from '@playwright/test';
 import { SERVER_PORT } from '../playwright.config';
-import { ownGameServer } from './helpers';
+import { ownGameServer, test } from './helpers';
 
 /**
  * A connection that comes and goes, as a phone's does, and a server that is asleep: the app reaches

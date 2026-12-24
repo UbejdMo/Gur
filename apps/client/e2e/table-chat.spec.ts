@@ -1,7 +1,7 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import type { Browser } from '@playwright/test';
 import { ACCOUNTS_PORT, SERVER_PORT } from '../playwright.config';
-import { signedIn } from './helpers';
+import { signedIn, test } from './helpers';
 
 /** A guest player in a browser of their own, pointed at the test game server, without accounts. */
 async function guest(browser: Browser, contextOptions: Parameters<Browser['newContext']>[0]) {

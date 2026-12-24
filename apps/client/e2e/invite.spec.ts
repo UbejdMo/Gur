@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
-import { becomeFriends, signedIn } from './helpers';
+import { expect } from '@playwright/test';
+import { becomeFriends, signedIn, test } from './helpers';
 
 test('the lobby leader invites a friend, who gets the invite wherever they are in the app and joins', async ({
   browser,

@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { longBuzzes, watchVibration } from './helpers';
+import { longBuzzes, test, watchVibration } from './helpers';
 
 /** Pishpirik against bots, on the three screen sizes. */
 async function open(page: Page, address: string): Promise<void> {

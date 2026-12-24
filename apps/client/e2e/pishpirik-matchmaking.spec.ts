@@ -1,8 +1,8 @@
 import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import type { Browser, Page } from '@playwright/test';
-import { ownGameServer } from './helpers';
+import { ownGameServer, test } from './helpers';
 
 // Pishpirik's "Play online", like Gur's (e2e/online.spec.ts): strangers are matched on the
 // server, so these tests get a game server of their own (one per worker), and a public table

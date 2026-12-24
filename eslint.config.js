@@ -36,6 +36,19 @@ export default tseslint.config(
     languageOptions: { globals: globals.jest },
   },
   {
+    files: ['apps/client/e2e/**/*.spec.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          name: '@playwright/test',
+          importNames: ['test'],
+          message: "Import it from './helpers': that one closes the browsers a test opened.",
+        },
+      ],
+    },
+  },
+  {
     files: ['apps/client/e2e/**/*.mjs', 'apps/server/scripts/**/*.mjs'],
     languageOptions: { globals: globals.node },
   },

@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from './helpers';
 
 test('an Albanian browser gets the game in Albanian; the switch changes it, and the choice is remembered', async ({
   browser,

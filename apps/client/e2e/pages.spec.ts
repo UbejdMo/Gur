@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from './helpers';
 
 // The privacy policy and the terms are plain pages next to the game (public/*.html):
 // they must open by their own address, without the game's code, and be linked from its first screen.

@@ -73,7 +73,7 @@ jobs:
   browser:
     name: Browser tests (${{ matrix.screen }})
     runs-on: ubuntu-latest
-    # They take 6 to 9 minutes, and the runners vary.
+    # They take about 10 minutes, and the runners vary.
     timeout-minutes: 25
     strategy:
       fail-fast: false

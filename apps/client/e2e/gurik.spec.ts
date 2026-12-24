@@ -1,5 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { ACCOUNTS_KEY, ACCOUNTS_PORT } from '../playwright.config';
+import { test } from './helpers';
 
 // Gurik's first page: the two games side by side, Pishpirik on the left and Gur on the right,
 // whole on every screen size, each opening its own game, and each game finding its way back.
