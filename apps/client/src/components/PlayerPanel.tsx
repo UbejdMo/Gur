@@ -1,9 +1,10 @@
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import type { SeatLook } from '@gur/server/protocol';
-import { Framed, TitleLine, pictureOf, useLoadable } from './Look';
+import { Text, TextLimit } from '@/components/Text';
+import { Framed, TitleLine, firstLetter, pictureOf, useLoadable } from './Look';
 import { SpeechBubble } from './SpeechBubble';
 import { frameReach } from '@/cosmetics/designArt';
-import { colors, material, medallion, serif, shadow, tableTextMax } from '@/theme';
+import { colors, material, medallion, serif, shadow } from '@/theme';
 import { useT } from '@/i18n';
 
 type Props = {
@@ -57,7 +58,7 @@ export function avatarColor(seat: number): string {
 /** The mark on a player's badge: the number of "Bot 2", or the first letter of a name. */
 export function initialOf(name: string): string {
   const last = name.at(-1) ?? '';
-  return /\d/.test(last) ? last : name.slice(0, 1).toUpperCase();
+  return /\d/.test(last) ? last : firstLetter(name);
 }
 
 /** A player's place at the table: picture, name, tiles held, points, and whose turn it is. */
@@ -97,100 +98,107 @@ export function PlayerPanel({
   const past = (by: number) => Math.max(0, Math.ceil(by) + 2 - gap);
   const clear = compact && !slim ? { marginTop: past(reach.below) } : { marginLeft: past(reach.right) };
   return (
-    <Pressable
-      onPress={onPress}
-      disabled={!onPress}
-      accessibilityRole={onPress ? 'button' : undefined}
-      style={[
-        styles.panel,
-        compact && styles.compact,
-        small && styles.small,
-        tiny && styles.tiny,
-        slim && styles.slim,
-        fit && styles.fit,
-        room !== undefined && { minWidth: Math.min(room, tiny ? TINY_WIDTH : SMALL_WIDTH), maxWidth: room },
-        isTurn && styles.turn,
-        speech && styles.talking,
-      ]}
-      testID={you ? 'seat-you' : 'seat'}
-      accessibilityLabel={t.table.seat(name, tileCount, points, isTurn)}
-    >
-      <Framed frame={look?.frame} size={badgeSize} radius={badgeSize / 2}>
+    // As wide as its place at the table, however large the phone's text: a tap opens the player's card.
+    <TextLimit max={1}>
+      <Pressable
+        onPress={onPress}
+        disabled={!onPress}
+        accessibilityRole={onPress ? 'button' : undefined}
+        style={[
+          styles.panel,
+          compact && styles.compact,
+          small && styles.small,
+          tiny && styles.tiny,
+          slim && styles.slim,
+          fit && styles.fit,
+          room !== undefined && { minWidth: Math.min(room, tiny ? TINY_WIDTH : SMALL_WIDTH), maxWidth: room },
+          isTurn && styles.turn,
+          speech && styles.talking,
+        ]}
+        testID={you ? 'seat-you' : 'seat'}
+        accessibilityLabel={t.table.seat(name, tileCount, points, isTurn)}
+      >
+        <Framed frame={look?.frame} size={badgeSize} radius={badgeSize / 2}>
+          <View
+            style={[
+              styles.avatar,
+              (compact || small) && styles.avatarCompact,
+              tiny && styles.avatarTiny,
+              slim && styles.avatarSlim,
+              { backgroundColor: color, backgroundImage: medallion(color) },
+            ]}
+          >
+            {/* Your own badge keeps saying "You": on the one-line panel it is the only thing that does. */}
+            {avatar ? (
+              <Image
+                source={avatar}
+                style={styles.picture}
+                testID={`avatar-${seat}`}
+                accessibilityIgnoresInvertColors
+              />
+            ) : picture.url && !you ? (
+              <Image
+                source={{ uri: picture.url }}
+                style={styles.picture}
+                testID={`picture-${seat}`}
+                onError={picture.onError}
+                accessibilityIgnoresInvertColors
+              />
+            ) : (
+              <Text
+                style={[
+                  styles.initial,
+                  (compact || small || slim) && styles.initialCompact,
+                  tiny && styles.initialTiny,
+                ]}
+                allowFontScaling={false}
+              >
+                {you ? t.common.you : initialOf(name)}
+              </Text>
+            )}
+          </View>
+        </Framed>
         <View
           style={[
-            styles.avatar,
-            (compact || small) && styles.avatarCompact,
-            tiny && styles.avatarTiny,
-            slim && styles.avatarSlim,
-            { backgroundColor: color, backgroundImage: medallion(color) },
+            styles.info,
+            tiny && styles.infoTiny,
+            slim && styles.infoSlim,
+            compact && !slim && styles.infoBelow,
+            clear,
           ]}
         >
-          {/* Your own badge keeps saying "You": on the one-line panel it is the only thing that does. */}
-          {avatar ? (
-            <Image source={avatar} style={styles.picture} testID={`avatar-${seat}`} accessibilityIgnoresInvertColors />
-          ) : picture.url && !you ? (
-            <Image
-              source={{ uri: picture.url }}
-              style={styles.picture}
-              testID={`picture-${seat}`}
-              onError={picture.onError}
-              accessibilityIgnoresInvertColors
-            />
-          ) : (
-            <Text
-              style={[styles.initial, (compact || small || slim) && styles.initialCompact, tiny && styles.initialTiny]}
-              allowFontScaling={false}
-            >
-              {you ? t.common.you : initialOf(name)}
+          {/* Your own one-line panel skips the name: the badge already says "You". */}
+          {!(tiny && you) && (
+            <Text style={[styles.name, (tiny || slim) && styles.nameTiny, tiny && styles.nameLow]} numberOfLines={1}>
+              {name}
             </Text>
           )}
-        </View>
-      </Framed>
-      <View
-        style={[
-          styles.info,
-          tiny && styles.infoTiny,
-          slim && styles.infoSlim,
-          compact && !slim && styles.infoBelow,
-          clear,
-        ]}
-      >
-        {/* Your own one-line panel skips the name: the badge already says "You". */}
-        {!(tiny && you) && (
           <Text
-            style={[styles.name, (tiny || slim) && styles.nameTiny, tiny && styles.nameLow]}
+            style={[styles.detail, tiny && styles.detailTiny, slim && detail.length > 7 && styles.detailLong]}
             numberOfLines={1}
-            maxFontSizeMultiplier={tableTextMax}
           >
-            {name}
+            {detail}
           </Text>
+          {/* A low panel has no line to spare for a title: it is on the player's card, a tap away. */}
+          {!tiny && !slim && <TitleLine look={look} small={compact || small} />}
+          {secondsLeft !== undefined && secondsLeft !== null && (
+            // On the one-line panel the timer runs along the bottom edge, so the text keeps the width.
+            <View style={[styles.timerTrack, tiny ? styles.timerTiny : (compact || slim || fit) && styles.timerSlim]}>
+              <View
+                style={[
+                  styles.timerFill,
+                  { width: `${Math.max(0, Math.min(1, secondsLeft / totalSeconds)) * 100}%` },
+                  secondsLeft <= 3 && styles.timerLow,
+                ]}
+              />
+            </View>
+          )}
+        </View>
+        {speech && (
+          <SpeechBubble key={speech.id} text={speech.text} below={speechBelow} align={speechAlign} chat={look?.chat} />
         )}
-        <Text
-          style={[styles.detail, tiny && styles.detailTiny, slim && detail.length > 7 && styles.detailLong]}
-          numberOfLines={1}
-          maxFontSizeMultiplier={tableTextMax}
-        >
-          {detail}
-        </Text>
-        {/* A low panel has no line to spare for a title: it is on the player's card, a tap away. */}
-        {!tiny && !slim && <TitleLine look={look} small={compact || small} />}
-        {secondsLeft !== undefined && secondsLeft !== null && (
-          // On the one-line panel the timer runs along the bottom edge, so the text keeps the width.
-          <View style={[styles.timerTrack, tiny ? styles.timerTiny : (compact || slim || fit) && styles.timerSlim]}>
-            <View
-              style={[
-                styles.timerFill,
-                { width: `${Math.max(0, Math.min(1, secondsLeft / totalSeconds)) * 100}%` },
-                secondsLeft <= 3 && styles.timerLow,
-              ]}
-            />
-          </View>
-        )}
-      </View>
-      {speech && (
-        <SpeechBubble key={speech.id} text={speech.text} below={speechBelow} align={speechAlign} chat={look?.chat} />
-      )}
-    </Pressable>
+      </Pressable>
+    </TextLimit>
   );
 }
 

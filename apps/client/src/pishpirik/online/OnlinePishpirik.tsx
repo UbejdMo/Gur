@@ -7,22 +7,12 @@
  * address takes you straight back to your seat.
  */
 import { useEffect, useState } from 'react';
-import {
-  Animated,
-  Easing,
-  Pressable,
-  ScrollView,
-  Share,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { Animated, Easing, Pressable, ScrollView, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MODES, TARGETS, playerCountOf, rrezimiAllowed } from '@gur/pishpirik';
 import type { PlayerView } from '@gur/pishpirik';
 import type { PishpirikLobbySettings, PishpirikLobbyState, PublicLength } from '@gur/server/pishpirik';
+import { Text, TextInput } from '@/components/Text';
 import { DepthBox } from '@/components/DepthBox';
 import { avatarColor, initialOf } from '@/components/PlayerPanel';
 import { InviteFriends } from '@/components/InviteFriends';
@@ -36,7 +26,8 @@ import type { PishpirikSnapshot } from '@/online/connection';
 import { useSeatGivenUp } from '@/online/goneFromTable';
 import { useHeldSeat } from '@/online/heldSeat';
 import { startVotesAt } from '@/online/startVotes';
-import { useSlow } from '@/online/useSlow';
+import { useBusy } from '@/hooks/useBusy';
+import { useWaiting } from '@/online/waiting';
 import { Card } from '../Card';
 import { brassButton, ink, leatherButton, material, medallion, serif } from '../look';
 import { Appear, Pop } from '../Motion';
@@ -56,7 +47,7 @@ export function OnlineLobby({ onHome }: { onHome: () => void }) {
   const lobby = snapshot.lobby;
   const missing = lobby === null;
   // As in Gur: with a sleeping server this takes a minute or two, so there is a way back meanwhile.
-  const slow = useSlow(missing);
+  const waiting = useWaiting(missing);
   useSeatGivenUp(pishpirikOnline, Boolean(lobby?.game) && lobby?.game?.status !== 'over');
   useEffect(() => {
     if (!missing) return;
@@ -85,7 +76,7 @@ export function OnlineLobby({ onHome }: { onHome: () => void }) {
       <View style={styles.homeContent}>
         <Searching />
         <Text style={styles.note}>{pt.gettingBack}</Text>
-        {slow && <Text style={styles.note}>{pt.waking}</Text>}
+        {waiting && <Text style={styles.note}>{waiting}</Text>}
         <Pressable
           style={[styles.button, leatherButton]}
           onPress={() => {
@@ -172,7 +163,7 @@ function OnlineHome({
   const name = profile?.username ?? typed;
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [working, setWorking] = useState<'find' | 'create' | 'join' | null>(null);
+  const { busy: working, run: once } = useBusy<'find' | 'create' | 'join'>();
   // Play online: a short game or a game to 121, remembered on this device.
   const [length, setLength] = useState<PublicLength>(loadOnlineLength);
   // A sideways phone has little height: the choices without their explanations.
@@ -181,24 +172,23 @@ function OnlineHome({
     setLength(next);
     saveOnlineLength(next);
   };
-  const waking = working !== null && snapshot.status === 'connecting';
+  const waiting = useWaiting(working !== null);
   // Gone before the table was there: it is not wanted any more, and nobody is taken to it later.
   useEffect(() => () => pishpirikOnline.giveUp(), []);
 
-  const run = async (kind: 'find' | 'create' | 'join') => {
-    setError(null);
-    setWorking(kind);
-    const answer = translated(
-      kind === 'find'
-        ? await pishpirikOnline.find(name, length)
-        : kind === 'create'
-          ? await pishpirikOnline.create(name)
-          : await pishpirikOnline.join(code, name),
-    );
-    setWorking(null);
-    if (answer.ok) onLobby();
-    else setError(answer.error);
-  };
+  const run = (kind: 'find' | 'create' | 'join') =>
+    once(kind, async () => {
+      setError(null);
+      const answer = translated(
+        kind === 'find'
+          ? await pishpirikOnline.find(name, length)
+          : kind === 'create'
+            ? await pishpirikOnline.create(name)
+            : await pishpirikOnline.join(code, name),
+      );
+      if (answer.ok) onLobby();
+      else setError(answer.error);
+    });
 
   return (
     <Room>
@@ -311,7 +301,11 @@ function OnlineHome({
                 </View>
               </>
             )}
-            {working !== null && <Text style={styles.note}>{waking ? pt.waking : pt.connecting}</Text>}
+            {working !== null && (
+              <Text style={styles.note} testID="waiting" accessibilityLiveRegion="polite">
+                {waiting ?? pt.connecting}
+              </Text>
+            )}
             {(error || snapshot.notice) && (
               <Text style={styles.error} accessibilityRole="alert">
                 {error ?? snapshot.notice}
@@ -368,10 +362,12 @@ function PublicWaiting({
   // As in Gur: with two or three here, they can start sooner; each asks, and the last one starts it.
   const votes = startVotesAt(lobby);
   const [error, setError] = useState<string | null>(null);
-  const askToStart = async () => {
-    const answer = translated(await pishpirikOnline.start());
-    setError(answer.ok ? null : answer.error);
-  };
+  const { run } = useBusy();
+  const askToStart = () =>
+    run('start', async () => {
+      const answer = translated(await pishpirikOnline.start());
+      setError(answer.ok ? null : answer.error);
+    });
   return (
     <Room>
       <View style={styles.topRight}>
@@ -523,11 +519,13 @@ function LobbyRoom({
     const answer = translated(await pishpirikOnline.settings(next));
     if (!answer.ok) setError(answer.error);
   };
-  const start = async () => {
-    setError(null);
-    const answer = translated(await pishpirikOnline.start());
-    if (!answer.ok) setError(answer.error);
-  };
+  const { busy: starting, run } = useBusy();
+  const start = () =>
+    run('start', async () => {
+      setError(null);
+      const answer = translated(await pishpirikOnline.start());
+      if (!answer.ok) setError(answer.error);
+    });
   const copy = async () => {
     if (await copyText(lobby.code)) {
       setCopied(true);
@@ -739,9 +737,9 @@ function LobbyRoom({
           </Pressable>
           {host && (
             <Pressable
-              style={[styles.button, brassButton, !ready && styles.disabled]}
+              style={[styles.button, brassButton, (!ready || starting !== null) && styles.disabled]}
               onPress={() => void start()}
-              disabled={!ready}
+              disabled={!ready || starting !== null}
               accessibilityRole="button"
               testID="pp-start"
             >
@@ -849,10 +847,10 @@ const styles = StyleSheet.create({
   button: { borderRadius: 14, paddingHorizontal: 22, paddingVertical: 13, alignItems: 'center' },
   smallButton: { borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8 },
   disabled: { opacity: 0.45 },
-  brassText: { color: '#2A1E05', fontWeight: '800', fontSize: 16, letterSpacing: 0.3 },
+  brassText: { color: '#2A1E05', fontWeight: '800', fontSize: 16, letterSpacing: 0.3, textAlign: 'center' },
   // Digits of one width, so the countdown does not make the button wobble.
   count: { fontVariant: ['tabular-nums'] },
-  leatherText: { color: ink.ivory, fontWeight: '700', fontSize: 15 },
+  leatherText: { color: ink.ivory, fontWeight: '700', fontSize: 15, textAlign: 'center' },
   note: { color: ink.ivoryMuted, fontSize: 13, textAlign: 'center' },
   error: { color: ink.danger, fontSize: 14, fontWeight: '700', textAlign: 'center' },
   footer: {

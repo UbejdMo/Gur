@@ -21,9 +21,15 @@ export type AccountSnapshot = {
   /** 'starting' until the saved sign-in has been looked up. */
   status: 'starting' | 'signedOut' | 'signedIn';
   profile: Profile | null;
+  /**
+   * There is a sign-in here, but the accounts could not be asked about it just now (no connection).
+   * What is shown is from before; it is asked again by itself.
+   */
+  unreachable: boolean;
 };
 
-export type RenameResult = { ok: true; profile: Profile } | { ok: false; reason: 'taken' | 'invalid' | 'failed' };
+export type RenameResult =
+  { ok: true; profile: Profile } | { ok: false; reason: 'taken' | 'invalid' | 'refused' | 'failed' };
 
 /**
  * What the account needs from the service behind it (Supabase). Tests put a stand-in here.
@@ -42,6 +48,32 @@ export interface AuthBackend {
   rename: (userId: string, username: string) => Promise<RenameResult>;
   /** Deletes the signed-in player's account for good and forgets the sign-in. False when it did not work. */
   deleteAccount: () => Promise<boolean>;
+}
+
+/** Where the device remembers who is signed in. */
+const KEY = 'gur.account';
+
+/** Who was signed in here when the accounts last answered: the game opens as theirs, connection or not. */
+function remembered(): Profile | null {
+  try {
+    // Coming back from Google, with a code in the address: somebody is signing in right now.
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location?.search ?? '').has('code')) return null;
+    const p = JSON.parse(globalThis.localStorage?.getItem(KEY) ?? 'null') as Partial<Profile> | null;
+    if (typeof p?.id !== 'string' || typeof p.publicId !== 'string' || typeof p.username !== 'string') return null;
+    const avatarUrl = typeof p.avatarUrl === 'string' ? p.avatarUrl : null;
+    return { id: p.id, publicId: p.publicId, username: p.username, avatarUrl };
+  } catch {
+    return null;
+  }
+}
+
+function remember(profile: Profile | null): void {
+  try {
+    if (profile) globalThis.localStorage?.setItem(KEY, JSON.stringify(profile));
+    else globalThis.localStorage?.removeItem(KEY);
+  } catch {
+    // Storage full or blocked: looked up again the next time.
+  }
 }
 
 /** After a sign-in could not be looked up, how long until the next try: soon at first, then every half minute. */
@@ -67,7 +99,13 @@ export class Account {
   private again: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private readonly backend: AuthBackend | null) {
-    this.snapshot = { available: backend !== null, status: backend ? 'starting' : 'signedOut', profile: null };
+    const profile = backend ? remembered() : null;
+    this.snapshot = {
+      available: backend !== null,
+      status: profile ? 'signedIn' : backend ? 'starting' : 'signedOut',
+      profile,
+      unreachable: false,
+    };
   }
 
   subscribe = (listener: () => void): (() => void) => {
@@ -97,6 +135,11 @@ export class Account {
     void this.refresh();
   }
 
+  /** Asks the accounts again now, rather than in a while: the player tapped "Try again", or the connection is back. */
+  lookAgain(): void {
+    if (this.started && this.snapshot.unreachable) void this.refresh();
+  }
+
   /** Goes to Google to sign in. Resolves to an error in words, or null when the browser is on its way. */
   async signIn(returnTo: string): Promise<string | null> {
     if (!this.backend) return strings().profile.signInNotSetUp;
@@ -110,12 +153,13 @@ export class Account {
   async signOut(): Promise<void> {
     await this.backend?.signOut();
     this.newLook();
-    this.update({ status: 'signedOut', profile: null });
+    this.update({ status: 'signedOut', profile: null, unreachable: false });
   }
 
   /** Changes your username. Resolves to what is wrong with it in words, or null when it is yours. */
   async rename(raw: string): Promise<string | null> {
-    const name = raw.trim();
+    // One letter, however it was typed: some keyboards send ë as an e with two dots after it.
+    const name = raw.trim().normalize('NFC');
     const { profile } = this.snapshot;
     if (!this.backend || !profile) return strings().common.signInFirst;
     const problem = usernameProblem(name);
@@ -127,12 +171,17 @@ export class Account {
     } catch {
       result = { ok: false, reason: 'failed' };
     }
+    if (!result.ok && result.reason === 'failed') {
+      const now = await this.asItIs(profile.id);
+      if (now?.username === name) result = { ok: true, profile: now };
+    }
     if (result.ok) {
       this.update({ profile: result.profile });
       return null;
     }
     if (result.reason === 'taken') return strings().profile.nameTaken;
     if (result.reason === 'invalid') return strings().profile.nameChars;
+    if (result.reason === 'refused') return strings().profile.nameRefused;
     return strings().profile.nameNotSaved;
   }
 
@@ -148,10 +197,25 @@ export class Account {
     } catch {
       gone = false;
     }
-    if (!gone) return strings().profile.notDeleted;
+    if (!gone) {
+      if ((await this.asItIs(this.snapshot.profile.id)) !== null) return strings().profile.notDeleted;
+      await this.backend.signOut();
+    }
     this.newLook();
-    this.update({ status: 'signedOut', profile: null });
+    this.update({ status: 'signedOut', profile: null, unreachable: false });
     return null;
+  }
+
+  /**
+   * Something was asked for and no answer came: it may have been done all the same, so what is told to the
+   * player is what the accounts hold now. Undefined when they cannot be asked either.
+   */
+  private async asItIs(userId: string): Promise<Profile | null | undefined> {
+    try {
+      return await this.backend?.profile(userId);
+    } catch {
+      return undefined;
+    }
   }
 
   /** The token that proves to the game server who you are; null for a guest. */
@@ -167,21 +231,28 @@ export class Account {
   /**
    * Looks up who is signed in. It runs whenever the service says something may have changed, which
    * includes every return to the game: a phone just taken out of a pocket often has no connection
-   * for a moment. Then a player stays signed in as they were, and it is tried again until it answers.
+   * for a moment. Then a player stays signed in as they were (as this device remembers them, when the
+   * game has only just been opened), and it is tried again until it answers.
    */
   private async refresh(): Promise<void> {
     if (!this.backend) return;
     const look = this.newLook();
     try {
       const session = await this.backend.session();
+      if (look !== this.looks) return;
+      // Somebody else has signed in here (in another tab): not the player this device remembers.
+      if (session && this.snapshot.profile && this.snapshot.profile.id !== session.userId) {
+        this.update({ status: 'starting', profile: null });
+      }
       const profile = session ? await this.backend.profile(session.userId) : null;
       if (look !== this.looks) return;
       this.failures = 0;
-      this.update(profile ? { status: 'signedIn', profile } : { status: 'signedOut', profile: null });
+      this.update({ status: profile ? 'signedIn' : 'signedOut', profile, unreachable: false });
     } catch {
       if (look !== this.looks) return;
-      // Opened without a connection, or the service is down: play as a guest for now.
-      if (this.snapshot.status === 'starting') this.update({ status: 'signedOut', profile: null });
+      // Opened without a connection and nobody remembered here, or the service is down: a guest for now.
+      if (this.snapshot.status === 'starting') this.update({ status: 'signedOut', profile: null, unreachable: true });
+      else if (!this.snapshot.unreachable) this.update({ unreachable: true });
       const wait = LOOK_AGAIN_MS[Math.min(this.failures, LOOK_AGAIN_MS.length - 1)];
       this.failures += 1;
       this.again = setTimeout(() => void this.refresh(), wait);
@@ -197,6 +268,7 @@ export class Account {
 
   private update(change: Partial<AccountSnapshot>): void {
     this.snapshot = { ...this.snapshot, ...change };
+    if ('profile' in change) remember(this.snapshot.profile);
     for (const listener of [...this.listeners]) listener();
   }
 }

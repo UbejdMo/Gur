@@ -180,6 +180,10 @@ const server = createServer((request, response) => {
           return refuse('23514', 'new row violates check constraint "profiles_username_shape"');
         }
         const lower = username.toLowerCase();
+        // A name nobody may have (0014_safer_accounts.sql): the app knows the answer by its code.
+        if (/gurik/.test(lower) || lower.split(/[_\d]+/).includes('admin')) {
+          return refuse('GK001', 'That name cannot be used');
+        }
         if ([...profiles.values()].some((p) => p.id !== id && p.username.toLowerCase() === lower)) {
           return refuse('23505', 'duplicate key value violates unique constraint "profiles_username_unique"');
         }
@@ -468,6 +472,7 @@ const server = createServer((request, response) => {
       'my_shop',
       'buy_with_coins',
       'use_item',
+      'use_set',
       'claim_daily',
       'claim_practice',
       'player_card',
@@ -545,6 +550,13 @@ const server = createServer((request, response) => {
           if (!OWNERS && args.design !== 'classic' && !w.owned.has(`${args.kind}:${args.design}`))
             return send(response, 200, false);
           w.loadout[args.kind] = args.design;
+          return send(response, 200, true);
+        }
+        case 'use_set': {
+          const pieces = ['cards', 'tiles', 'table', 'rack', 'frame', 'chat'];
+          if (!OWNERS && args.design !== 'classic' && !pieces.every((k) => w.owned.has(`${k}:${args.design}`)))
+            return send(response, 200, false);
+          for (const k of pieces) w.loadout[k] = args.design;
           return send(response, 200, true);
         }
         case 'claim_daily':

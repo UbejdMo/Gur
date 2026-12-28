@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { tileId } from '@gur/engine';
 import type { PlayerView } from '@gur/engine';
 import { CloseMoment } from '@/components/CloseMoment';
+import { FRESH_MS } from '@/components/FreshCover';
 import { GurRulebook } from '@/components/GurRulebook';
 import { setLanguage } from '@/i18n';
 import { en } from '@/i18n/en';
@@ -80,6 +81,10 @@ describe('the moment of a close', () => {
     // the closer's six tiles in their groups, and the closing tile
     expect(within(moment).getAllByTestId('tile')).toHaveLength(7);
     expect(screen.getByTestId('double-stamp')).toHaveTextContent('×2');
+    // a tap in the first instant was meant for the table; then one skips it
+    await fireEvent.press(moment);
+    expect(onDone).not.toHaveBeenCalled();
+    await act(() => new Promise((resolve) => setTimeout(resolve, FRESH_MS + 20)));
     await fireEvent.press(moment);
     expect(onDone).toHaveBeenCalled();
   });

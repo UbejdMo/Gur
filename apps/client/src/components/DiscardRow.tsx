@@ -1,6 +1,7 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { isRealJoker } from '@gur/engine';
 import type { Joker, TileId } from '@gur/engine';
+import { Text } from '@/components/Text';
 import { DragSource } from './DragSource';
 import { avatarColor, initialOf } from './PlayerPanel';
 import { Tile } from './Tile';

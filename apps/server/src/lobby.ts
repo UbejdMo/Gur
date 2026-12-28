@@ -929,12 +929,14 @@ export class Lobby {
 export function cleanName(raw: unknown): string {
   if (typeof raw !== 'string') throw new LobbyError('Please choose a name');
   // Letters, digits, spaces and a few marks from any alphabet; nothing that could pose as markup.
-  const name = raw
+  // A letter typed in two parts ("e" and its dots) is put together first, so it keeps them.
+  const allowed = raw
+    .normalize('NFC')
     .replace(/[^\p{L}\p{N} ._'-]/gu, '')
     .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, MAX_NAME_LENGTH)
     .trim();
+  // Cut by whole letters: some take two places in a string.
+  const name = [...allowed].slice(0, MAX_NAME_LENGTH).join('').trim();
   if (!name) throw new LobbyError('Please choose a name');
   return name;
 }

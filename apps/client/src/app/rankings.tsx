@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { account, leaderboards, useAccount } from '@/account';
+import { Text } from '@/components/Text';
+import { leaderboards, useAccount } from '@/account';
 import type { Board, BoardGame, BoardPeriod, BoardRow, BoardScope } from '@/account/leaderboard';
 import { Avatar } from '@/components/Avatar';
 import { PlayerCardSheet } from '@/components/PlayerStats';
+import { CouldNotLoad, SignInNote } from '@/components/SignInNote';
 import { TopBar } from '@/components/TopBar';
 import { usePT } from '@/pishpirik/strings';
 import { brassButton, colors, leatherButton, leatherPanel, room, serif } from '@/theme';
 import { useT } from '@/i18n';
-import { returnAddress } from '@/account/returnAddress';
+import { whenBack } from '@/online/reach';
 
 const GAMES: readonly BoardGame[] = ['pishpirik', 'gur'];
 const PERIODS: readonly BoardPeriod[] = ['week', 'all'];
@@ -71,10 +73,12 @@ export default function Rankings() {
   const [scope, setScope] = useState<BoardScope>('everyone');
   const [again, setAgain] = useState(0);
   const [open, setOpen] = useState<BoardRow | null>(null);
-  const { status, available } = useAccount();
+  const { status } = useAccount();
   const signedIn = status === 'signedIn';
   const fetched = useBoard(game, period, scope, signedIn, again);
   const board = fetched?.board ?? null;
+  const failed = fetched?.failed === true;
+  useEffect(() => (failed ? whenBack(() => setAgain((n) => n + 1)) : undefined), [failed]);
   // Your own row below the top 50, when you are further down.
   const below = board?.you && !board.rows.some((r) => r.you) ? board.you : null;
 
@@ -139,35 +143,11 @@ export default function Rankings() {
     // A build without accounts has no boards (and no way here).
     body = <Text style={styles.quiet}>{t.rankings.failed}</Text>;
   } else if (scope === 'friends' && !signedIn) {
-    body = (
-      <View style={styles.note}>
-        <Text style={styles.noteText}>{t.rankings.signInFriends}</Text>
-        {available && (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => void account.signIn(returnAddress())}
-            style={({ pressed }) => [styles.brass, pressed && styles.pressed]}
-          >
-            <Text style={styles.brassText}>{t.topBar.signIn}</Text>
-          </Pressable>
-        )}
-      </View>
-    );
+    body = <SignInNote text={t.rankings.signInFriends} />;
   } else if (!fetched) {
     body = <Text style={styles.quiet}>{t.rankings.loading}</Text>;
-  } else if (fetched.failed || !board) {
-    body = (
-      <View style={styles.note}>
-        <Text style={styles.noteText}>{t.rankings.failed}</Text>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setAgain((n) => n + 1)}
-          style={({ pressed }) => [styles.leather, pressed && styles.pressed]}
-        >
-          <Text style={styles.leatherText}>{t.rankings.retry}</Text>
-        </Pressable>
-      </View>
-    );
+  } else if (failed || !board) {
+    body = <CouldNotLoad text={t.rankings.failed} onRetry={() => setAgain((n) => n + 1)} />;
   } else {
     body = (
       <>
@@ -290,11 +270,5 @@ const styles = StyleSheet.create({
   yours: { alignSelf: 'stretch', gap: 6, marginTop: 6 },
   yoursTitle: { color: colors.textMuted, fontSize: 13, fontWeight: '700', textAlign: 'center' },
   quiet: { color: colors.textMuted, fontSize: 14, textAlign: 'center', maxWidth: 420, lineHeight: 20 },
-  note: { ...leatherPanel, padding: 14, borderRadius: 14, gap: 10, alignItems: 'center', maxWidth: 460 },
-  noteText: { color: colors.text, fontSize: 14, textAlign: 'center', lineHeight: 20 },
-  brass: { ...brassButton, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 12, alignItems: 'center' },
-  brassText: { color: colors.cardText, fontWeight: '800', fontSize: 14 },
-  leather: { ...leatherButton, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 12, alignItems: 'center' },
-  leatherText: { color: colors.text, fontWeight: '700', fontSize: 14 },
   pressed: { opacity: 0.85 },
 });

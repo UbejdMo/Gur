@@ -8,6 +8,8 @@
       name="viewport"
       content="width=device-width, initial-scale=1, maximum-scale=1, shrink-to-fit=no, viewport-fit=cover"
     />
+    <!-- Other sites (Google, for a player's picture) are not told which page asks. -->
+    <meta name="referrer" content="no-referrer" />
     <title>%WEB_TITLE%</title>
 
     <!--
@@ -16,6 +18,11 @@
     -->
     <link rel="manifest" href="manifest.json" />
     <meta name="theme-color" content="#0E0C0A" />
+    <!--
+      The room is dark whether the phone is set to light or to dark. Saying so keeps a browser from darkening the page
+      by itself (Chrome and Samsung's can): it would turn the white tiles dark, and change the colours Gur is played by.
+    -->
+    <meta name="color-scheme" content="dark" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -28,6 +35,7 @@
       html,
       body {
         height: 100%;
+        color-scheme: dark;
       }
       /* These styles disable body scrolling if you are using <ScrollView> */
       body {
@@ -107,6 +115,35 @@
           width: 100%;
         }
       }
+      /* What the script below says when the game takes long, or does not come. */
+      .boot-word {
+        max-width: 320px;
+        min-height: 48px;
+        margin: 0;
+        padding: 0 24px;
+        color: #cfc4ae;
+        font:
+          16px/24px system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+        text-align: center;
+      }
+      .boot-again {
+        padding: 12px 28px;
+        border: 0;
+        border-radius: 24px;
+        background: linear-gradient(180deg, #f3da9c, #c8973a);
+        color: #2a1a08;
+        font:
+          700 16px/20px system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+        cursor: pointer;
+      }
     </style>
     <!-- Without JavaScript nothing is on its way: the words in <noscript> say why. -->
     <noscript>
@@ -138,10 +175,69 @@
     </noscript>
     <!-- The root element for your Expo app. Until the game starts, it holds the loading screen. -->
     <div id="root">
-      <div class="boot" data-testid="loading" aria-hidden="true">
-        <div class="boot-name">Gurik</div>
-        <div class="boot-bar"></div>
+      <div class="boot" data-testid="loading">
+        <div class="boot-name" aria-hidden="true">Gurik</div>
+        <div class="boot-bar" aria-hidden="true"></div>
+        <p class="boot-word" role="status"></p>
       </div>
     </div>
+    <!--
+      While nothing of the game is here yet, this says how it is going: a slow connection, or a game that did not
+      come, with a way to try again. In the plainest JavaScript, for the oldest browsers too. The build allows this
+      script by what is in it (scripts/finish-web.mjs).
+    -->
+    <script>
+      (function () {
+        var words = {
+          en: {
+            slow: 'The connection is slow. The game is on its way…',
+            lost: 'The game could not be loaded. Check your internet connection.',
+            broken: 'The game could not start. Try again, or update your browser.',
+            again: 'Try again',
+          },
+          sq: {
+            slow: 'Lidhja është e ngadaltë. Loja është rrugës…',
+            lost: 'Loja nuk u ngarkua. Kontrollo lidhjen me internetin.',
+            broken: 'Loja nuk u nis. Provo përsëri, ose përditëso shfletuesin.',
+            again: 'Provo përsëri',
+          },
+        };
+        var language = /^sq/i.test(navigator.language || '') ? 'sq' : 'en';
+        try {
+          var chosen = localStorage.getItem('gur.language');
+          if (chosen === 'en' || chosen === 'sq') language = chosen;
+        } catch (e) {
+          // No storage in this browser: its own language, then.
+        }
+        var t = words[language];
+        // Once the game has started, there is no .boot any more, and nothing to say.
+        function say(text, over) {
+          var boot = document.querySelector('.boot');
+          if (!boot || boot.querySelector('.boot-again')) return;
+          boot.querySelector('.boot-word').textContent = text;
+          if (!over) return;
+          boot.removeChild(boot.querySelector('.boot-bar'));
+          var again = document.createElement('button');
+          again.className = 'boot-again';
+          again.textContent = t.again;
+          again.onclick = function () {
+            location.reload();
+          };
+          boot.appendChild(again);
+        }
+        setTimeout(function () {
+          say(t.slow, false);
+        }, 8000);
+        window.addEventListener(
+          'error',
+          function (event) {
+            var target = event.target;
+            if (target === window && String(event.filename).indexOf('/_expo/') >= 0) say(t.broken, true);
+            else if (target.tagName === 'SCRIPT' && target.src.indexOf('/_expo/') >= 0) say(t.lost, true);
+          },
+          true,
+        );
+      })();
+    </script>
   </body>
 </html>

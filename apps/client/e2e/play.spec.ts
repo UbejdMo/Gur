@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { longBuzzes, test, watchVibration } from './helpers';
+import { drag, longBuzzes, test, watchVibration } from './helpers';
 
 // The web build is a single-page app: open it from the home page, the way players arrive.
 // The tests let the bots take 1 second a turn, the shortest there is.
@@ -36,7 +36,6 @@ async function readyToDiscard(page: Page): Promise<boolean> {
   return true;
 }
 
-/** Drags with the mouse in small steps, like a person would. */
 /** Waits until the rack has stopped fitting its slots to the screen (after the deal, or a resize). */
 async function rackSettled(page: Page) {
   const slots = page.getByTestId('rack-row').first();
@@ -54,14 +53,6 @@ async function rackSettled(page: Page) {
       { timeout: 5000, intervals: [200] },
     )
     .toBe(true);
-}
-
-async function drag(page: Page, from: Locator, to: { x: number; y: number }) {
-  const box = (await from.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(to.x, to.y, { steps: 12 });
-  await page.mouse.up();
 }
 
 test('the tiles are as big as the screen allows, and the middle is clear of the rack', async ({ page }, testInfo) => {

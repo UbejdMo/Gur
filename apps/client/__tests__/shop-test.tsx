@@ -7,7 +7,7 @@ import { DEFAULT_SETTINGS, cardId, createGameWithDeck } from '@gur/pishpirik';
 import type { SeatLook } from '@gur/server/protocol';
 import { Account } from '@/account/account';
 import type { AuthBackend, Profile } from '@/account/account';
-import { CLASSIC, Shop, cleanLoadout, ownLook } from '@/account/shop';
+import { CLASSIC, SET_KINDS, Shop, cleanLoadout, ownLook } from '@/account/shop';
 import type { BuyStatus, Kind, Mine, PlayerCard, ShopBackend, ShopItem } from '@/account/shop';
 import ShopScreen from '@/app/shop';
 import { PlayerPanel } from '@/components/PlayerPanel';
@@ -94,6 +94,8 @@ function service(start: { coins?: number; owned?: string[]; owner?: boolean; dow
     loadout: {} as Partial<Record<Kind, string>>,
     dailyWaiting: true,
     down: start.down ?? false,
+    /** Answers get lost on the way back: what was asked for is done all the same. */
+    lost: false,
   };
   const calls: string[] = [];
   const price = (item: string) => (item.startsWith('set:') ? 16000 : item.startsWith('avatar:') ? 1500 : 3000);
@@ -113,7 +115,11 @@ function service(start: { coins?: number; owned?: string[]; owner?: boolean; dow
     deleteAccount: async () => false,
   };
   const backend: ShopBackend = {
-    catalogue: async () => [] as ShopItem[],
+    catalogue: async () =>
+      (['emeraldFelt', 'walnutPlus'] as const).map((design): ShopItem => ({
+        ...{ id: `set:${design}`, kind: 'set', design, coins: 16000, euroCents: null },
+        contents: SET_KINDS.map((k) => `${k}:${design}`),
+      })),
     mine: async (): Promise<Mine> => {
       if (state.down) throw new Error('offline');
       return {
@@ -130,14 +136,12 @@ function service(start: { coins?: number; owned?: string[]; owner?: boolean; dow
     buy: async (item): Promise<BuyStatus> => {
       calls.push(`buy:${item}`);
       if (item.includes('kosovoDiamond')) return 'notForCoins';
-      if (state.owner || state.owned.includes(item)) return 'owned';
+      const parts = item.startsWith('set:') ? SET_KINDS.map((k) => `${k}:${item.slice(4)}`) : [item];
+      if (state.owner || parts.every((part) => state.owned.includes(part))) return 'owned';
       if (state.coins < price(item)) return 'notEnough';
       state.coins -= price(item);
-      state.owned.push(
-        ...(item.startsWith('set:')
-          ? ['cards', 'tiles', 'table', 'rack', 'frame', 'chat'].map((k) => `${k}:${item.slice(4)}`)
-          : [item]),
-      );
+      state.owned.push(...parts);
+      if (state.lost) throw new Error('offline');
       return 'ok';
     },
     use: async (kind, design) => {
@@ -146,10 +150,19 @@ function service(start: { coins?: number; owned?: string[]; owner?: boolean; dow
       state.loadout[kind] = design;
       return true;
     },
+    useSet: async (design) => {
+      calls.push(`useSet:${design}`);
+      if (state.lost) throw new Error('offline');
+      if (design !== 'classic' && !state.owner && !SET_KINDS.every((k) => state.owned.includes(`${k}:${design}`)))
+        return false;
+      for (const kind of SET_KINDS) state.loadout[kind] = design;
+      return true;
+    },
     claimDaily: async () => {
       if (!state.dailyWaiting) return 0;
       state.dailyWaiting = false;
       state.coins += 10;
+      if (state.lost) throw new Error('offline');
       return 10;
     },
     claimPractice: async () => {
@@ -449,6 +462,56 @@ describe('your shop', () => {
     expect(await s.shop.buy('avatar:jokerSmile')).toBe('notEnough');
   });
 
+  it('an answer lost on the way: what was bought is there, said so, and paid once', async () => {
+    const s = service({ coins: 20000 });
+    await s.start();
+    await s.signIn();
+    s.state.lost = true;
+    expect(await s.shop.buy('avatar:jokerSmile')).toBe('ok');
+    expect(await s.shop.buy('set:walnutPlus')).toBe('ok');
+    expect(s.shop.get()).toMatchObject({ coins: 20000 - 1500 - 16000 });
+    // asked again (a second tap), it is simply yours already
+    expect(await s.shop.buy('set:walnutPlus')).toBe('owned');
+    // the daily bonus: no answer, but the coins are there and nothing is waiting any more
+    expect(await s.shop.claimDaily()).toBeNull();
+    expect(s.shop.get()).toMatchObject({ coins: 2510, dailyWaiting: false });
+    // nothing arrived at all: nothing is bought, and it says so
+    s.state.down = true;
+    s.state.coins = 0;
+    expect(await s.shop.buy('avatar:tileMaster')).toBe('notEnough');
+  });
+
+  it('a set is put to use in one go, or not at all', async () => {
+    const s = service({ owned: SET_KINDS.map((k) => `${k}:emeraldFelt`) });
+    s.state.loadout = { cards: 'classic', avatar: 'jokerSmile' };
+    await s.start();
+    await s.signIn();
+    expect(await s.shop.useSet('emeraldFelt')).toBe(true);
+    expect(s.calls).toEqual(['useSet:emeraldFelt']);
+    expect(s.shop.get().loadout).toEqual({
+      ...Object.fromEntries(SET_KINDS.map((k) => [k, 'emeraldFelt'])),
+      avatar: 'jokerSmile',
+    });
+    // not all of it is yours: not even asked
+    expect(await s.shop.useSet('walnutPlus')).toBe(false);
+    expect(s.calls).toHaveLength(1);
+    // not saved: every piece is as it was
+    s.state.lost = true;
+    const before = s.shop.get().loadout;
+    expect(await s.shop.useSet('classic')).toBe(false);
+    expect(s.shop.get().loadout).toEqual(before);
+  });
+
+  it('what was asked for before you chose a design does not bring the old one back', async () => {
+    const s = service({ owned: ['tiles:arcticBlue'] });
+    await s.start();
+    await s.signIn();
+    const old = s.shop.refresh(); // on its way, slowly, with Classic in it
+    await s.shop.use('tiles', 'arcticBlue');
+    await old;
+    expect(s.shop.get().loadout.tiles).toBe('arcticBlue');
+  });
+
   it('the owners have everything', async () => {
     const s = service({ owner: true });
     await s.start();
@@ -652,6 +715,7 @@ describe('the shop screen', () => {
     expect(own()).toHaveTextContent(/In use/);
     expect(within(own()).getByText('A')).toBeOnTheScreen(); // Ana's Google account has no picture: her initial
     await fireEvent.press(screen.getByRole('button', { name: 'Buy for 1,500 coins: Joker Smile' }));
+    await fireEvent.press(screen.getByTestId('buy-yes'));
     await waitFor(() => expect(s.shop.get().loadout.avatar).toBe('jokerSmile'));
     // back to the Google picture, right there with the avatars (not only under Owned)
     await fireEvent.press(screen.getByRole('button', { name: 'Use: Your Google picture' }));
@@ -667,11 +731,20 @@ describe('the shop screen', () => {
     expect(screen.getByTestId('shop-coins')).toHaveTextContent('3,500 coins');
     await fireEvent.press(screen.getByTestId('shop-tab-frame'));
     await fireEvent.press(screen.getByRole('button', { name: 'Buy for 3,000 coins: Arctic Blue' }));
+    // the coins do not go at the first tap: it asks, says what is left, and Cancel changes nothing
+    expect(screen.getByText('Buy it for 3,000 coins? You have 500 coins left after that.')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByTestId('buy-yes')).toBeNull();
+    expect(s.calls).toEqual([]);
+    await fireEvent.press(screen.getByRole('button', { name: 'Buy for 3,000 coins: Arctic Blue' }));
+    await fireEvent.press(screen.getByTestId('buy-yes'));
     await waitFor(() =>
       expect(screen.getByTestId('shop-notice')).toHaveTextContent('Arctic Blue is yours, and in use now.'),
     );
+    expect(s.calls).toEqual(['buy:frame:arcticBlue', 'use:frame:arcticBlue']);
     expect(s.shop.get().loadout.frame).toBe('arcticBlue');
     expect(screen.getByTestId('shop-item-frame:arcticBlue')).toHaveTextContent(/In use/);
+    // too few coins: said at once, nothing to confirm
     await fireEvent.press(screen.getByRole('button', { name: 'Buy for 3,000 coins: Sunset Coral' }));
     await waitFor(() => expect(screen.getByTestId('shop-notice')).toHaveTextContent('You need 2,500 more coins.'));
 

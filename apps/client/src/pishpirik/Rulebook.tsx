@@ -1,6 +1,7 @@
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cardId, SUITS, type CardId } from '@gur/pishpirik';
+import { Text } from '@/components/Text';
 import { Card } from './Card';
 import { brassButton, ink, leatherButton, material, serif } from './look';
 import { useT } from '@/i18n';

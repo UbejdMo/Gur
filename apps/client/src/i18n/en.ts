@@ -39,6 +39,12 @@ export const en = {
     aceHighHint: 'Some areas count 12, 13, 1 as a run. 13-1-2 never counts.',
     startGame: 'Start the game',
     waking: 'Waking up the game server. When nobody has played for a while, this can take a minute or two.',
+    /** Shown at the top of the first screens while the game server cannot be reached. */
+    noConnection: 'No connection. Check your internet. Games against bots work without it.',
+    /** The same, while something is being waited for. */
+    goesOn: 'No connection. Check your internet: this goes on by itself once it is back.',
+    noInternet: 'No internet. Check your Wi-Fi or mobile data.',
+    accountUnreachable: 'Your account cannot be reached right now. Check your internet.',
     oneMoment: 'One moment…',
     cancel: 'Cancel',
     close: 'Close',
@@ -49,6 +55,7 @@ export const en = {
     save: 'Save',
     away: 'Away',
     tryAgain: 'That did not work. Please try again',
+    retry: 'Try again',
     signInFirst: 'Sign in first',
     seconds: (n: number) => `${n} second${s(n)}`,
   },
@@ -113,8 +120,12 @@ export const en = {
     soon: 'Coming soon',
     soonMoney: 'Buying with real money comes soon. Until then, premium designs can be looked at.',
     notEnough: (n: number) => `You need ${n.toLocaleString('en')} more coins.`,
+    /** Asked before coins are spent: the price, and what is left after it. */
+    buyAsk: (price: string, left: string) => `Buy it for ${price}? You have ${left} left after that.`,
     bought: (name: string) => `${name} is yours, and in use now.`,
+    boughtOnly: (name: string) => `${name} is yours. Tap Use to put it on.`,
     failed: 'That did not work. Please try again.',
+    notLoaded: 'Your coins and designs could not be loaded. Check your internet.',
     signIn: 'Sign in to buy',
     guest:
       'You can look around. Sign in with Google to earn coins and buy designs: they are kept with your account, on every device.',
@@ -353,7 +364,6 @@ export const en = {
     signIn: 'Sign in to get the daily bonus and the missions: your coins are kept with your account.',
     loading: 'Loading…',
     failed: 'The missions could not be loaded.',
-    retry: 'Try again',
   },
 
   rankings: {
@@ -376,7 +386,6 @@ export const en = {
     noFriends: 'Add friends to see how your wins compare with theirs.',
     loading: 'Loading…',
     failed: 'The rankings could not be loaded.',
-    retry: 'Try again',
   },
 
   botsSetup: {
@@ -574,6 +583,16 @@ export const en = {
     deleted: 'Your account is deleted. You can keep playing as a guest.',
   },
 
+  /** A guest's own panel, under the button at the top right. */
+  guest: {
+    button: (name: string) => (name ? `Guest: ${name}` : 'Guest: choose a name'),
+    title: 'Guest',
+    name: 'Name to play under',
+    saved: (name: string) => `Saved. The others will see you as ${name}.`,
+    hint: 'Other players see it when you play with friends or online. It is kept on this device.',
+    why: 'With a Google account your coins, designs, friends and messages are kept for you, on every device.',
+  },
+
   profile: {
     copyId: 'Copy your ID',
     copy: 'Copy',
@@ -592,6 +611,7 @@ export const en = {
     nameLong: 'A name can have 16 characters at most',
     nameChars: 'Use only letters, digits and _ (no spaces)',
     nameTaken: 'Somebody already has that name',
+    nameRefused: 'That name cannot be used. Please choose another',
     signInNotSetUp: 'Signing in is not set up yet',
     signInFailed: 'Signing in did not work. Please try again',
     nameNotSaved: 'The name could not be saved. Please try again',
@@ -673,6 +693,7 @@ export const en = {
     backToConversation: 'Back to the conversation',
     earlier: 'Show earlier messages',
     couldNotFetchThese: 'The messages could not be fetched. Check your connection.',
+    notSent: 'Not sent. Check your connection and try again',
     sayHello: 'No messages yet. Say hello!',
     messageTo: (name: string) => `Message to ${name}`,
     placeholder: 'Message',

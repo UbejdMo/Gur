@@ -1,16 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  AccessibilityInfo,
-  Animated,
-  Easing,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { isRealJoker } from '@gur/engine';
 import type { PlayerView } from '@gur/engine';
+import { Text, textMax } from '@/components/Text';
+import { FRESH_MS } from './FreshCover';
 import { Tile } from './Tile';
 import { colors, serif } from '@/theme';
 import { useT } from '@/i18n';
@@ -46,6 +39,7 @@ export function CloseMoment({ view, headline, onDone }: { view: PlayerView; head
   const [title] = useState(() => new Animated.Value(0));
   const [stamp] = useState(() => new Animated.Value(0));
   const [finished, setFinished] = useState(false);
+  const [began] = useState(() => Date.now());
   // The latest onDone, for the timer that runs once.
   const done = useRef(onDone);
   useEffect(() => {
@@ -85,7 +79,8 @@ export function CloseMoment({ view, headline, onDone }: { view: PlayerView; head
   return (
     <Pressable
       style={styles.overlay}
-      onPress={onDone}
+      // A tap a moment after it began was meant for the table that was there before.
+      onPress={() => Date.now() - began > FRESH_MS && onDone()}
       accessibilityRole="button"
       accessibilityLabel={headline}
       accessibilityHint={t.results.skipMoment}
@@ -146,6 +141,7 @@ export function CloseMoment({ view, headline, onDone }: { view: PlayerView; head
         )}
 
         <Animated.Text
+          maxFontSizeMultiplier={textMax}
           style={[
             styles.title,
             {

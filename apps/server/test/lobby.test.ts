@@ -86,6 +86,16 @@ describe('joining', () => {
     expect(() => cleanName('   ')).toThrow(LobbyError);
     expect(() => cleanName('<>')).toThrow(/choose a name/);
     expect(() => cleanName(42)).toThrow(LobbyError);
+    // whatever somebody types that is no name: scripts, tags, database commands, letters piled up, text turned round
+    expect(cleanName('<script>alert(1)</script>')).toBe('scriptalert1scri');
+    expect(cleanName('"><img src=x onerror=alert(1)>')).toBe('img srcx onerror');
+    expect(cleanName("'; drop table profiles; --")).toBe("' drop table pro");
+    expect(cleanName('Z\u0335\u0321\u0334a\u0337l\u0335g\u0338o')).toBe('Zalgo');
+    expect(cleanName('\u202eanA\u0000\u200b')).toBe('anA');
+    // long ones are cut by whole letters, and a letter typed in two parts keeps its dots
+    expect(cleanName('a'.repeat(5_000))).toBe('a'.repeat(16));
+    expect(cleanName('𝒜'.repeat(20))).toBe('𝒜'.repeat(16));
+    expect(cleanName('Ce\u0308le\u0308')).toBe('Cëlë');
   });
 
   it('holds four players, and nobody joins a game in progress', () => {

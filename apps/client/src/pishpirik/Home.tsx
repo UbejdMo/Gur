@@ -1,7 +1,8 @@
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { CardId } from '@gur/pishpirik';
+import { Text } from '@/components/Text';
 import { GoneNotice } from '@/components/GoneNotice';
 import { GuidedOffer } from '@/components/GuidedOffer';
 import { PlayCard } from '@/components/PlayCard';
@@ -73,9 +74,9 @@ export function PishpirikHome({
         },
       ]}
     >
-      <TopBar onBack={onBack} />
+      <TopBar onBack={onBack} titleBeside={short} />
 
-      <View style={[styles.hero, short && styles.heroShort]}>
+      <View style={styles.hero}>
         <Text style={[styles.title, short && styles.titleShort]} accessibilityRole="header">
           {pt.title}
         </Text>
@@ -209,7 +210,6 @@ const styles = StyleSheet.create({
   content: { flexGrow: 1, alignItems: 'center', gap: 28, width: '100%', maxWidth: 960, alignSelf: 'center' },
   contentShort: { gap: 14 },
   hero: { alignItems: 'center', gap: 4, marginTop: 8 },
-  heroShort: { marginTop: -44 },
   title: {
     fontSize: 64,
     fontWeight: '700',

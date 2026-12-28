@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/Text';
 import { useFullscreen } from '@/hooks/useFullscreen';
 import { colors } from '@/theme';
 import { useT } from '@/i18n';

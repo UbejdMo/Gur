@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentRef, ReactNode } from 'react';
-import { Animated, Image, PanResponder, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, Image, PanResponder, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { LayoutChangeEvent, ViewStyle, TextStyle } from 'react-native';
 import { JACK_PISHPIRIK_POINTS, PISHPIRIK_POINTS, seatsOf } from '@gur/pishpirik';
 import type { CardId, PishpirikKind, PlayerView } from '@gur/pishpirik';
+import { Text, TextLimit, tableTextMax } from '@/components/Text';
+import { FreshCover } from '@/components/FreshCover';
 import { DepthBox } from '@/components/DepthBox';
 import { avatarColor, initialOf } from '@/components/PlayerPanel';
 import { SpeechBubble } from '@/components/SpeechBubble';
@@ -185,27 +187,29 @@ function TableInRoundDesign({ model, onLeave }: Props) {
     const side = view.players[s]!.side;
     const tall = tallSides && where === 'side';
     const outside = pilesOnFelt && !tall && pileSeat(view, side) === s;
+    // A plaque is as wide as its place, however large the phone's text: a tap opens the player's card.
     const place = (
-      <Seat
-        key={s}
-        view={view}
-        names={names}
-        avatars={model.avatars}
-        seat={s}
-        compact={short || !landscape}
-        slim={short && where === 'top'}
-        // Their cards under the name, not beside it, where both have no room in a side's fifth of the table.
-        stacked={landscape && where === 'side' && (short || W < ROOM_BESIDE_NAMES)}
-        tall={tall}
-        titled={!short && !crowded}
-        pileOutside={outside}
-        speech={speech[s] ?? null}
-        speechBelow={where === 'top'}
-        plis={model.plis?.includes(s) ?? false}
-        pt={pt}
-        look={model.looks?.[s] ?? null}
-        onOpen={model.bots || model.publicIds?.[s] ? () => setCardSeat(s) : undefined}
-      />
+      <TextLimit key={s} max={1}>
+        <Seat
+          view={view}
+          names={names}
+          avatars={model.avatars}
+          seat={s}
+          compact={short || !landscape}
+          slim={short && where === 'top'}
+          // Their cards under the name, not beside it, where both have no room in a side's fifth of the table.
+          stacked={landscape && where === 'side' && (short || W < ROOM_BESIDE_NAMES)}
+          tall={tall}
+          titled={!short && !crowded}
+          pileOutside={outside}
+          speech={speech[s] ?? null}
+          speechBelow={where === 'top'}
+          plis={model.plis?.includes(s) ?? false}
+          pt={pt}
+          look={model.looks?.[s] ?? null}
+          onOpen={model.bots || model.publicIds?.[s] ? () => setCardSeat(s) : undefined}
+        />
+      </TextLimit>
     );
     if (!outside) return place;
     return (
@@ -227,203 +231,210 @@ function TableInRoundDesign({ model, onLeave }: Props) {
 
   return (
     <DealingContext.Provider value={ritual?.holding ? ritual : null}>
-      <View
-        style={[
-          styles.root,
-          {
-            paddingTop: 10 + insets.top,
-            paddingBottom: 10 + insets.bottom,
-            paddingLeft: 10 + insets.left,
-            paddingRight: 10 + insets.right,
-          },
-        ]}
-        testID="pishpirik-table"
-      >
-        <View style={styles.roomLight} pointerEvents="none" />
-        <Animated.View
-          style={[styles.tableZone, short && styles.tableZoneShort, { transform: [{ translateX: shake }] }]}
+      <TextLimit max={tableTextMax}>
+        <View
+          style={[
+            styles.root,
+            {
+              paddingTop: 10 + insets.top,
+              paddingBottom: 10 + insets.bottom,
+              paddingLeft: 10 + insets.left,
+              paddingRight: 10 + insets.right,
+            },
+          ]}
+          testID="pishpirik-table"
         >
-          {/* The table leans back in a box of its own, so what lies over it (the hidden cards, the
-              banners, the plates) is drawn over it on a phone too (DepthBox). */}
-          <DepthBox
-            eye={1400}
-            lean={`${tableTilt(landscape, short)}deg`}
-            style={styles.tableBox}
-            viewStyle={styles.table3d}
-            viewRef={table}
+          <View style={styles.roomLight} pointerEvents="none" />
+          <Animated.View
+            style={[styles.tableZone, short && styles.tableZoneShort, { transform: [{ translateX: shake }] }]}
           >
-            {/* The front edge of the table, seen below the top: it gives the table its thickness. */}
-            <View
-              style={[styles.railSide, { borderRadius: radius, backgroundImage: tableSkin.railSide }]}
-              pointerEvents="none"
-            />
-            <View
-              style={[
-                styles.rail,
-                {
-                  borderRadius: radius,
-                  padding: rail,
-                  backgroundColor: tableSkin.rail,
-                  backgroundImage: tableSkin.railImage,
-                },
-              ]}
+            {/* The table leans back in a box of its own, so what lies over it (the hidden cards, the
+              banners, the plates) is drawn over it on a phone too (DepthBox). */}
+            <DepthBox
+              eye={1400}
+              lean={`${tableTilt(landscape, short)}deg`}
+              style={styles.tableBox}
+              viewStyle={styles.table3d}
+              viewRef={table}
             >
-              <View style={[styles.grain, { borderRadius: radius }]} pointerEvents="none" />
-              <View style={[styles.inlay, { borderRadius: radius - rail + 3, backgroundImage: tableSkin.inlay }]}>
-                <View style={[styles.felt, feltStyle(tableSkin), { borderRadius: radius - rail }]}>
-                  <FeltDress
-                    skin={tableSkin}
-                    design={tableDesign}
-                    size={Math.min(120, H * 0.15)}
-                    emblem={emblem?.size}
-                    down={emblem?.down}
-                  />
-                  {!emblem && <Markings landscape={landscape} />}
-                  <View style={[styles.feltInner, short && styles.feltInnerShort]}>
-                    {landscape ? (
-                      <>
-                        <View style={[styles.topRow, short && styles.topRowShort]}>
-                          {around.across !== null && seat(around.across, 'top')}
-                        </View>
-                        <View style={styles.middleRow}>
-                          <Beside clear={short}>{around.left !== null && seat(around.left, 'side')}</Beside>
-                          <Center
-                            model={model}
-                            handWidth={handWidth}
-                            pt={pt}
-                            yourPileOnFelt={yourPileOnFelt}
-                            spread={spread}
-                          />
-                          <Beside>{around.right !== null && seat(around.right, 'side')}</Beside>
-                        </View>
-                      </>
-                    ) : (
-                      <>
-                        <View style={styles.portraitTop}>{around.across !== null && seat(around.across, 'top')}</View>
-                        {tallSides ? (
+              {/* The front edge of the table, seen below the top: it gives the table its thickness. */}
+              <View
+                style={[styles.railSide, { borderRadius: radius, backgroundImage: tableSkin.railSide }]}
+                pointerEvents="none"
+              />
+              <View
+                style={[
+                  styles.rail,
+                  {
+                    borderRadius: radius,
+                    padding: rail,
+                    backgroundColor: tableSkin.rail,
+                    backgroundImage: tableSkin.railImage,
+                  },
+                ]}
+              >
+                <View style={[styles.grain, { borderRadius: radius }]} pointerEvents="none" />
+                <View style={[styles.inlay, { borderRadius: radius - rail + 3, backgroundImage: tableSkin.inlay }]}>
+                  <View style={[styles.felt, feltStyle(tableSkin), { borderRadius: radius - rail }]}>
+                    <FeltDress
+                      skin={tableSkin}
+                      design={tableDesign}
+                      size={Math.min(120, H * 0.15)}
+                      emblem={emblem?.size}
+                      down={emblem?.down}
+                    />
+                    {!emblem && <Markings landscape={landscape} />}
+                    <View style={[styles.feltInner, short && styles.feltInnerShort]}>
+                      {landscape ? (
+                        <>
+                          <View style={[styles.topRow, short && styles.topRowShort]}>
+                            {around.across !== null && seat(around.across, 'top')}
+                          </View>
                           <View style={styles.middleRow}>
-                            <Beside tall>{around.left !== null && seat(around.left, 'side')}</Beside>
+                            <Beside clear={short}>{around.left !== null && seat(around.left, 'side')}</Beside>
                             <Center
                               model={model}
                               handWidth={handWidth}
                               pt={pt}
                               yourPileOnFelt={yourPileOnFelt}
-                              column
+                              spread={spread}
                             />
-                            <Beside tall>{around.right !== null && seat(around.right, 'side')}</Beside>
+                            <Beside>{around.right !== null && seat(around.right, 'side')}</Beside>
                           </View>
-                        ) : (
-                          <Center model={model} handWidth={handWidth} pt={pt} yourPileOnFelt={yourPileOnFelt} />
-                        )}
-                      </>
-                    )}
-                  </View>
-                  {yourPileOnFelt && (
-                    <View style={[styles.yourPile, landscape && styles.yourPileWide]}>
-                      <CapturedPile view={view} side={view.side} cardW={feltPileW} pt={pt} />
+                        </>
+                      ) : (
+                        <>
+                          <View style={styles.portraitTop}>{around.across !== null && seat(around.across, 'top')}</View>
+                          {tallSides ? (
+                            <View style={styles.middleRow}>
+                              <Beside tall>{around.left !== null && seat(around.left, 'side')}</Beside>
+                              <Center
+                                model={model}
+                                handWidth={handWidth}
+                                pt={pt}
+                                yourPileOnFelt={yourPileOnFelt}
+                                column
+                              />
+                              <Beside tall>{around.right !== null && seat(around.right, 'side')}</Beside>
+                            </View>
+                          ) : (
+                            <Center model={model} handWidth={handWidth} pt={pt} yourPileOnFelt={yourPileOnFelt} />
+                          )}
+                        </>
+                      )}
                     </View>
-                  )}
-                  {moment && <Flash key={moment.id} strength={moment.kind === 'jack' ? 0.7 : 0.5} />}
-                  {lifted && <View style={styles.dropGlow} pointerEvents="none" testID="drop-here" />}
+                    {yourPileOnFelt && (
+                      <View style={[styles.yourPile, landscape && styles.yourPileWide]}>
+                        <CapturedPile view={view} side={view.side} cardW={feltPileW} pt={pt} />
+                      </View>
+                    )}
+                    {moment && <Flash key={moment.id} strength={moment.kind === 'jack' ? 0.7 : 0.5} />}
+                    {lifted && <View style={styles.dropGlow} pointerEvents="none" testID="drop-here" />}
+                  </View>
                 </View>
               </View>
+            </DepthBox>
+            <PishpirikBanner moment={moment} model={model} pt={pt} />
+            <HiddenCards model={model} pt={pt} short={short} />
+            {lastCards && <LastCardsPlate pt={pt} />}
+            {roundEnd.paused && (
+              <RoundEndPlate
+                view={view}
+                names={names}
+                pt={pt}
+                cardWidth={Math.round(handWidth * 0.32)}
+                onDone={roundEnd.reveal}
+              />
+            )}
+            {ritual && !ritual.holding && (
+              <QuickCut ritual={ritual} width={Math.round(handWidth * 0.4)} names={names} you={view.seat} pt={pt} />
+            )}
+          </Animated.View>
+
+          <Pressable
+            style={[styles.leave, at(12, 'left', 12)]}
+            onPress={() => setConfirmLeave(true)}
+            accessibilityRole="button"
+            accessibilityLabel={pt.leave}
+            testID="leave"
+          >
+            <Text style={styles.leaveText}>✕</Text>
+          </Pressable>
+          <SoundButton style={[styles.sound, at(56, 'left', 12)]} />
+          <VibrationButton style={[styles.vibration, at(100, 'left', 12)]} />
+          {model.chat && (
+            <View style={[styles.chatButton, at(12, 'right', 12)]}>
+              <TableChat
+                lobby={model.chat.table}
+                chat={model.chat.lines}
+                onSay={model.chat.say}
+                onReport={model.chat.report}
+                small={short}
+              />
             </View>
-          </DepthBox>
-          <PishpirikBanner moment={moment} model={model} pt={pt} />
-          <HiddenCards model={model} pt={pt} short={short} />
-          {lastCards && <LastCardsPlate pt={pt} />}
-          {roundEnd.paused && (
-            <RoundEndPlate
-              view={view}
-              names={names}
-              pt={pt}
-              cardWidth={Math.round(handWidth * 0.32)}
-              onDone={roundEnd.reveal}
+          )}
+          {model.notice && (
+            <View style={[styles.notice, { top: 14 + insets.top }]} pointerEvents="none" testID="table-notice">
+              <Text style={styles.noticeText}>{model.notice}</Text>
+            </View>
+          )}
+
+          <View style={[styles.bottom, landscape && styles.bottomWide]}>
+            <View style={[styles.youCol, landscape && { width: short ? 220 : 280 }]}>
+              <YouPanel
+                model={model}
+                pt={pt}
+                compact={short || crowded}
+                pileInside={!yourPileOnFelt}
+                speech={speech[view.seat] ?? null}
+              />
+              <Status model={model} pt={pt} compact={short} />
+            </View>
+            <Hand model={model} cardWidth={handWidth} pt={pt} onDrop={dropCard} onLift={setLifted} />
+          </View>
+
+          {(view.status === 'roundOver' || view.status === 'over') && !roundEnd.paused && (
+            <Results model={model} onHome={onLeave} />
+          )}
+          {cardSeat !== null && (
+            <PlayerCardSheet
+              game="pishpirik"
+              name={names[cardSeat] ?? ''}
+              publicId={model.publicIds?.[cardSeat] ?? null}
+              bot={model.bots?.[cardSeat] ?? false}
+              look={model.looks?.[cardSeat] ?? null}
+              you={cardSeat === view.seat}
+              onClose={() => setCardSeat(null)}
             />
           )}
-          {ritual && !ritual.holding && (
-            <QuickCut ritual={ritual} width={Math.round(handWidth * 0.4)} names={names} you={view.seat} pt={pt} />
-          )}
-        </Animated.View>
-
-        <Pressable
-          style={[styles.leave, at(12, 'left', 12)]}
-          onPress={() => setConfirmLeave(true)}
-          accessibilityRole="button"
-          accessibilityLabel={pt.leave}
-          testID="leave"
-        >
-          <Text style={styles.leaveText}>✕</Text>
-        </Pressable>
-        <SoundButton style={[styles.sound, at(56, 'left', 12)]} />
-        <VibrationButton style={[styles.vibration, at(100, 'left', 12)]} />
-        {model.chat && (
-          <View style={[styles.chatButton, at(12, 'right', 12)]}>
-            <TableChat
-              lobby={model.chat.table}
-              chat={model.chat.lines}
-              onSay={model.chat.say}
-              onReport={model.chat.report}
-              small={short}
-            />
-          </View>
-        )}
-        {model.notice && (
-          <View style={[styles.notice, { top: 14 + insets.top }]} pointerEvents="none" testID="table-notice">
-            <Text style={styles.noticeText}>{model.notice}</Text>
-          </View>
-        )}
-
-        <View style={[styles.bottom, landscape && styles.bottomWide]}>
-          <View style={[styles.youCol, landscape && { width: short ? 220 : 280 }]}>
-            <YouPanel
-              model={model}
-              pt={pt}
-              compact={short || crowded}
-              pileInside={!yourPileOnFelt}
-              speech={speech[view.seat] ?? null}
-            />
-            <Status model={model} pt={pt} compact={short} />
-          </View>
-          <Hand model={model} cardWidth={handWidth} pt={pt} onDrop={dropCard} onLift={setLifted} />
-        </View>
-
-        {(view.status === 'roundOver' || view.status === 'over') && !roundEnd.paused && (
-          <Results model={model} onHome={onLeave} />
-        )}
-        {cardSeat !== null && (
-          <PlayerCardSheet
-            game="pishpirik"
-            name={names[cardSeat] ?? ''}
-            publicId={model.publicIds?.[cardSeat] ?? null}
-            bot={model.bots?.[cardSeat] ?? false}
-            look={model.looks?.[cardSeat] ?? null}
-            you={cardSeat === view.seat}
-            onClose={() => setCardSeat(null)}
-          />
-        )}
-        {confirmLeave && (
-          <View style={styles.overlay}>
-            <Pop from={0.9} style={styles.dialog}>
-              <View accessibilityRole="alert" style={styles.dialogBody}>
-                <Text style={styles.dialogTitle}>{pt.leaveQuestion}</Text>
-                <View style={styles.dialogButtons}>
-                  <Pressable
-                    style={[styles.button, leatherButton]}
-                    onPress={() => setConfirmLeave(false)}
-                    accessibilityRole="button"
-                  >
-                    <Text style={styles.buttonQuietText}>{pt.stay}</Text>
-                  </Pressable>
-                  <Pressable style={[styles.button, styles.buttonDanger]} onPress={onLeave} accessibilityRole="button">
-                    <Text style={styles.buttonText}>{pt.leaveYes}</Text>
-                  </Pressable>
+          {confirmLeave && (
+            <View style={styles.overlay}>
+              <Pop from={0.9} style={styles.dialog}>
+                <View accessibilityRole="alert" style={styles.dialogBody}>
+                  <Text style={styles.dialogTitle}>{pt.leaveQuestion}</Text>
+                  <View style={styles.dialogButtons}>
+                    <Pressable
+                      style={[styles.button, leatherButton]}
+                      onPress={() => setConfirmLeave(false)}
+                      accessibilityRole="button"
+                    >
+                      <Text style={styles.buttonQuietText}>{pt.stay}</Text>
+                    </Pressable>
+                    <Pressable
+                      style={[styles.button, styles.buttonDanger]}
+                      onPress={onLeave}
+                      accessibilityRole="button"
+                    >
+                      <Text style={styles.buttonText}>{pt.leaveYes}</Text>
+                    </Pressable>
+                  </View>
                 </View>
-              </View>
-            </Pop>
-          </View>
-        )}
-      </View>
+              </Pop>
+              <FreshCover />
+            </View>
+          )}
+        </View>
+      </TextLimit>
     </DealingContext.Provider>
   );
 }
@@ -1686,8 +1697,8 @@ const styles = StyleSheet.create({
   buttonSmall: { paddingHorizontal: 12, paddingVertical: 7 },
   playButtonBox: { position: 'absolute', right: 6, bottom: 10 },
   playButton: { paddingHorizontal: 22 },
-  buttonText: { color: '#FFFFFF', fontWeight: '800', fontSize: 15 },
-  buttonDarkText: { color: '#2A1E05', fontWeight: '800', fontSize: 14, letterSpacing: 0.3 },
+  buttonText: { color: '#FFFFFF', fontWeight: '800', fontSize: 15, textAlign: 'center' },
+  buttonDarkText: { color: '#2A1E05', fontWeight: '800', fontSize: 14, letterSpacing: 0.3, textAlign: 'center' },
   buttonQuietText: { color: ink.ivory, fontWeight: '700', fontSize: 15 },
   buttonDanger: {
     backgroundColor: '#9E2A20',

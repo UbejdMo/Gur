@@ -1,5 +1,6 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { StyleProp, TextStyle } from 'react-native';
+import { Text } from '@/components/Text';
 
 /**
  * Who a column of the score belongs to: partners each on a line of their own, and a name with no room for all of it

@@ -1,6 +1,7 @@
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/Text';
 import { colors } from '@/theme';
-import { Framed, pictureOf, useLoadable } from './Look';
+import { Framed, firstLetter, pictureOf, useLoadable } from './Look';
 
 type Props = {
   name: string;
@@ -16,8 +17,8 @@ type Props = {
 };
 
 /**
- * A player's picture. Without one, or when it cannot be loaded (a picture Google no longer
- * serves, a blocked address), the first letter of their name instead.
+ * A player's picture. Without one, until it has come, or when it cannot be loaded (`useLoadable`),
+ * the first letter of their name instead.
  */
 export function Avatar({ name, url, size = 40, color = colors.selected, testID, avatar, frame }: Props) {
   if (avatar || frame) {
@@ -48,7 +49,7 @@ function PlainAvatar({ name, url, size = 40, color = colors.selected, testID, av
   }
   return (
     <View style={[box, styles.blank, { backgroundColor: color }]}>
-      <Text style={[styles.initial, { fontSize: size * 0.44 }]}>{name.slice(0, 1).toUpperCase()}</Text>
+      <Text style={[styles.initial, { fontSize: size * 0.44 }]}>{firstLetter(name)}</Text>
     </View>
   );
 }

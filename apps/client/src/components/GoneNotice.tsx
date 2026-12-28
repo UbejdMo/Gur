@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet } from 'react-native';
+import { Text } from '@/components/Text';
 import { colors, leatherPanel } from '@/theme';
 
 /** Either game's connection, as far as the reason a player is no longer at their table goes. */

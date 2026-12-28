@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Text, TextInput } from '@/components/Text';
 import { useAccount } from '@/account';
 import { online } from '@/online/connection';
+import { useBusy } from '@/hooks/useBusy';
 import { useHeldSeat } from '@/online/heldSeat';
-import { useSlow } from '@/online/useSlow';
+import { useWaiting } from '@/online/waiting';
 import { brassButton, colors, leatherButton, leatherPanel, room, serif } from '@/theme';
 import { useT } from '@/i18n';
 
@@ -27,27 +29,25 @@ export default function Friends() {
   const name = profile?.username ?? typed;
   const [code, setCode] = useState(() => (params.code ?? '').toUpperCase());
   const [step, setStep] = useState<'choose' | 'join'>(() => (params.code ? 'join' : 'choose'));
-  const [busy, setBusy] = useState<'create' | 'join' | null>(null);
+  const { busy, run } = useBusy<'create' | 'join'>();
   const [error, setError] = useState<string | null>(null);
   // A lobby from an earlier visit (the page was closed or reloaded): offer the way back in.
   const seat = useHeldSeat(online);
 
-  // The free server sleeps when nobody plays; say so when an answer is taking long.
-  const slow = useSlow(busy !== null);
+  // The free server sleeps when nobody plays: say so when an answer is taking long.
+  const waiting = useWaiting(busy !== null);
   // Gone before the lobby was there: it is not wanted any more, and nobody is taken to it later.
   useEffect(() => () => online.giveUp(), []);
 
-  const go = async (what: 'create' | 'join') => {
-    if (busy) return;
-    if (!name.trim()) return setError(t.common.chooseName);
-    if (what === 'join' && !code.trim()) return setError(t.friendsScreen.typeCode);
-    setError(null);
-    setBusy(what);
-    const answer = what === 'create' ? await online.create(name) : await online.join(code, name);
-    setBusy(null);
-    if (answer.ok) router.replace('/lobby');
-    else setError(answer.error);
-  };
+  const go = (what: 'create' | 'join') =>
+    run(what, async () => {
+      if (!name.trim()) return setError(t.common.chooseName);
+      if (what === 'join' && !code.trim()) return setError(t.friendsScreen.typeCode);
+      setError(null);
+      const answer = what === 'create' ? await online.create(name) : await online.join(code, name);
+      if (answer.ok) router.replace('/lobby');
+      else setError(answer.error);
+    });
 
   return (
     <ScrollView
@@ -56,6 +56,7 @@ export default function Friends() {
       automaticallyAdjustKeyboardInsets
       contentContainerStyle={[
         styles.content,
+        low && styles.contentLow,
         {
           paddingTop: (low ? 8 : 24) + insets.top,
           paddingBottom: (low ? 12 : 24) + insets.bottom,
@@ -64,7 +65,7 @@ export default function Friends() {
         },
       ]}
     >
-      <Text style={styles.title} accessibilityRole="header">
+      <Text style={[styles.title, low && styles.titleLow]} accessibilityRole="header">
         {t.friendsScreen.title}
       </Text>
 
@@ -110,7 +111,7 @@ export default function Friends() {
             onPress={() => void go('create')}
             style={({ pressed }) => [
               styles.choice,
-              low && styles.beside,
+              low && styles.choiceLow,
               busy !== null && styles.dim,
               pressed && styles.pressed,
             ]}
@@ -127,7 +128,12 @@ export default function Friends() {
               setError(null);
               setStep('join');
             }}
-            style={({ pressed }) => [styles.choice, styles.choiceJoin, low && styles.beside, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.choice,
+              styles.choiceJoin,
+              low && styles.choiceLow,
+              pressed && styles.pressed,
+            ]}
           >
             <Text style={styles.choiceTitle}>{t.friendsScreen.join}</Text>
             <Text style={styles.choiceHint}>{t.friendsScreen.joinHint}</Text>
@@ -161,9 +167,9 @@ export default function Friends() {
         </View>
       )}
 
-      {slow && (
-        <Text style={styles.hint} testID="waking">
-          {t.common.waking}
+      {waiting && (
+        <Text style={styles.hint} testID="waiting" accessibilityLiveRegion="polite">
+          {waiting}
         </Text>
       )}
       {error && (
@@ -190,7 +196,9 @@ export default function Friends() {
 const styles = StyleSheet.create({
   screen: { flex: 1, ...room },
   content: { alignItems: 'center', gap: 14 },
+  contentLow: { gap: 10 },
   title: { fontSize: 32, fontWeight: '700', color: colors.accentLight, marginTop: 8, fontFamily: serif },
+  titleLow: { marginTop: 0 },
   card: { width: '100%', maxWidth: 380, borderRadius: 14, padding: 14, gap: 10, ...leatherPanel },
   cardLow: { maxWidth: 620, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 },
   cardTitle: { color: colors.text, fontSize: 17, fontWeight: '800' },
@@ -211,6 +219,7 @@ const styles = StyleSheet.create({
   // (in a browser a text field has a width of its own, unless it may be narrower)
   beside: { flex: 1, minWidth: 0 },
   choice: { borderRadius: 18, paddingVertical: 18, paddingHorizontal: 18, gap: 4, ...brassButton },
+  choiceLow: { flex: 1, minWidth: 0, paddingVertical: 12 },
   choiceJoin: { backgroundColor: colors.meld },
   choiceTitle: { color: colors.cardText, fontSize: 21, fontWeight: '700', fontFamily: serif },
   choiceHint: { color: '#4A3418', fontSize: 13 },

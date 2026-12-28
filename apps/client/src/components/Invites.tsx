@@ -1,14 +1,17 @@
 import { router, usePathname } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Text } from '@/components/Text';
 import { messages, useAccount } from '@/account';
 import { online, pishpirikOnline } from '@/online/connection';
 import type { GameInvite } from '@/online/connection';
 import { pishpirikRefusal } from '@/pishpirik/strings';
 import { Avatar } from './Avatar';
+import { FreshCover, coverScreen } from './FreshCover';
 import { brassButton, colors, leatherButton } from '@/theme';
 import { useT } from '@/i18n';
+import { useBusy } from '@/hooks/useBusy';
 
 type Shown = GameInvite & { until: number; key: number };
 
@@ -33,7 +36,8 @@ export function Invites() {
   const [shown, setShown] = useState<Shown | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [problem, setProblem] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { busy: under, run } = useBusy();
+  const busy = under !== null;
 
   useEffect(() => {
     online.setPresent(status === 'signedIn');
@@ -72,29 +76,25 @@ export function Invites() {
   const left = Math.max(0, Math.ceil((shown.until - now) / 1000));
 
   const pishpirik = shown.game === 'pishpirik';
-  const join = async () => {
-    setBusy(true);
-    let answer = pishpirik
-      ? await pishpirikOnline.join(shown.code, profile.username)
-      : await online.join(shown.code, profile.username);
-    if (!answer.ok && pishpirik) answer = { ok: false, error: pishpirikRefusal(answer.error) };
-    if (answer.ok) {
-      // A table in the other game: the one you were at is left, as joining another lobby leaves yours.
-      if (pishpirik && online.get().lobby) await online.leave();
-      if (!pishpirik && pishpirikOnline.get().lobby) await pishpirikOnline.leave();
-    }
-    setBusy(false);
-    if (!answer.ok) {
-      setProblem(answer.error);
-      return;
-    }
-    setShown(null);
-    const there = pishpirik ? '/pishpirik/lobby' : '/lobby';
-    // Already on that screen (at another table of the same game): it shows the new one by itself.
-    if (here === there) return;
-    if (TABLES.has(here)) router.replace(there);
-    else router.push(there);
-  };
+  const join = () =>
+    run('join', async () => {
+      let answer = pishpirik
+        ? await pishpirikOnline.join(shown.code, profile.username)
+        : await online.join(shown.code, profile.username);
+      if (!answer.ok && pishpirik) answer = { ok: false, error: pishpirikRefusal(answer.error) };
+      if (answer.ok) {
+        // A table in the other game: the one you were at is left, as joining another lobby leaves yours.
+        if (pishpirik && online.get().lobby) await online.leave();
+        if (!pishpirik && pishpirikOnline.get().lobby) await pishpirikOnline.leave();
+      }
+      if (!answer.ok) return setProblem(answer.error);
+      setShown(null);
+      const there = pishpirik ? '/pishpirik/lobby' : '/lobby';
+      // Already on that screen (at another table of the same game): it shows the new one by itself.
+      if (here === there) return;
+      if (TABLES.has(here)) router.replace(there);
+      else router.push(there);
+    });
 
   return (
     <View
@@ -125,7 +125,10 @@ export function Invites() {
         </Pressable>
         <Pressable
           accessibilityRole="button"
-          onPress={() => setShown(null)}
+          onPress={() => {
+            setShown(null);
+            coverScreen();
+          }}
           style={({ pressed }) => [styles.later, pressed && styles.pressed]}
         >
           <Text style={styles.laterText}>{t.invite.notNow}</Text>
@@ -135,6 +138,8 @@ export function Invites() {
       <View style={styles.track}>
         <View style={[styles.bar, { width: `${(100 * Math.max(0, shown.until - now)) / (shown.seconds * 1000)}%` }]} />
       </View>
+      {/* It comes down over a game in play: a tap meant for the game must not join another one. */}
+      <FreshCover key={shown.key} goesByItself />
     </View>
   );
 }

@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '@/components/Text';
 import { friends, messages, useFriends, useMessages } from '@/account';
 import type { Profile } from '@/account/account';
 import type { Person } from '@/account/friends';
 import { Avatar } from './Avatar';
 import { brassButton, colors } from '@/theme';
 import { useT } from '@/i18n';
+import { useBusy } from '@/hooks/useBusy';
+import { CouldNotLoad } from './SignInNote';
 
 type Props = {
   profile: Profile;
@@ -29,27 +32,27 @@ export function FriendsPanel({ profile, onMessage }: Props) {
     void messages.loadBlocked();
   }, []);
   const [who, setWho] = useState('');
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useBusy();
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   /** The friend the player is being asked "really remove?" about. */
   const [removing, setRemoving] = useState<string | null>(null);
   /** The player who sent a request and is being asked "really block?" about. */
   const [blocking, setBlocking] = useState<string | null>(null);
 
-  const add = async () => {
-    setBusy(true);
-    const answer = await friends.add(who);
-    setBusy(false);
-    setMessage({ ok: answer.ok, text: answer.message });
-    if (answer.ok) setWho('');
-  };
-  /** Runs a change on one person and shows what went wrong, if anything. */
-  const act = async (change: Promise<string | null>) => {
-    setRemoving(null);
-    setBlocking(null);
-    const problem = await change;
-    setMessage(problem ? { ok: false, text: problem } : null);
-  };
+  const add = () =>
+    run('add', async () => {
+      const answer = await friends.add(who);
+      setMessage({ ok: answer.ok, text: answer.message });
+      if (answer.ok) setWho('');
+    });
+  /** Does something about one person and shows what went wrong, if anything. */
+  const act = (change: () => Promise<string | null>) =>
+    run('person', async () => {
+      setRemoving(null);
+      setBlocking(null);
+      const problem = await change();
+      setMessage(problem ? { ok: false, text: problem } : null);
+    });
 
   const incoming = people.filter((p) => p.state === 'incoming');
   const mine = people.filter((p) => p.state === 'friend');
@@ -74,8 +77,8 @@ export function FriendsPanel({ profile, onMessage }: Props) {
         <Pressable
           accessibilityRole="button"
           onPress={() => void add()}
-          disabled={busy}
-          style={({ pressed }) => [styles.primary, busy && styles.dim, pressed && styles.pressed]}
+          disabled={busy !== null}
+          style={({ pressed }) => [styles.primary, busy === 'add' && styles.dim, pressed && styles.pressed]}
         >
           <Text style={styles.primaryText}>{t.friends.sendRequest}</Text>
         </Pressable>
@@ -108,7 +111,7 @@ export function FriendsPanel({ profile, onMessage }: Props) {
                     label={t.friends.yesBlock(p.username)}
                     danger
                     onPress={() =>
-                      void act(
+                      void act(() =>
                         messages
                           .block(p.id)
                           .then((problem) => (problem ? problem : friends.refresh().then(() => null))),
@@ -124,10 +127,10 @@ export function FriendsPanel({ profile, onMessage }: Props) {
               </View>
             ) : (
               <PersonRow key={p.id} person={p}>
-                <Small label={t.friends.accept(p.username)} on onPress={() => void act(friends.accept(p.id))}>
+                <Small label={t.friends.accept(p.username)} on onPress={() => void act(() => friends.accept(p.id))}>
                   {t.friends.short.accept}
                 </Small>
-                <Small label={t.friends.decline(p.username)} onPress={() => void act(friends.remove(p.id))}>
+                <Small label={t.friends.decline(p.username)} onPress={() => void act(() => friends.remove(p.id))}>
                   {t.friends.short.decline}
                 </Small>
                 <Small label={t.friends.block(p.username)} quiet onPress={() => setBlocking(p.id)}>
@@ -141,19 +144,20 @@ export function FriendsPanel({ profile, onMessage }: Props) {
 
       <View style={styles.card} testID="friends-list">
         <Text style={styles.label}>{t.friends.yours}</Text>
-        {mine.length === 0 && (
-          <Text style={styles.empty}>
-            {listStatus === 'failed'
-              ? t.friends.couldNotFetch
-              : listStatus === 'ready'
-                ? t.friends.nobody
-                : t.common.oneMoment}
-          </Text>
-        )}
+        {mine.length === 0 &&
+          (listStatus === 'failed' ? (
+            <CouldNotLoad text={t.friends.couldNotFetch} onRetry={() => void friends.refresh()} />
+          ) : (
+            <Text style={styles.empty}>{listStatus === 'ready' ? t.friends.nobody : t.common.oneMoment}</Text>
+          ))}
         {mine.map((p) =>
           removing === p.id ? (
             <PersonRow key={p.id} person={p}>
-              <Small label={t.friends.yesRemove(p.username)} danger onPress={() => void act(friends.remove(p.id))}>
+              <Small
+                label={t.friends.yesRemove(p.username)}
+                danger
+                onPress={() => void act(() => friends.remove(p.id))}
+              >
                 {t.friends.short.remove}
               </Small>
               <Small label={t.friends.keep(p.username)} onPress={() => setRemoving(null)}>
@@ -180,7 +184,7 @@ export function FriendsPanel({ profile, onMessage }: Props) {
           <Text style={styles.label}>{t.friends.waiting}</Text>
           {outgoing.map((p) => (
             <PersonRow key={p.id} person={p}>
-              <Small label={t.friends.takeBack(p.username)} quiet onPress={() => void act(friends.remove(p.id))}>
+              <Small label={t.friends.takeBack(p.username)} quiet onPress={() => void act(() => friends.remove(p.id))}>
                 {t.friends.short.takeBack}
               </Small>
             </PersonRow>
@@ -193,7 +197,7 @@ export function FriendsPanel({ profile, onMessage }: Props) {
           <Text style={styles.label}>{t.friends.blocked}</Text>
           {blocked.map((p) => (
             <PersonRow key={p.id} person={p}>
-              <Small label={t.friends.unblock(p.username)} quiet onPress={() => void act(messages.unblock(p.id))}>
+              <Small label={t.friends.unblock(p.username)} quiet onPress={() => void act(() => messages.unblock(p.id))}>
                 {t.friends.short.unblock}
               </Small>
             </PersonRow>

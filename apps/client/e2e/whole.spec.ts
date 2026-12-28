@@ -183,6 +183,9 @@ function lyingOver(page: Page): Promise<string[]> {
   });
 }
 
+/** The first tile of the middle: when few are left, the indicator lies in the middle of what is left. */
+const PILE = { x: 14, y: 24 };
+
 /** Nothing on the page is cut, on any of the project's screens (a text just sliding in gets a moment to settle). */
 async function expectWhole(
   page: Page,
@@ -220,9 +223,24 @@ function tilesTakenOver(page: Page): Promise<string[]> {
   );
 }
 
-/** Opens the app in a language, chosen as with the switch in the top bar. */
-async function speak(page: Page, language: 'en' | 'sq') {
+/**
+ * How the app is opened: the language, chosen as with the switch in the top bar, and how large the phone's owner
+ * has set its text. The words follow that as far as the screens have room (src/components/Text.tsx), which is what
+ * the last of these looks at, in Albanian, whose words are longer.
+ */
+type Way = { language: 'en' | 'sq'; text: number };
+const LARGER = 1.3;
+const WAYS: readonly Way[] = [
+  { language: 'en', text: 1 },
+  { language: 'sq', text: 1 },
+  { language: 'sq', text: LARGER },
+];
+const named = ({ language, text }: Way) => (text === 1 ? language : `${language}, larger text`);
+const largerText = (page: Page, by: number) =>
+  page.addInitScript((size) => Object.assign(window, { __GUR_TEXT__: size }), by);
+async function openedAs(page: Page, { language, text }: Way) {
   await page.addInitScript((chosen) => localStorage.setItem('gur.language', chosen), language);
+  await largerText(page, text);
 }
 
 /**
@@ -253,6 +271,33 @@ async function hurry(page: Page, until: Locator) {
 // each looks at many screens in many sizes
 test.describe.configure({ timeout: 90_000 });
 
+test('larger text on the phone: the words are larger, the tiles and what is big already are not', async ({ page }) => {
+  const sizes = async () => {
+    await page.goto('/gur');
+    const size = (text: Locator) => text.evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+    const title = await size(page.getByRole('heading', { name: 'Gur' }));
+    const word = await size(page.getByText('Meet other players'));
+    await page.goto('/play?aceHigh=0&seconds=1');
+    const tile = await page.getByTestId('rack-tile').first().boundingBox();
+    const number = await size(
+      page
+        .getByTestId('rack-tile')
+        .first()
+        .getByText(/^\d+$|^★$/)
+        .first(),
+    );
+    return { title, word, tile: tile!.width, number };
+  };
+  await sameDeals(page);
+  const usual = await sizes();
+  await largerText(page, 3); // an iPhone goes that far
+  const larger = await sizes();
+  expect(larger.word / usual.word).toBeCloseTo(LARGER, 2);
+  expect(larger.title).toBe(usual.title);
+  expect(larger.number).toBe(usual.number);
+  expect(larger.tile).toBeCloseTo(usual.tile, 0);
+});
+
 test('every design shows its tiles and cards with whole numbers and letters', async ({ page }) => {
   await page.goto('/shop');
   const sets = page.getByTestId(/^shop-item-set:/);
@@ -272,72 +317,76 @@ test('every design shows its tiles and cards with whole numbers and letters', as
   }
 });
 
-test('signed in: the panels, the missions and the waiting rooms, in both languages', async ({ browser }, info) => {
-  const [ana, ben, cem] = [
-    await signedIn(browser, info.project.use),
-    await signedIn(browser, info.project.use),
-    await signedIn(browser, info.project.use),
-  ];
-  // she has a friend who wrote to her, and somebody with a name as long as they come who asks to be one
-  await becomeFriends(ana, ben);
-  await ben.page.getByRole('button', { name: 'Friends', exact: true }).click();
-  await ben.page.getByRole('button', { name: `Message ${ana.name}` }).click();
-  await ben.page.getByLabel(`Message to ${ana.name}`).fill('Up for a game?');
-  await ben.page.getByLabel(`Message to ${ana.name}`).press('Enter');
-  await expect(ben.page.getByTestId('mine')).toBeVisible();
-  await cem.page.getByRole('button', { name: 'Your profile' }).click();
-  await cem.page.getByRole('button', { name: 'Change name' }).click();
-  const longName = `Mirdita_${String(Date.now()).slice(-8)}`;
-  await cem.page.getByLabel('New name').fill(longName);
-  await cem.page.getByRole('button', { name: 'Save' }).click();
-  await expect(cem.page.getByTestId('account-name')).toHaveText(longName);
-  await cem.page.getByRole('button', { name: 'Close profile' }).click();
-  await cem.page.getByRole('button', { name: 'Friends', exact: true }).click();
-  await cem.page.getByLabel('Username or ID').fill(ana.id);
-  await cem.page.getByRole('button', { name: 'Send request' }).click();
-  await expect(cem.page.getByTestId('people-message')).toBeVisible();
+for (const text of [1, LARGER])
+  test(`signed in: the panels, the missions and the waiting rooms${text === 1 ? ', in both languages' : ', larger text'}`, async ({
+    browser,
+  }, info) => {
+    const [ana, ben, cem] = [
+      await signedIn(browser, info.project.use),
+      await signedIn(browser, info.project.use),
+      await signedIn(browser, info.project.use),
+    ];
+    // she has a friend who wrote to her, and somebody with a name as long as they come who asks to be one
+    await becomeFriends(ana, ben);
+    await ben.page.getByRole('button', { name: 'Friends', exact: true }).click();
+    await ben.page.getByRole('button', { name: `Message ${ana.name}` }).click();
+    await ben.page.getByLabel(`Message to ${ana.name}`).fill('Up for a game?');
+    await ben.page.getByLabel(`Message to ${ana.name}`).press('Enter');
+    await expect(ben.page.getByTestId('mine')).toBeVisible();
+    await cem.page.getByRole('button', { name: 'Your profile' }).click();
+    await cem.page.getByRole('button', { name: 'Change name' }).click();
+    const longName = `Mirdita_${String(Date.now()).slice(-8)}`;
+    await cem.page.getByLabel('New name').fill(longName);
+    await cem.page.getByRole('button', { name: 'Save' }).click();
+    await expect(cem.page.getByTestId('account-name')).toHaveText(longName);
+    await cem.page.getByRole('button', { name: 'Close profile' }).click();
+    await cem.page.getByRole('button', { name: 'Friends', exact: true }).click();
+    await cem.page.getByLabel('Username or ID').fill(ana.id);
+    await cem.page.getByRole('button', { name: 'Send request' }).click();
+    await expect(cem.page.getByTestId('people-message')).toBeVisible();
 
-  const { page } = ana;
-  for (const language of ['en', 'sq'] as const) {
-    await page.evaluate((chosen) => localStorage.setItem('gur.language', chosen), language);
-    for (const address of [
-      '/',
-      '/pishpirik',
-      '/pishpirik/friends',
-      '/friends',
-      '/missions',
-      '/rankings?game=gur',
-      '/gur',
-    ]) {
-      await page.goto(address);
-      await expect(page.getByRole('button').first()).toBeVisible();
-      await expectWhole(page, `${address}, signed in (${language})`);
-    }
-    for (const panel of [/^(Your profile|Profili yt)$/, /^(Friends|Shokët)/, /^(Messages|Mesazhet)/]) {
-      await page.goto('/gur');
-      await page.getByRole('button', { name: panel }).click();
-      await expect(page.getByTestId('popover-backdrop')).toBeVisible();
-      await expectWhole(page, `${panel} (${language})`);
-    }
-    await page.getByTestId(`chat-${ben.name}`).click();
-    await expect(page.getByTestId('theirs')).toBeVisible();
-    await expectWhole(page, `a conversation (${language})`);
+    const { page } = ana;
+    await largerText(page, text);
+    for (const language of text === 1 ? (['en', 'sq'] as const) : (['sq'] as const)) {
+      await page.evaluate((chosen) => localStorage.setItem('gur.language', chosen), language);
+      for (const address of [
+        '/',
+        '/pishpirik',
+        '/pishpirik/friends',
+        '/friends',
+        '/missions',
+        '/rankings?game=gur',
+        '/gur',
+      ]) {
+        await page.goto(address);
+        await expect(page.getByRole('button').first()).toBeVisible();
+        await expectWhole(page, `${address}, signed in (${language})`);
+      }
+      for (const panel of [/^(Your profile|Profili yt)$/, /^(Friends|Shokët)/, /^(Messages|Mesazhet)/]) {
+        await page.goto('/gur');
+        await page.getByRole('button', { name: panel }).click();
+        await expect(page.getByTestId('popover-backdrop')).toBeVisible();
+        await expectWhole(page, `${panel} (${language})`);
+      }
+      await page.getByTestId(`chat-${ben.name}`).click();
+      await expect(page.getByTestId('theirs')).toBeVisible();
+      await expectWhole(page, `a conversation (${language})`);
 
-    // the waiting rooms: the code, who is there, who can be invited
-    await page.goto('/friends');
-    await page.getByRole('button', { name: /^(Create a lobby|Krijo një dhomë)$/ }).click();
-    await expect(page.getByTestId('lobby-code')).toBeVisible();
-    await expectWhole(page, `Gur's waiting room (${language})`);
-    await page.getByTestId('table-chat-button').click();
-    await expect(page.getByTestId('table-chat')).toBeVisible();
-    await expectWhole(page, `the chat at a table (${language})`);
-    await page.goto('/pishpirik/friends');
-    await page.getByTestId('create-table').click();
-    await expect(page.getByTestId('pp-lobby-code')).toBeVisible();
-    await expectWhole(page, `Pishpirik's waiting room (${language})`);
-  }
-  for (const player of [ana, ben, cem]) await player.page.context().close();
-});
+      // the waiting rooms: the code, who is there, who can be invited
+      await page.goto('/friends');
+      await page.getByRole('button', { name: /^(Create a lobby|Krijo një dhomë)$/ }).click();
+      await expect(page.getByTestId('lobby-code')).toBeVisible();
+      await expectWhole(page, `Gur's waiting room (${language})`);
+      await page.getByTestId('table-chat-button').click();
+      await expect(page.getByTestId('table-chat')).toBeVisible();
+      await expectWhole(page, `the chat at a table (${language})`);
+      await page.goto('/pishpirik/friends');
+      await page.getByTestId('create-table').click();
+      await expect(page.getByTestId('pp-lobby-code')).toBeVisible();
+      await expectWhole(page, `Pishpirik's waiting room (${language})`);
+    }
+    for (const player of [ana, ben, cem]) await player.page.context().close();
+  });
 
 test('looking for players online, in both games and languages', async ({ page }) => {
   // a game server of its own, so nobody from another test sits down here
@@ -419,16 +468,16 @@ test('four players with the longest names, titles and frames, at both tables', a
   for (const page of pages) await page.context().close();
 });
 
-for (const language of ['en', 'sq'] as const) {
-  test(`at Gur's table, also on a tile picked up (${language})`, async ({ page }) => {
-    await speak(page, language);
+for (const way of WAYS) {
+  test(`at Gur's table, also on a tile picked up (${named(way)})`, async ({ page }) => {
+    await openedAs(page, way);
     await sameDeals(page);
     await page.goto('/play?aceHigh=0&seconds=1');
     const status = page.getByTestId('status');
     const yours = status.filter({ hasText: /^(Your turn|Radha jote)/ });
     const throwing = status.filter({ hasText: /^(Drag a tile|Tërhiq|You can close|Mund të mbyllësh)/ });
     await expect(yours.or(throwing)).toBeVisible({ timeout: 20_000 });
-    if (await yours.isVisible()) await page.getByTestId('draw-middle').click();
+    if (await yours.isVisible()) await page.getByTestId('draw-middle').click({ position: PILE });
     const tiles = page.getByTestId('rack-tile');
     await expect(tiles).toHaveCount(15);
     await expect.poll(() => tilesTakenOver(page)).toEqual([]);
@@ -442,8 +491,8 @@ for (const language of ['en', 'sq'] as const) {
     await expectWhole(page, 'your turn again');
   });
 
-  test(`at Pishpirik's table (${language})`, async ({ page }) => {
-    await speak(page, language);
+  test(`at Pishpirik's table (${named(way)})`, async ({ page }) => {
+    await openedAs(page, way);
     await sameDeals(page);
     await page.clock.install();
     await page.goto('/pishpirik/play?mode=teams&seconds=10&timer=0&cut=0');
@@ -461,8 +510,8 @@ for (const language of ['en', 'sq'] as const) {
     await expectWhole(page, 'your turn again');
   });
 
-  test(`the results of a round, in both games (${language})`, async ({ page }) => {
-    await speak(page, language);
+  test(`the results of a round, in both games (${named(way)})`, async ({ page }) => {
+    await openedAs(page, way);
     await sameDeals(page);
     await page.clock.install();
     const results = page.getByTestId('results');
@@ -475,7 +524,7 @@ for (const language of ['en', 'sq'] as const) {
     for (;;) {
       await hurry(page, yours.or(throwing).or(results));
       if (await results.isVisible()) break;
-      if (await yours.isVisible()) await page.getByTestId('draw-middle').click();
+      if (await yours.isVisible()) await page.getByTestId('draw-middle').click({ position: PILE });
       await expect(page.getByTestId('rack-tile')).toHaveCount(15);
       await page.getByTestId('rack-tile').last().click();
       await page.getByRole('button', { name: /^(Discard|Hidh)$/ }).click();
@@ -496,8 +545,8 @@ for (const language of ['en', 'sq'] as const) {
     await expectWhole(page, "Pishpirik's results");
   });
 
-  test(`on the other screens (${language})`, async ({ page }) => {
-    await speak(page, language);
+  test(`on the other screens (${named(way)})`, async ({ page }) => {
+    await openedAs(page, way);
     for (const address of [
       '/',
       '/friends',
@@ -518,15 +567,16 @@ for (const language of ['en', 'sq'] as const) {
       await expectWhole(page, address);
     }
     // two of the ways to play Gur ask for their options over its first screen
-    for (const [way, go] of [
+    for (const [ask, go] of [
       [/^(Play against bots|Luaj kundër kompjuterit)/, /^(Start the game|Fillo lojën)$/],
       [/^(Play online|Luaj online)/, /^(Find players|Gjej lojtarë)$/],
     ] as const) {
       await page.goto('/gur');
-      await page.getByRole('button', { name: way }).click();
+      await page.getByRole('button', { name: ask }).click();
       await expect(page.getByRole('radio').first()).toBeVisible();
-      await expectWhole(page, `the options of ${way}`);
-      await expectAtHand(page, page.getByRole('button', { name: go }), `the options of ${way}`);
+      await expectWhole(page, `the options of ${ask}`);
+      // (with larger text a player may have to scroll for it on the smallest phones)
+      if (way.text === 1) await expectAtHand(page, page.getByRole('button', { name: go }), `the options of ${ask}`);
     }
     await page.goto('/friends');
     await expectAtHand(page, page.getByRole('button', { name: /^(Back|Kthehu)$/ }), '/friends');

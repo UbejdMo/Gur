@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import type { ImageSourcePropType } from 'react-native';
 import type { SeatLook } from '@gur/server/protocol';
+import { Text } from '@/components/Text';
 import { FrameArt, artOf, frameRadius } from '@/cosmetics/designArt';
 import { avatarImages, isAvatarId } from '@/cosmetics/skins';
 import { useT } from '@/i18n';
@@ -22,13 +23,33 @@ export function pictureOf(
   return url ? { uri: url } : null;
 }
 
+/** Pictures that have come once: where they are shown again, they are there at once. */
+const here = new Set<string>();
+
 /**
- * A player's picture by its address, or null when there is none or it turned out not to load (one Google no longer
- * serves, a blocked address): then their initial is shown. Give `onError` to the image.
+ * A player's picture by its address once it has come, or null: while it is on its way (on a slow connection that
+ * takes a while), when there is none, and when it does not load (one Google no longer serves, a blocked address).
+ * Then their initial is shown, never an empty place. Give `onError` to the image.
  */
 export function useLoadable(url: string | null | undefined): { url: string | null; onError: () => void } {
+  const [arrived, setArrived] = useState<string | null>(null);
   const [broken, setBroken] = useState<string | null>(null);
-  return { url: url && url !== broken ? url : null, onError: () => setBroken(url ?? null) };
+  useEffect(() => {
+    if (!url || here.has(url)) return;
+    let wanted = true;
+    void Promise.resolve(Image.prefetch(url)).then(
+      () => {
+        here.add(url);
+        if (wanted) setArrived(url);
+      },
+      () => undefined, // the initial stays; the next place the player is shown in tries again
+    );
+    return () => {
+      wanted = false;
+    };
+  }, [url]);
+  const shown = url && url !== broken && (url === arrived || here.has(url)) ? url : null;
+  return { url: shown, onError: () => setBroken(url ?? null) };
 }
 
 /**
@@ -91,6 +112,9 @@ export function TitleLine({ look, small }: { look: SeatLook | null | undefined; 
   );
 }
 
+/** The first letter of a name, whole: some alphabets' letters are two characters to JavaScript. */
+export const firstLetter = (name: string): string => ([...name][0] ?? '').toUpperCase();
+
 /** A picture with no frame logic: an avatar, a picture or the player's initial. */
 export function Picture({
   avatar,
@@ -119,7 +143,7 @@ export function Picture({
   }
   return (
     <View style={[styles.blank, { width: size, height: size, borderRadius: radius, backgroundColor: color }]}>
-      <Text style={[styles.initial, { fontSize: size * 0.44 }]}>{name.slice(0, 1).toUpperCase()}</Text>
+      <Text style={[styles.initial, { fontSize: size * 0.44 }]}>{firstLetter(name)}</Text>
     </View>
   );
 }

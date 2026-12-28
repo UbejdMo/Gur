@@ -233,11 +233,19 @@ export class Messages {
     const body = raw.trim();
     if (!body) return { ok: false, message: sendProblem('empty') };
     if (body.length > MAX_MESSAGE) return { ok: false, message: sendProblem('too_long') };
+    const before = this.snapshot.threads[to];
     let answer: { status: SendStatus; line: Line | null };
     try {
       answer = await this.backend.send(to, body);
     } catch {
-      return { ok: false, message: strings().common.tryAgain };
+      // The answer got lost, but the message may have arrived: sent again, the friend would have it twice.
+      await this.fetchLatest(to);
+      const now = this.snapshot.threads[to];
+      const newest = before?.lines.at(-1)?.id ?? 0;
+      const arrived = before?.status === 'ready' && now!.lines.some((line) => line.fromMe && line.id > newest);
+      if (!arrived) return { ok: false, message: strings().messages.notSent };
+      this.poke(to);
+      return { ok: true, message: null };
     }
     if (answer.status !== 'sent' || !answer.line)
       return { ok: false, message: sendProblem(answer.status) ?? strings().common.tryAgain };

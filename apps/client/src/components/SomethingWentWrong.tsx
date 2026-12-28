@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/Text';
 import { brassButton, colors, leatherButton, leatherPanel, room, serif } from '@/theme';
 import { useT } from '@/i18n';
 
@@ -56,8 +57,8 @@ const styles = StyleSheet.create({
   body: { color: colors.text, fontSize: 15, lineHeight: 21, textAlign: 'center' },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center' },
   button: { paddingVertical: 11, paddingHorizontal: 22, borderRadius: 22 },
-  brassText: { color: '#2A1A08', fontSize: 16, fontWeight: '800' },
-  leatherText: { color: colors.text, fontSize: 15, fontWeight: '700' },
+  brassText: { color: '#2A1A08', fontSize: 16, fontWeight: '800', textAlign: 'center' },
+  leatherText: { color: colors.text, fontSize: 15, fontWeight: '700', textAlign: 'center' },
   pressed: { opacity: 0.8 },
   report: { color: colors.textMuted, fontSize: 12, textAlign: 'center' },
   error: {

@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MODES, TARGETS, rrezimiAllowed } from '@gur/pishpirik';
+import { Text } from '@/components/Text';
 import { DepthBox } from '@/components/DepthBox';
 import { TopBar } from '@/components/TopBar';
 import { Card } from './Card';

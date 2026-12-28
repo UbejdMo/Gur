@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Text, TextInput, readingMax } from '@/components/Text';
 import { friends, messages, useFriends, useMessages } from '@/account';
 import { MAX_MESSAGE, MAX_NOTE, REPORT_REASONS, sendProblem, when } from '@/account/messages';
 import type { Chat, Line, ReportReason } from '@/account/messages';
@@ -11,6 +12,8 @@ import { ChatIcon } from './icons';
 import { Toggle } from './Toggle';
 import { brassButton, colors } from '@/theme';
 import { useT } from '@/i18n';
+import { useBusy } from '@/hooks/useBusy';
+import { CouldNotLoad } from './SignInNote';
 
 /** Who a conversation is with. */
 export type Other = { id: string; username: string; avatarUrl: string | null; publicId: string };
@@ -76,9 +79,11 @@ function Conversations({ notice, onOpen }: { notice: string | null; onOpen: (oth
       {chats.length === 0 && quiet.length === 0 && (
         <View style={styles.emptyBox}>
           <ChatIcon size={36} color={colors.textMuted} />
-          <Text style={styles.emptyText}>
-            {status === 'failed' ? t.messages.couldNotFetch : status === 'ready' ? t.messages.none : t.common.oneMoment}
-          </Text>
+          {status === 'failed' ? (
+            <CouldNotLoad text={t.messages.couldNotFetch} onRetry={() => void messages.refresh()} />
+          ) : (
+            <Text style={styles.emptyText}>{status === 'ready' ? t.messages.none : t.common.oneMoment}</Text>
+          )}
         </View>
       )}
       {chats.map((chat) => (
@@ -171,7 +176,7 @@ function Conversation({ other, onBack }: { other: Other; onBack: (notice?: strin
   const thread = threads[other.id];
   const [mode, setMode] = useState<Mode>('chat');
   const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useBusy<'send' | 'block'>();
   const [error, setError] = useState<string | null>(null);
   const [reported, setReported] = useState<{ blocked: boolean } | null>(null);
   /** The message whose Unsend and Delete buttons are showing (one at a time). */
@@ -196,29 +201,27 @@ function Conversation({ other, onBack }: { other: Other; onBack: (notice?: strin
   const friend = people.some((p) => p.id === other.id && p.state === 'friend');
   const canWrite = friend || friendsStatus === 'idle' || friendsStatus === 'loading';
 
-  const send = async () => {
-    if (busy) return;
-    setBusy(true);
-    const answer = await messages.send(other.id, text);
-    setBusy(false);
-    setError(answer.message);
-    if (answer.ok) setText('');
-    // Refused because you are not friends any more: the list is out of date, and the box goes.
-    if (answer.message === sendProblem('not_friends')) void friends.refresh();
-  };
+  const send = () =>
+    run('send', async () => {
+      const answer = await messages.send(other.id, text);
+      setError(answer.message);
+      // What was typed meanwhile stays: only the message that went is taken out of the box.
+      if (answer.ok) setText((now) => (now === text ? '' : now));
+      // Refused because you are not friends any more: the list is out of date, and the box goes.
+      if (answer.message === sendProblem('not_friends')) void friends.refresh();
+    });
 
-  const block = async () => {
-    setBusy(true);
-    const problem = await messages.block(other.id);
-    setBusy(false);
-    if (problem) {
-      setError(problem);
-      setMode('chat');
-      return;
-    }
-    void friends.refresh();
-    onBack(t.messages.youBlocked(other.username));
-  };
+  const block = () =>
+    run('block', async () => {
+      const problem = await messages.block(other.id);
+      if (problem) {
+        setError(problem);
+        setMode('chat');
+        return;
+      }
+      void friends.refresh();
+      onBack(t.messages.youBlocked(other.username));
+    });
 
   const lines = thread?.lines ?? [];
   const lastMine = [...lines].reverse().find((l) => l.fromMe);
@@ -326,7 +329,9 @@ function Conversation({ other, onBack }: { other: Other; onBack: (notice?: strin
               </Pressable>
             )}
             {thread?.status === 'loading' && <Text style={styles.emptyText}>{t.common.oneMoment}</Text>}
-            {thread?.status === 'failed' && <Text style={styles.emptyText}>{t.messages.couldNotFetchThese}</Text>}
+            {thread?.status === 'failed' && (
+              <CouldNotLoad text={t.messages.couldNotFetchThese} onRetry={() => void messages.open(other.id)} />
+            )}
             {thread?.status === 'ready' && lines.length === 0 && (
               <Text style={styles.emptyText}>{t.messages.sayHello}</Text>
             )}
@@ -381,8 +386,8 @@ function Conversation({ other, onBack }: { other: Other; onBack: (notice?: strin
                 accessibilityRole="button"
                 accessibilityLabel={t.common.send}
                 onPress={() => void send()}
-                disabled={busy}
-                style={({ pressed }) => [styles.send, busy && styles.dim, pressed && styles.pressed]}
+                disabled={busy !== null}
+                style={({ pressed }) => [styles.send, busy !== null && styles.dim, pressed && styles.pressed]}
               >
                 <Text style={styles.sendText}>{t.common.send}</Text>
               </Pressable>
@@ -416,7 +421,11 @@ function Bubble({ line, seen }: { line: Line; seen: boolean }) {
       testID={line.fromMe ? 'mine' : 'theirs'}
     >
       <View style={[styles.bubble, line.fromMe ? styles.bubbleMine : styles.bubbleTheirs]}>
-        <Text style={[styles.bubbleText, line.fromMe && styles.bubbleTextMine]} selectable={false}>
+        <Text
+          style={[styles.bubbleText, line.fromMe && styles.bubbleTextMine]}
+          maxFontSizeMultiplier={readingMax}
+          selectable={false}
+        >
           {line.body}
         </Text>
       </View>
@@ -441,20 +450,22 @@ function ReportForm({
   const [why, setWhy] = useState<ReportReason | null>(null);
   const [note, setNote] = useState('');
   const [alsoBlock, setAlsoBlock] = useState(true);
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useBusy();
   const [error, setError] = useState<string | null>(null);
+  /** The report went, and only blocking did not: trying again does not report twice. */
+  const [reported, setReported] = useState(false);
 
-  const send = async () => {
-    setBusy(true);
-    let problem = await messages.report(other.id, why, note);
-    if (!problem && alsoBlock) {
-      problem = await messages.block(other.id);
-      void friends.refresh();
-    }
-    setBusy(false);
-    setError(problem);
-    if (!problem) onSent(alsoBlock);
-  };
+  const send = () =>
+    run('report', async () => {
+      let problem = reported ? null : await messages.report(other.id, why, note);
+      if (!problem) setReported(true);
+      if (!problem && alsoBlock) {
+        problem = await messages.block(other.id);
+        void friends.refresh();
+      }
+      setError(problem);
+      if (!problem) onSent(alsoBlock);
+    });
 
   return (
     <View style={styles.card} testID="report-form">
@@ -497,8 +508,8 @@ function ReportForm({
         <Pressable
           accessibilityRole="button"
           onPress={() => void send()}
-          disabled={busy}
-          style={({ pressed }) => [styles.send, busy && styles.dim, pressed && styles.pressed]}
+          disabled={busy !== null}
+          style={({ pressed }) => [styles.send, busy !== null && styles.dim, pressed && styles.pressed]}
         >
           <Text style={styles.sendText}>{t.messages.sendReport}</Text>
         </Pressable>

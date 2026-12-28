@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Platform, Pressable, ScrollView, Share, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, ScrollView, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Ack, LobbySettings, LobbyState } from '@gur/server/protocol';
+import { Text } from '@/components/Text';
 import { Avatar } from './Avatar';
 import { InviteFriends } from './InviteFriends';
 import { TableChat } from './TableChat';
@@ -13,6 +14,7 @@ import { avatarColor } from './PlayerPanel';
 import { Toggle } from './Toggle';
 import { brassButton, colors, leatherButton, leatherPanel, room, serif } from '@/theme';
 import { useT } from '@/i18n';
+import { useBusy } from '@/hooks/useBusy';
 
 type Props = {
   lobby: LobbyState;
@@ -57,6 +59,7 @@ function FriendsLobby({ lobby, onSettings, onStart, onLeave, onInvite, chat, onS
     const answer = await request;
     setError(answer.ok ? null : answer.error);
   };
+  const { busy, run: once } = useBusy();
 
   const share = async () => {
     const message = t.lobby.shareText(lobby.code);
@@ -189,9 +192,13 @@ function FriendsLobby({ lobby, onSettings, onStart, onLeave, onInvite, chat, onS
         <>
           <Pressable
             accessibilityRole="button"
-            accessibilityState={{ disabled: !enough }}
-            onPress={() => enough && void run(onStart())}
-            style={({ pressed }) => [styles.primary, !enough && styles.dim, pressed && styles.pressed]}
+            accessibilityState={{ disabled: !enough, busy: busy !== null }}
+            onPress={() => enough && void once('start', () => run(onStart()))}
+            style={({ pressed }) => [
+              styles.primary,
+              (!enough || busy !== null) && styles.dim,
+              pressed && styles.pressed,
+            ]}
           >
             <Text style={styles.primaryText}>{t.common.startGame}</Text>
           </Pressable>
@@ -231,10 +238,12 @@ function PublicTable({ lobby, onStart, onLeave, chat, onSay, onReport, clockOffs
   // With two or three here, they can start sooner: each asks, and the last one starts it.
   const votes = startVotesAt(lobby);
   const [error, setError] = useState<string | null>(null);
-  const askToStart = async () => {
-    const answer = await onStart();
-    setError(answer.ok ? null : answer.error);
-  };
+  const { run } = useBusy();
+  const askToStart = () =>
+    run('start', async () => {
+      const answer = await onStart();
+      setError(answer.ok ? null : answer.error);
+    });
 
   return (
     <ScrollView

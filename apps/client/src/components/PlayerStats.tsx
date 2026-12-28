@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { SeatLook } from '@gur/server/protocol';
+import { Text } from '@/components/Text';
 import { friends, shop, useAccount, useFriends, useShop } from '@/account';
 import type { GameStats, PlayerCard } from '@/account/shop';
 import { useT } from '@/i18n';
+import { useBusy } from '@/hooks/useBusy';
 import { brassButton, colors, leatherButton, leatherPanel, serif, shadow } from '@/theme';
 import { Avatar } from './Avatar';
+import { FreshCover } from './FreshCover';
 import { useBackCloses } from '@/hooks/backCloses';
 import { useInsetPadding } from '@/hooks/insets';
 import { TitleLine } from './Look';
@@ -153,7 +156,8 @@ export function Achievements({ game, earned }: { game: StatsGame; earned: readon
 function useFriendship(publicId: string | null, you: boolean) {
   const { status } = useAccount();
   const list = useFriends();
-  const [busy, setBusy] = useState(false);
+  const { busy: under, run } = useBusy();
+  const busy = under !== null;
   const [note, setNote] = useState<{ id: string; text: string; sent: boolean } | null>(null);
   const said = note?.id === publicId ? note : null;
   if (status !== 'signedIn' || !publicId || you) return { state: null, action: null, note: null } as const;
@@ -162,18 +166,16 @@ function useFriendship(publicId: string | null, you: boolean) {
   const known = person !== undefined || list.status === 'ready' || list.status === 'failed';
   const state = person?.state ?? null;
   const action = !known || said?.sent || state === 'friend' || state === 'outgoing' ? null : (state ?? 'add');
-  const act = async () => {
-    if (busy) return;
-    setBusy(true);
-    if (action === 'incoming' && person) {
-      const failed = await friends.accept(person.id);
-      setNote(failed ? { id: publicId, text: failed, sent: false } : null);
-    } else {
-      const answer = await friends.add(publicId);
-      setNote({ id: publicId, text: answer.message, sent: answer.ok });
-    }
-    setBusy(false);
-  };
+  const act = () =>
+    run('ask', async () => {
+      if (action === 'incoming' && person) {
+        const failed = await friends.accept(person.id);
+        setNote(failed ? { id: publicId, text: failed, sent: false } : null);
+      } else {
+        const answer = await friends.add(publicId);
+        setNote({ id: publicId, text: answer.message, sent: answer.ok });
+      }
+    });
   return { state, action, note: said?.text ?? null, busy, act } as const;
 }
 
@@ -295,6 +297,7 @@ export function PlayerCardSheet({
           </Pressable>
         </View>
       </View>
+      <FreshCover />
     </View>
   );
 }

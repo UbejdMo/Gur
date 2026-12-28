@@ -262,7 +262,7 @@ describe("the app's code, for phones", () => {
   it('scrolls what is typed in up over the keyboard, which lies over the screen on an iPhone', () => {
     const scrolls = (f: string) => /automaticallyAdjustKeyboardInsets/.test(readFileSync(f, 'utf8'));
     // a panel's box to type in is in the Popover's scroll view; a screen's is in its own
-    const panels = ['FriendsPanel', 'MessagesPanel', 'OnlineSetup', 'ProfilePanel', 'TableChat'];
+    const panels = ['FriendsPanel', 'GuestPanel', 'MessagesPanel', 'OnlineSetup', 'ProfilePanel', 'TableChat'];
     expect(files.filter((f) => f.endsWith('/components/Popover.tsx')).every(scrolls)).toBe(true);
     const covered = files
       .filter((f) => /<TextInput\b/.test(readFileSync(f, 'utf8')))

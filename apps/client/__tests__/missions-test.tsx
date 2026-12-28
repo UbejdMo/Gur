@@ -91,6 +91,7 @@ function service(start: { streak?: number; waiting?: boolean; missions?: Mission
     },
     buy: async () => 'failed',
     use: async () => false,
+    useSet: async () => false,
     claimDaily: jest.fn(async () => {
       if (!state.waiting) return 0;
       state.waiting = false;

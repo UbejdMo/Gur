@@ -13,7 +13,8 @@
     },
     "orientation": "default",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0E0C0A",
     "ios": {
       "supportsTablet": true
     },

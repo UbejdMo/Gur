@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { Linking, Platform, StyleSheet, Text } from 'react-native';
+import { Linking, Platform, StyleSheet } from 'react-native';
+import { Text } from '@/components/Text';
 import { colors } from '@/theme';
 
 /** Where the web game lives. The phone apps open the plain pages (privacy, terms) from here. */

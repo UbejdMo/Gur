@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Image, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Image, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Text } from '@/components/Text';
 import logo from '../../assets/logo.png';
 import { useAccount } from '@/account';
 import { GameDoor } from '@/components/GameDoor';
@@ -50,9 +51,9 @@ export default function Gurik() {
         },
       ]}
     >
-      <TopBar />
+      <TopBar titleBeside={short} />
 
-      <View style={[styles.hero, short && styles.heroShort]}>
+      <View style={styles.hero}>
         <Image
           source={logo}
           style={[styles.logo, short ? styles.logoShort : narrow && styles.logoNarrow]}
@@ -126,8 +127,7 @@ const styles = StyleSheet.create({
   logo: { width: 96, height: 96, borderRadius: 22 },
   logoNarrow: { width: 72, height: 72, borderRadius: 16 },
   logoShort: { width: 52, height: 52, borderRadius: 12 },
-  name: { gap: 2 },
-  heroShort: { marginTop: -44 },
+  name: { gap: 2, flexShrink: 1 },
   title: {
     fontSize: 72,
     fontWeight: '700',

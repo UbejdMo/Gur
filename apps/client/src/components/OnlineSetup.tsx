@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import type { Ack } from '@gur/server/protocol';
+import { Text, TextInput } from '@/components/Text';
 import type { OnlineChoice, OnlineRounds } from '@/online/onlineSettings';
-import { useSlow } from '@/online/useSlow';
+import { useBusy } from '@/hooks/useBusy';
+import { useWaiting } from '@/online/waiting';
 import { Toggle } from './Toggle';
 import { brassButton, colors, serif } from '@/theme';
 import { useT } from '@/i18n';
@@ -31,12 +33,13 @@ export function OnlineSetup({ username, initialName, initial, onFind, onGone }: 
   const [typed, setTyped] = useState(initialName);
   const [aceHigh, setAceHigh] = useState(initial.aceHigh);
   const [rounds, setRounds] = useState<OnlineRounds>(initial.rounds);
-  const [busy, setBusy] = useState(false);
+  const { busy: under, run } = useBusy();
+  const busy = under !== null;
   const [error, setError] = useState<string | null>(null);
   const name = username ?? typed;
 
-  // The free server sleeps when nobody plays; say so when an answer is taking long.
-  const slow = useSlow(busy);
+  // The free server sleeps when nobody plays: say so when an answer is taking long.
+  const waiting = useWaiting(busy);
 
   const gone = useRef(onGone);
   useLayoutEffect(() => {
@@ -44,15 +47,13 @@ export function OnlineSetup({ username, initialName, initial, onFind, onGone }: 
   });
   useEffect(() => () => gone.current(), []);
 
-  const find = async () => {
-    if (busy) return;
-    if (!name.trim()) return setError(t.common.chooseName);
-    setError(null);
-    setBusy(true);
-    const answer = await onFind(name, { aceHigh, rounds });
-    setBusy(false);
-    if (!answer.ok) setError(answer.error);
-  };
+  const find = () =>
+    run('find', async () => {
+      if (!name.trim()) return setError(t.common.chooseName);
+      setError(null);
+      const answer = await onFind(name, { aceHigh, rounds });
+      if (!answer.ok) setError(answer.error);
+    });
 
   return (
     <View style={[styles.box, low && styles.boxLow]} testID="online-setup">
@@ -117,9 +118,9 @@ export function OnlineSetup({ username, initialName, initial, onFind, onGone }: 
       >
         <Text style={styles.startText}>{busy ? t.onlineSetup.finding : t.onlineSetup.find}</Text>
       </Pressable>
-      {slow && (
-        <Text style={styles.hint} testID="online-waking">
-          {t.common.waking}
+      {waiting && (
+        <Text style={styles.hint} testID="waiting" accessibilityLiveRegion="polite">
+          {waiting}
         </Text>
       )}
       {error && (

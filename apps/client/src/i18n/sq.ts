@@ -36,6 +36,10 @@ export const sq: Strings = {
     aceHighHint: 'Në disa vende 12, 13, 1 llogaritet si radhë. 13-1-2 nuk llogaritet kurrë.',
     startGame: 'Fillo lojën',
     waking: 'Po zgjohet serveri i lojës. Kur askush nuk ka luajtur për një kohë, kjo mund të zgjasë një a dy minuta.',
+    noConnection: 'Nuk ka lidhje. Kontrollo internetin. Lojërat kundër botëve punojnë edhe pa të.',
+    goesOn: 'Nuk ka lidhje. Kontrollo internetin: kjo vazhdon vetë sapo të kthehet.',
+    noInternet: 'Nuk ka internet. Kontrollo Wi-Fi-n ose internetin celular.',
+    accountUnreachable: 'Llogaria jote nuk arrihet për momentin. Kontrollo internetin.',
     oneMoment: 'Një moment…',
     cancel: 'Anulo',
     close: 'Mbyll',
@@ -46,6 +50,7 @@ export const sq: Strings = {
     save: 'Ruaj',
     away: 'Larg',
     tryAgain: 'Nuk funksionoi. Provo përsëri',
+    retry: 'Provo përsëri',
     signInFirst: 'Hyr së pari',
     seconds: sekonda,
   },
@@ -110,8 +115,11 @@ export const sq: Strings = {
     soon: 'Së shpejti',
     soonMoney: 'Blerja me para të vërteta vjen së shpejti. Deri atëherë, dizajnet premium mund t’i shikosh.',
     notEnough: (n) => `Të duhen edhe ${n.toLocaleString('sq')} monedha.`,
+    buyAsk: (price, left) => `Ta blej për ${price}? Pastaj të mbeten ${left}.`,
     bought: (name) => `${name} është e jotja dhe tani në përdorim.`,
+    boughtOnly: (name) => `${name} është e jotja. Shtyp Përdore për ta vënë.`,
     failed: 'Nuk funksionoi. Provo përsëri.',
+    notLoaded: 'Monedhat dhe dizajnet e tua nuk u ngarkuan. Kontrollo internetin.',
     signIn: 'Hyr për të blerë',
     guest:
       'Mund të shikosh. Hyr me Google për të fituar monedha dhe për të blerë dizajne: ruhen me llogarinë tënde, në çdo pajisje.',
@@ -349,7 +357,6 @@ export const sq: Strings = {
     signIn: 'Hyr për të marrë bonusin ditor dhe misionet: monedhat ruhen me llogarinë tënde.',
     loading: 'Duke u ngarkuar…',
     failed: 'Misionet nuk u ngarkuan.',
-    retry: 'Provo përsëri',
   },
 
   rankings: {
@@ -372,7 +379,6 @@ export const sq: Strings = {
     noFriends: 'Shto shokë për t’i krahasuar fitoret e tua me të tyret.',
     loading: 'Duke u ngarkuar…',
     failed: 'Renditja nuk u ngarkua.',
-    retry: 'Provo përsëri',
   },
 
   botsSetup: {
@@ -567,6 +573,15 @@ export const sq: Strings = {
     deleted: 'Llogaria jote u fshi. Mund të vazhdosh të luash si mysafir.',
   },
 
+  guest: {
+    button: (name) => (name ? `Mysafir: ${name}` : 'Mysafir: zgjidh një emër'),
+    title: 'Mysafir',
+    name: 'Emri me të cilin luan',
+    saved: (name) => `U ruajt. Të tjerët do të të shohin si ${name}.`,
+    hint: 'Lojtarët e tjerë e shohin kur luan me shokët ose online. Ruhet në këtë pajisje.',
+    why: 'Me llogari Google, monedhat, dizajnet, shokët dhe mesazhet të ruhen, në çdo pajisje.',
+  },
+
   profile: {
     copyId: 'Kopjo ID-në',
     copy: 'Kopjo',
@@ -584,6 +599,7 @@ export const sq: Strings = {
     nameLong: 'Emri mund të ketë më së shumti 16 shkronja',
     nameChars: 'Përdor vetëm shkronja, shifra dhe _ (pa hapësira)',
     nameTaken: 'Dikush e ka tashmë këtë emër',
+    nameRefused: 'Ky emër nuk lejohet. Zgjidh një tjetër',
     signInNotSetUp: 'Hyrja nuk është rregulluar ende',
     signInFailed: 'Hyrja nuk funksionoi. Provo përsëri',
     nameNotSaved: 'Emri nuk u ruajt. Provo përsëri',
@@ -664,6 +680,7 @@ export const sq: Strings = {
     backToConversation: 'Kthehu te biseda',
     earlier: 'Shfaq mesazhet e mëparshme',
     couldNotFetchThese: 'Mesazhet nuk u ngarkuan. Kontrollo lidhjen.',
+    notSent: 'Nuk u dërgua. Kontrollo lidhjen dhe provo përsëri',
     sayHello: 'Ende pa mesazhe. Përshëndetu!',
     messageTo: (name: string) => `Mesazh për ${name}`,
     placeholder: 'Mesazh',
@@ -854,6 +871,7 @@ export const sq: Strings = {
       'Mund të raportohen vetëm lojtarët që kanë hyrë në llogari. Mund ta heshtësh në vend të kësaj',
     'Only the player who created the lobby can do that': 'Këtë mund ta bëjë vetëm lojtari që krijoi dhomën',
     'Please choose a name': 'Zgjidh një emër',
+    'Please choose another name': 'Zgjidh një emër tjetër',
     'Reporting is not available right now': 'Raportimi nuk është i mundur tani',
     'Sign in to invite your friends': 'Hyr në llogari për të ftuar shokët',
     'Sign in to report a player. You can mute them instead':
@@ -876,6 +894,11 @@ export const sq: Strings = {
     'At a public table, play again at a new table': 'Në një tavolinë publike, luaj sërish në një tavolinë të re',
     'The match is not over yet': 'Ndeshja nuk ka mbaruar ende',
     'Wait until somebody else sits down': 'Prit derisa të ulet edhe dikush tjetër',
+    'Too many codes that fit no lobby. Wait a few minutes and try again':
+      'Shumë kode që nuk i përkasin asnjë dhome. Prit disa minuta dhe provo përsëri',
+    'Too many new tables from your network. Wait a few minutes and try again':
+      'Shumë tavolina të reja nga rrjeti yt. Prit disa minuta dhe provo përsëri',
+    'Too many requests. Wait a moment and try again': 'Shumë kërkesa njëherësh. Prit pak dhe provo përsëri',
     'Type something first': 'Shkruaj diçka së pari',
     'You are already in the lobby': 'Je tashmë në dhomë',
     'You are no longer in that lobby': 'Nuk je më në atë dhomë',

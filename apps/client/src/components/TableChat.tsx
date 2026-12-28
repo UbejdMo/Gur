@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import type { Dispatch, SetStateAction } from 'react';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import type { Ack } from '@gur/server/protocol';
+import { Text, TextInput } from '@/components/Text';
 import { useAccount, useShop } from '@/account';
 import { ChatBackdrop, artOf } from '@/cosmetics/designArt';
 import { ChatBubble } from './SpeechBubble';
@@ -16,6 +18,7 @@ import { Popover } from './Popover';
 import { Toggle } from './Toggle';
 import { brassButton, colors } from '@/theme';
 import { useT } from '@/i18n';
+import { useBusy } from '@/hooks/useBusy';
 
 type Props = {
   /** Gur's lobby or Pishpirik's: the chat only uses its code, its members and your place. */
@@ -25,7 +28,27 @@ type Props = {
   onReport: (chatId: string, why: string, note: string, alsoBlock: boolean) => Promise<Ack>;
   /** Smaller button, for the table on a short screen. */
   small?: boolean;
+  /** The panel's state, kept by whoever moves the button about (`useChatPanel`). */
+  panel?: ChatPanelState;
 };
+
+/** Whether the chat is open, and what is being typed in it. */
+type ChatPanelState = {
+  open: boolean;
+  setOpen: (open: boolean) => void;
+  draft: string;
+  setDraft: Dispatch<SetStateAction<string>>;
+};
+
+/**
+ * Turned on its side, Gur's table puts the chat's button in another place, where it starts anew: the
+ * table keeps this for it, so a message half typed is still there, and the panel still open.
+ */
+export function useChatPanel(): ChatPanelState {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState('');
+  return { open, setOpen, draft, setDraft };
+}
 
 const MAX_LINE = 200;
 
@@ -35,9 +58,10 @@ const MAX_LINE = 200;
  * anything else. Each other player can be muted (for you) or, when both of you signed in,
  * reported.
  */
-export function TableChat({ lobby, chat, onSay, onReport, small }: Props) {
+export function TableChat({ lobby, chat, onSay, onReport, small, panel }: Props) {
   const t = useT();
-  const [open, setOpen] = useState(false);
+  const own = useChatPanel();
+  const { open, setOpen, draft, setDraft } = panel ?? own;
   const { unread } = useTableChat(lobby, chat);
   return (
     <>
@@ -56,13 +80,20 @@ export function TableChat({ lobby, chat, onSay, onReport, small }: Props) {
         )}
       </Pressable>
       <Popover title={t.chat.title} open={open} onClose={() => setOpen(false)} testID="table-chat">
-        <ChatPanel lobby={lobby} chat={chat} onSay={onSay} onReport={onReport} />
+        <ChatPanel lobby={lobby} chat={chat} onSay={onSay} onReport={onReport} text={draft} setText={setDraft} />
       </Popover>
     </>
   );
 }
 
-function ChatPanel({ lobby, chat, onSay, onReport }: Omit<Props, 'small'>) {
+function ChatPanel({
+  lobby,
+  chat,
+  onSay,
+  onReport,
+  text,
+  setText,
+}: Omit<Props, 'small' | 'panel'> & { text: string; setText: ChatPanelState['setDraft'] }) {
   const t = useT();
   const screen = useWindowDimensions();
   // A phone on its side: smaller emojis and no footnote, so the box and Send stay on screen.
@@ -71,9 +102,9 @@ function ChatPanel({ lobby, chat, onSay, onReport }: Omit<Props, 'small'>) {
   const { lines, muted } = useTableChat(lobby, chat);
   const myChat = useShop().loadout.chat;
   const backdrop = artOf(myChat);
-  const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { busy: under, run } = useBusy();
+  const busy = under !== null;
   const [reporting, setReporting] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const list = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -85,14 +116,12 @@ function ChatPanel({ lobby, chat, onSay, onReport }: Omit<Props, 'small'>) {
     tableChatMemory.seenUpTo(lobby.code, newest);
   }, [lobby.code, newest]);
 
-  const say = async (what: string) => {
-    if (busy) return;
-    setBusy(true);
-    const answer = await onSay(what);
-    setBusy(false);
-    setError(answer.ok ? null : answer.error);
-    if (answer.ok && what === text) setText('');
-  };
+  const say = (what: string) =>
+    run('say', async () => {
+      const answer = await onSay(what);
+      setError(answer.ok ? null : answer.error);
+      if (answer.ok) setText((now) => (now === what ? '' : now));
+    });
 
   const others = lobby.members.filter((m, i) => i !== lobby.you && !m.bot);
   const reportee = others.find((m) => m.chatId === reporting);
@@ -273,18 +302,15 @@ function ReportForm({
   const [why, setWhy] = useState<ReportReason | null>(null);
   const [note, setNote] = useState('');
   const [alsoBlock, setAlsoBlock] = useState(true);
-  const [busy, setBusy] = useState(false);
+  const { busy: under, run } = useBusy();
+  const busy = under !== null;
   const [error, setError] = useState<string | null>(null);
 
-  const send = async () => {
-    if (!why) {
-      setError(t.messages.chooseReason);
-      return;
-    }
-    setBusy(true);
-    setError(await onSend(why, note.trim(), alsoBlock));
-    setBusy(false);
-  };
+  const send = () =>
+    run('report', async () => {
+      if (!why) return setError(t.messages.chooseReason);
+      setError(await onSend(why, note.trim(), alsoBlock));
+    });
 
   return (
     <View style={styles.card} testID="chat-report">

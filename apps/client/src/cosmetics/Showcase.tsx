@@ -1,8 +1,9 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { tileId } from '@gur/engine';
 import type { Color } from '@gur/engine';
 import { cardId } from '@gur/pishpirik';
 import type { Suit } from '@gur/pishpirik';
+import { Text } from '@/components/Text';
 import { FeltDress, feltStyle, tableSkinOf } from '@/components/FeltDress';
 import { Framed, Picture } from '@/components/Look';
 import { RackPicture } from '@/components/RackBody';

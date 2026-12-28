@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 import type { ModalProps } from 'react-native';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Text } from '@/components/Text';
+import { FreshCover } from './FreshCover';
 import { CloseIcon } from './icons';
 import { colors, leatherPanel, serif } from '@/theme';
 import { useT } from '@/i18n';
@@ -99,6 +101,7 @@ export function Popover({ title, open, onClose, children, place = 'topRight', te
           {children}
         </ScrollView>
       </View>
+      <FreshCover />
     </Modal>
   );
 }

@@ -52,6 +52,10 @@ jest.mock('socket.io-client', () => ({
   }),
 }));
 
+// Nor do they reach anything else: a question asked over the network stays without an answer, and
+// leaves no timer behind. Tests that need an answer put their own `fetch` in its place.
+globalThis.fetch = (() => new Promise(() => {})) as typeof fetch;
+
 // Sounds and vibration (Pishpirik's table): the tests have no speaker and no motor, so these
 // stand-ins do nothing. Tests that check which sound plays watch `feel` in `src/pishpirik/feel.ts`.
 jest.mock('expo-audio', () => ({

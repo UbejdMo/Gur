@@ -1,5 +1,6 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { PlayerView } from '@gur/pishpirik';
+import { Text } from '@/components/Text';
 import { CARD_RATIO, Card, cardColors } from './Card';
 import { Pop } from './Motion';
 import type { PishpirikStrings } from './strings';

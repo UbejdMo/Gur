@@ -1,4 +1,5 @@
 import { Redirect, router } from 'expo-router';
+import { TextLimit, readingMax } from '@/components/Text';
 import { PISHPIRIK_ENABLED } from '@/pishpirik/config';
 import { PishpirikRulebook } from '@/pishpirik/Rulebook';
 
@@ -6,9 +7,11 @@ import { PishpirikRulebook } from '@/pishpirik/Rulebook';
 export default function PishpirikRules() {
   if (!PISHPIRIK_ENABLED) return <Redirect href="/" />;
   return (
-    <PishpirikRulebook
-      onBack={() => (router.canGoBack() ? router.back() : router.replace('/pishpirik'))}
-      onGuided={() => router.push('/pishpirik/learn')}
-    />
+    <TextLimit max={readingMax}>
+      <PishpirikRulebook
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/pishpirik'))}
+        onGuided={() => router.push('/pishpirik/learn')}
+      />
+    </TextLimit>
   );
 }

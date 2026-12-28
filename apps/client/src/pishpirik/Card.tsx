@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { getCard } from '@gur/pishpirik';
 import type { CardId } from '@gur/pishpirik';
+import { Text } from '@/components/Text';
 import { serif } from './look';
 import { usePT } from './strings';
 import { ThemedBack } from '@/cosmetics/CardBacks';
