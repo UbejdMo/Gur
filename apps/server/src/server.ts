@@ -6,15 +6,18 @@
  * player's rack.
  */
 import { createServer } from 'node:http';
-import type { Server as HttpServer } from 'node:http';
+import type { IncomingMessage, Server as HttpServer } from 'node:http';
 import { Server } from 'socket.io';
 import type { Socket } from 'socket.io';
 import { Lobbies } from './lobbies';
 import type { LobbiesConfig } from './lobbies';
-import { LobbyError, cleanName } from './lobby';
+import { Guard } from './guard';
+import type { Limits } from './guard';
+import { LobbyError } from './lobby';
 import type { Lobby, SignedInPlayer } from './lobby';
+import { guestName } from './names';
 import type { Ack, ClientToServerEvents, ServerToClientEvents } from './protocol';
-import { assertHere, ownSeat } from './seats';
+import { assertHere, lobbyOfSeat, ownSeat } from './seats';
 import { attachPishpirik } from './pishpirik/server';
 import { Invitations, userRoom } from './invites';
 import type { PishpirikServer } from './pishpirik/server';
@@ -27,6 +30,8 @@ interface Seat {
   userId?: string;
   /** When this connection last poked, for the limit on pokes. */
   pokes?: number[];
+  /** The network it comes from (./guard.ts). */
+  network?: string;
 }
 type GameSocket = Socket<ClientToServerEvents, ServerToClientEvents, Record<string, never>, Seat>;
 
@@ -57,8 +62,15 @@ export interface GameServerConfig extends Omit<LobbiesConfig, 'onChange' | 'onRe
   blockPlayer?: (token: string, userId: string) => Promise<void>;
   /** How long an invitation lasts, in milliseconds. */
   inviteMs?: number;
-  /** The clock, for invitations (tests set their own). */
+  /** The clock, for invitations and limits (tests set their own). */
   now?: () => number;
+  /**
+   * The header in which the proxy in front of the server says a player's own address. Only for a
+   * proxy that always writes it itself: anybody can send a header (./guard.ts).
+   */
+  addressHeader?: string;
+  /** What one connection and one address may ask for (./guard.ts has the usual ones). */
+  limits?: Partial<Limits>;
 }
 
 export interface GameServer {
@@ -103,11 +115,20 @@ export function createGameServer(config: GameServerConfig = {}): GameServer {
         : 'Not found\n',
     );
   });
+  const inviteMs = config.inviteMs ?? INVITE_MS;
+  const now = config.now ?? Date.now;
+  const guard = new Guard({ now, limits: config.limits, addressHeader: config.addressHeader });
   const io = new Server<ClientToServerEvents, ServerToClientEvents, Record<string, never>, Seat>(http, {
     cors: { origin: config.corsOrigin ?? '*' },
+    // The only way the app has ever connected; the other one Socket.IO offers would be one more thing to guard.
+    transports: ['websocket'],
     pingInterval: PING_INTERVAL_MS,
     pingTimeout: PING_TIMEOUT_MS,
     maxHttpBufferSize: MAX_MESSAGE_BYTES,
+    allowRequest: (req, decide) => decide(null, guard.admits(guard.from(req.headers, req.socket.remoteAddress))),
+  });
+  io.engine.on('connection', (line: { request: IncomingMessage; on: (event: 'close', done: () => void) => void }) => {
+    line.on('close', guard.count(guard.from(line.request.headers, line.request.socket.remoteAddress)));
   });
 
   /** Sends each player of a lobby their own state. */
@@ -136,13 +157,12 @@ export function createGameServer(config: GameServerConfig = {}): GameServer {
     );
   };
   const lobbies = new Lobbies({ ...config, onChange: send, onReport });
-  const inviteMs = config.inviteMs ?? INVITE_MS;
-  const now = config.now ?? Date.now;
   /** Invitations into a friend's lobby, Gur's or Pishpirik's (./invites.ts). */
   const invitations = new Invitations(io as unknown as Server, { areFriends: config.areFriends, inviteMs, now });
   // Pishpirik lives on its own namespace, `/pishpirik`: nothing above or below changes for Gur.
   const pishpirik = attachPishpirik(io as unknown as Server, {
     ...config,
+    guard,
     invitations,
     takenElsewhere: (code) => {
       try {
@@ -175,12 +195,16 @@ export function createGameServer(config: GameServerConfig = {}): GameServer {
   };
 
   /** Who a request comes from, when it carries a sign-in token. Guests carry none. */
-  const identify = async (token: unknown): Promise<SignedInPlayer | undefined> => {
+  const identify = async (socket: GameSocket, token: unknown): Promise<SignedInPlayer | undefined> => {
     if (token === undefined || token === null || token === '' || !config.verify) return undefined;
+    guard.check(networkOf(socket));
     const player = typeof token === 'string' && token.length < 5000 ? await config.verify(token) : null;
     if (!player) throw new LobbyError('Your sign-in has expired. Please sign in again');
     return player;
   };
+
+  /** The network a connection comes from (it is found out when it connects). */
+  const networkOf = (socket: GameSocket) => socket.data.network ?? '';
 
   /** The lobby and player this connection speaks for. */
   const seatOf = (socket: GameSocket) => {
@@ -232,14 +256,27 @@ export function createGameServer(config: GameServerConfig = {}): GameServer {
     }
   };
 
+  /** The name a guest typed, checked (./names.ts); a signed-in player's comes from their account. */
+  const nameOf = async (socket: GameSocket, player: SignedInPlayer | undefined, typed: unknown) => {
+    if (player) return '';
+    return guestName(typed, (name) => {
+      if (config.starOut) guard.check(networkOf(socket));
+      return clean(name);
+    });
+  };
+
   io.on('connection', (socket: GameSocket) => {
+    socket.data.network = guard.from(socket.handshake.headers, socket.handshake.address);
+    guard.watch(socket);
+
     socket.on('create', (request, reply) =>
       answer(reply, async () => {
-        const player = await identify(request?.token);
+        const player = await identify(socket, request?.token);
+        const name = await nameOf(socket, player, request?.name); // before a lobby is made for them
         assertHere(socket);
-        if (!player) cleanName(request?.name); // before a lobby is made for them
+        guard.table(networkOf(socket));
         const lobby = lobbies.create();
-        const memberId = lobby.join(request?.name, player, request?.theme);
+        const memberId = lobby.join(name, player, request?.theme);
         try {
           if (request?.settings) lobby.setSettings(memberId, request.settings);
         } catch (e) {
@@ -255,16 +292,17 @@ export function createGameServer(config: GameServerConfig = {}): GameServer {
 
     socket.on('join', (request, reply) =>
       answer(reply, async () => {
-        lobbies.find(request?.code);
-        const player = await identify(request?.token);
-        // Checking the sign-in took a moment: look the lobby up again, it may be gone.
+        const asked = guard.byCode(networkOf(socket), () => lobbies.find(request?.code));
+        const player = await identify(socket, request?.token);
+        const name = ownSeat(socket, asked) ? '' : await nameOf(socket, player, request?.name);
+        // Those checks took a moment: look the lobby up again, it may be gone.
         const lobby = lobbies.find(request?.code);
         assertHere(socket);
         // Someone already in this lobby takes their own seat again: a signed-in player (they opened
         // the game on another device, or lost their key to the lobby), or a guest who typed the code
         // of the lobby they are in.
         const seat = player ? lobby.seatOfAccount(player.userId) : ownSeat(socket, lobby);
-        const memberId = seat ?? lobby.join(request?.name, player, request?.theme);
+        const memberId = seat ?? lobby.join(name, player, request?.theme);
         // Only now is the seat they had given up: a lobby that is full, or has started, leaves them in it.
         if (memberId !== socket.data.memberId) release(socket, true);
         if (seat && request?.theme !== undefined) lobby.equip(seat, request.theme);
@@ -280,14 +318,16 @@ export function createGameServer(config: GameServerConfig = {}): GameServer {
         // An older app does not say how many rounds: one, as before.
         const rounds = request?.rounds ?? 1;
         if (rounds !== 1 && rounds !== 3 && rounds !== 5) throw new LobbyError('A match has 1, 3 or 5 rounds');
-        const player = await identify(request?.token);
-        assertHere(socket);
+        const player = await identify(socket, request?.token);
         // A guest's name is checked before they leave the table they were at.
-        if (!player) cleanName(request?.name);
+        const name = await nameOf(socket, player, request?.name);
+        assertHere(socket);
         release(socket, true);
-        const lobby = lobbies.findOpen(aceHigh, player?.userId, rounds) ?? lobbies.create({ aceHigh, rounds });
+        const open = lobbies.findOpen(aceHigh, player?.userId, rounds);
+        if (!open) guard.table(networkOf(socket));
+        const lobby = open ?? lobbies.create({ aceHigh, rounds });
         const seat = player ? lobby.seatOfAccount(player.userId) : null;
-        const memberId = seat ?? lobby.join(request?.name, player, request?.theme);
+        const memberId = seat ?? lobby.join(name, player, request?.theme);
         if (seat && request?.theme !== undefined) lobby.equip(seat, request.theme);
         sit(socket, lobby, memberId);
         return { code: lobby.code, memberId };
@@ -311,10 +351,7 @@ export function createGameServer(config: GameServerConfig = {}): GameServer {
 
     socket.on('rejoin', (request, reply) =>
       answer(reply, () => {
-        const lobby = lobbies.find(request?.code);
-        if (typeof request?.memberId !== 'string' || !lobby.has(request.memberId)) {
-          throw new LobbyError('You are no longer in that lobby');
-        }
+        const lobby = lobbyOfSeat(lobbies, request);
         if (socket.data.memberId !== request.memberId) release(socket, true);
         if (request.theme !== undefined) lobby.equip(request.memberId, request.theme);
         sit(socket, lobby, request.memberId);
@@ -375,7 +412,7 @@ export function createGameServer(config: GameServerConfig = {}): GameServer {
 
     socket.on('hello', (request, reply) =>
       answer(reply, async () => {
-        const player = request?.token ? await identify(request.token) : undefined;
+        const player = request?.token ? await identify(socket, request.token) : undefined;
         if (socket.data.userId) void socket.leave(userRoom(socket.data.userId));
         socket.data.userId = player?.userId;
         if (player) void socket.join(userRoom(player.userId));
@@ -398,7 +435,7 @@ export function createGameServer(config: GameServerConfig = {}): GameServer {
     socket.on('report', (request, reply) =>
       answer(reply, async () => {
         const { lobby } = seatOf(socket);
-        const reporter = await identify(request?.token);
+        const reporter = await identify(socket, request?.token);
         if (!reporter) throw new LobbyError('Sign in to report a player. You can mute them instead');
         const target = lobby.chatAuthor(String(request?.chatId ?? ''));
         if (!target.account)
@@ -431,7 +468,7 @@ export function createGameServer(config: GameServerConfig = {}): GameServer {
         const recent = (socket.data.pokes ?? []).filter((at) => at > time - 60_000);
         if (recent.length >= POKES_PER_MINUTE) return;
         socket.data.pokes = [...recent, time];
-        const player = await identify(request?.token);
+        const player = await identify(socket, request?.token);
         if (!player) throw new LobbyError('Your sign-in has expired. Please sign in again');
         // A poke carries nothing but "look at your conversation with me", and only between friends.
         if (!config.areFriends || !(await config.areFriends(request.token as string, to))) {
@@ -454,7 +491,7 @@ export function createGameServer(config: GameServerConfig = {}): GameServer {
           code: lobby.code,
           userId,
           token: request?.token,
-          identify,
+          identify: (token) => identify(socket, token),
           check: () => lobby.checkInvite(memberId, userId),
         });
       }),
@@ -463,7 +500,10 @@ export function createGameServer(config: GameServerConfig = {}): GameServer {
     socket.on('disconnect', () => release(socket, false));
   });
 
-  const sweeper = setInterval(() => lobbies.sweep(), config.sweepEveryMs ?? 60_000);
+  const sweeper = setInterval(() => {
+    lobbies.sweep();
+    guard.sweep();
+  }, config.sweepEveryMs ?? 60_000);
   sweeper.unref();
 
   return {

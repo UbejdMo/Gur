@@ -32,7 +32,12 @@ const record = SUPABASE_URL && SUPABASE_SECRET_KEY ? supabaseRecorder(SUPABASE_U
 const waitSeconds = Number(process.env.MATCH_WAIT_SECONDS);
 const lobby = waitSeconds > 0 ? { matchWaitMs: waitSeconds * 1000 } : undefined;
 
+// Render puts Cloudflare in front of the server, which always writes the player's own address into this
+// header itself (a player could write anything into the better known X-Forwarded-For). RENDER is set there.
+const addressHeader = process.env.RENDER ? 'cf-connecting-ip' : undefined;
+
 const server = createGameServer({
+  addressHeader,
   corsOrigin: origins?.length ? origins : '*',
   verify,
   areFriends,

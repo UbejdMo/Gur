@@ -30,8 +30,20 @@ const profile = async (id: string) =>
       [id],
     )
   ).rows[0]!;
-const signUp = (id: string, meta: Record<string, string>) =>
-  db.query('insert into auth.users (id, raw_user_meta_data) values ($1, $2)', [id, JSON.stringify(meta)]);
+/** A first sign-in with Google, as Supabase writes it: the account, then its identity. */
+const signUp = async (id: string, meta: Record<string, string>) => {
+  await db.query('insert into auth.users (id, raw_user_meta_data, raw_app_meta_data) values ($1, $2, $3)', [
+    id,
+    JSON.stringify(meta),
+    JSON.stringify({ provider: 'google', providers: ['google'] }),
+  ]);
+  await db.query(`insert into auth.identities (user_id, provider, identity_data) values ($1, 'google', $2)`, [
+    id,
+    JSON.stringify(meta),
+  ]);
+};
+/** Google's account pictures live at such addresses. */
+const picture = (name: string) => `https://lh3.googleusercontent.com/a/${name}=s96-c`;
 
 /** Runs statements as a signed-in player (or as a visitor when `user` is null). */
 async function as(user: string | null, sql: string, params: unknown[] = []) {
@@ -68,18 +80,18 @@ describe('the migrations', () => {
   });
 
   it('makes a profile on first sign-in: name without spaces, eight-digit id, the Google picture', async () => {
-    await signUp(ANA, { name: 'Ana Krasniqi', avatar_url: 'https://example.com/ana.png' });
+    await signUp(ANA, { name: 'Ana Krasniqi', avatar_url: picture('ana') });
     const ana = await profile(ANA);
     expect(ana.username).toBe('AnaKrasniqi');
     expect(ana.public_id).toMatch(/^\d{8}$/);
-    expect(ana.avatar_url).toBe('https://example.com/ana.png');
+    expect(ana.avatar_url).toBe(picture('ana'));
   });
 
   it('never gives two players the same name, whatever the letter case', async () => {
-    await signUp(BEN, { full_name: 'ana krasniqi', picture: 'https://example.com/ben.png' });
+    await signUp(BEN, { full_name: 'ana krasniqi', picture: picture('ben') });
     const ben = await profile(BEN);
     expect(ben.username).toMatch(/^anakrasniqi\d{4}$/);
-    expect(ben.avatar_url).toBe('https://example.com/ben.png');
+    expect(ben.avatar_url).toBe(picture('ben'));
     expect(ben.public_id).not.toBe((await profile(ANA)).public_id);
   });
 
@@ -99,11 +111,27 @@ describe('the migrations', () => {
     }
   });
 
-  it('lets anyone read profiles, signed in or not', async () => {
-    const visitor = await as(null, 'select username from public.profiles where id = $1', [ANA]);
-    expect(visitor.rows).toEqual([{ username: 'AnaKrasniqi' }]);
-    const player = await as(BEN, 'select count(*)::int as n from public.profiles');
-    expect((player.rows[0] as { n: number }).n).toBeGreaterThanOrEqual(2);
+  it('gives nobody the list of players: each reads their own profile, a visitor none', async () => {
+    const player = await as(BEN, 'select id, username from public.profiles');
+    expect(player.rows).toEqual([{ id: BEN, username: (await profile(BEN)).username }]);
+    expect((await as(BEN, 'select 1 from public.profiles where id = $1', [ANA])).rows).toEqual([]);
+    await expect(as(null, 'select username from public.profiles')).rejects.toThrow(/permission denied/);
+    // what others may see of a player is their card, by the id they give out
+    const card = await as(null, 'select public.player_card($1) as card', [(await profile(ANA)).public_id]);
+    expect((card.rows[0] as { card: { username: string } }).card.username).toBe('AnaKrasniqi');
+  });
+
+  it('makes accounts only through Google: a sign-up by email is refused, and leaves nothing behind', async () => {
+    const id = '00000000-0000-0000-0000-0000000000e1';
+    await expect(
+      db.query('insert into auth.users (id, raw_user_meta_data, raw_app_meta_data) values ($1, $2, $3)', [
+        id,
+        JSON.stringify({ name: 'Somebody', avatar_url: 'https://example.com/anything.png' }),
+        JSON.stringify({ provider: 'email', providers: ['email'] }),
+      ]),
+    ).rejects.toThrow(/signing in with Google/);
+    expect((await db.query('select 1 from auth.users where id = $1', [id])).rows).toEqual([]);
+    expect((await db.query('select 1 from public.profiles where id = $1', [id])).rows).toEqual([]);
   });
 
   it('lets a player rename themselves, within the rules', async () => {
@@ -151,48 +179,176 @@ describe('the migrations', () => {
   });
 });
 
+describe('what is open', () => {
+  /** The functions a role may call through the database's API, which offers everything in the public schema. */
+  const callable = async (role: string) =>
+    (
+      await db.query<{ name: string }>(
+        `select p.proname as name from pg_proc p
+         where p.pronamespace = 'public'::regnamespace and p.prorettype <> 'trigger'::regtype
+           and has_function_privilege($1, p.oid, 'execute')
+         order by p.proname`,
+        [role],
+      )
+    ).rows.map((row) => row.name);
+  /** What anybody may ask, signed in or not. */
+  const FOR_ANYONE = ['leaderboard', 'player_card', 'shop_catalogue', 'star_out'];
+  /** What a signed-in player may ask besides; each acts for the player who calls it. */
+  const FOR_PLAYERS = [
+    ...['accept_friend', 'add_friend', 'block_player', 'buy_with_coins', 'claim_daily', 'claim_mission'],
+    ...['claim_practice', 'conversation', 'delete_account', 'hide_conversation', 'hide_message', 'mark_read'],
+    ...['my_blocks', 'my_conversations', 'my_designs', 'my_friends', 'my_missions', 'my_shop', 'remove_friend'],
+    ...['report_player', 'report_table_player', 'send_message', 'set_design', 'unblock_player', 'unsend_message'],
+    ...['use_item', 'use_set'],
+  ];
+
+  it('only these functions can be called from outside: a new one goes on this list on purpose', async () => {
+    expect(await callable('anon')).toEqual(FOR_ANYONE);
+    expect(await callable('authenticated')).toEqual([...FOR_ANYONE, ...FOR_PLAYERS].sort());
+  });
+
+  it('no table can be read or changed from outside, but for your own profile', async () => {
+    const { rows } = await db.query<{ role: string; name: string; may: string }>(
+      `select r.role, c.relname as name, t.may
+       from pg_class c, unnest(array['anon', 'authenticated']) r(role),
+         unnest(array['select', 'insert', 'update', 'delete', 'truncate']) t(may)
+       where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v', 'm', 'p')
+         and has_table_privilege(r.role, c.oid, t.may)
+       order by 1, 2, 3`,
+    );
+    expect(rows).toEqual([{ role: 'authenticated', name: 'profiles', may: 'select' }]);
+    const { rows: open } = await db.query(
+      `select c.relname from pg_class c
+       where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and not c.relrowsecurity`,
+    );
+    expect(open).toEqual([]);
+  });
+
+  it('every function that acts with the owner rights names its schemas, so nobody can slip in their own', async () => {
+    const { rows } = await db.query(
+      `select p.proname from pg_proc p
+       where p.pronamespace = 'public'::regnamespace and p.prosecdef
+         and not coalesce(p.proconfig, '{}') @> array['search_path=""']`,
+    );
+    expect(rows).toEqual([]);
+  });
+});
+
 describe('the picture', () => {
   const PIC = '00000000-0000-0000-0000-0000000000a9';
-  const googleSaysNow = (meta: Record<string, string>) =>
-    db.query('update auth.users set raw_user_meta_data = $2 where id = $1', [PIC, JSON.stringify(meta)]);
+  /** The next sign-in with Google, as Supabase writes it: what Google says, then the account's own copy. */
+  const googleSaysNow = async (meta: Record<string, string>) => {
+    await db.query('update auth.identities set identity_data = $2 where user_id = $1', [PIC, JSON.stringify(meta)]);
+    await db.query('update auth.users set raw_user_meta_data = $2 where id = $1', [PIC, JSON.stringify(meta)]);
+  };
+  /** What a signed-in player can do by themselves: supabase.auth.updateUser({ data }). */
+  const playerSays = (meta: Record<string, string>) =>
+    db.query('update auth.users set raw_user_meta_data = raw_user_meta_data || $2 where id = $1', [
+      PIC,
+      JSON.stringify(meta),
+    ]);
 
   beforeAll(async () => {
-    await signUp(PIC, { name: 'Pia Cela', avatar_url: 'https://lh3.googleusercontent.com/a/first' });
+    await signUp(PIC, { name: 'Pia Cela', avatar_url: picture('first') });
   });
 
   it('is only ever the one from Google: a player cannot put any other picture on their profile', async () => {
-    expect((await profile(PIC)).avatar_url).toBe('https://lh3.googleusercontent.com/a/first');
+    expect((await profile(PIC)).avatar_url).toBe(picture('first'));
     await expect(
       as(PIC, `update public.profiles set avatar_url = 'https://example.com/anything.png' where id = $1`, [PIC]),
     ).rejects.toThrow(/permission denied/);
     await expect(as(PIC, `update public.profiles set avatar_url = null where id = $1`, [PIC])).rejects.toThrow(
       /permission denied/,
     );
+    // nor through what they may write about themselves: not any picture, and not another player's
+    await playerSays({ avatar_url: 'https://example.com/anything.png' });
+    expect((await profile(PIC)).avatar_url).toBe(picture('first'));
+    await playerSays({ avatar_url: picture('somebody-else'), picture: picture('somebody-else') });
+    expect((await profile(PIC)).avatar_url).toBe(picture('first'));
     // their name is still theirs to change
     await as(PIC, `update public.profiles set username = 'PiaC' where id = $1`, [PIC]);
-    expect(await profile(PIC)).toMatchObject({
-      username: 'PiaC',
-      avatar_url: 'https://lh3.googleusercontent.com/a/first',
-    });
+    expect(await profile(PIC)).toMatchObject({ username: 'PiaC', avatar_url: picture('first') });
   });
 
   it('follows the Google account: a new picture there comes with the next sign-in; the name stays', async () => {
-    await googleSaysNow({ name: 'Pia Cela', avatar_url: 'https://lh3.googleusercontent.com/a/second' });
-    expect(await profile(PIC)).toMatchObject({
-      username: 'PiaC',
-      avatar_url: 'https://lh3.googleusercontent.com/a/second',
-    });
-    await googleSaysNow({ name: 'Pia Cela', picture: 'https://lh3.googleusercontent.com/a/third' });
-    expect((await profile(PIC)).avatar_url).toBe('https://lh3.googleusercontent.com/a/third');
+    await googleSaysNow({ name: 'Pia Cela', avatar_url: picture('second') });
+    expect(await profile(PIC)).toMatchObject({ username: 'PiaC', avatar_url: picture('second') });
+    await googleSaysNow({ name: 'Pia Cela', picture: picture('third') });
+    expect((await profile(PIC)).avatar_url).toBe(picture('third'));
     await googleSaysNow({ name: 'Pia Cela' });
     expect((await profile(PIC)).avatar_url).toBeNull();
   });
 
+  it('comes from nowhere but the address of its pictures at Google', async () => {
+    for (const [i, address] of [
+      'https://example.com/lh3.googleusercontent.com/a/x',
+      'https://lh3.googleusercontent.com.example.com/a/x',
+      'https://lh3.googleusercontent.com@example.com/a/x',
+      'http://lh3.googleusercontent.com/a/x',
+      'javascript:alert(1)',
+      `https://lh3.googleusercontent.com/a/${'x'.repeat(500)}`,
+    ].entries()) {
+      const id = `00000000-0000-0000-0000-0000000001${String(i).padStart(2, '0')}`;
+      await signUp(id, { name: `Picture ${i}`, avatar_url: address });
+      expect((await profile(id)).avatar_url).toBeNull();
+    }
+  });
+
+  it('stays while the account has no sign-in with Google to go by yet (the first one, half written)', async () => {
+    const id = '00000000-0000-0000-0000-0000000000f9';
+    const half = { name: 'Half Way', avatar_url: picture('half') };
+    await db.query('insert into auth.users (id, raw_user_meta_data, raw_app_meta_data) values ($1, $2, $3)', [
+      id,
+      JSON.stringify(half),
+      JSON.stringify({ provider: 'google' }),
+    ]);
+    await db.query('update auth.users set raw_user_meta_data = $2 where id = $1', [
+      id,
+      JSON.stringify({ ...half, email_verified: 'true' }),
+    ]);
+    expect((await profile(id)).avatar_url).toBe(picture('half'));
+  });
+
   it('puts the Google picture back where one had been set by hand before', async () => {
-    await googleSaysNow({ name: 'Pia Cela', avatar_url: 'https://lh3.googleusercontent.com/a/fourth' });
+    await googleSaysNow({ name: 'Pia Cela', avatar_url: picture('fourth') });
     await db.query(`update public.profiles set avatar_url = 'https://example.com/by-hand.png' where id = $1`, [PIC]);
     await db.exec(migration);
-    expect((await profile(PIC)).avatar_url).toBe('https://lh3.googleusercontent.com/a/fourth');
+    expect((await profile(PIC)).avatar_url).toBe(picture('fourth'));
+  });
+});
+
+describe('names nobody may take', () => {
+  const NAMED = '00000000-0000-0000-0000-0000000000b9';
+  const rename = (name: string) => as(NAMED, `update public.profiles set username = $2 where id = $1`, [NAMED, name]);
+
+  beforeAll(async () => {
+    await signUp(NAMED, { name: 'Named' });
+    await db.query(`insert into public.blocked_words (word) values ('kot'), ('badword') on conflict do nothing`);
+  });
+
+  it('the game itself and its owners, words from the list, and letters mixed to look like another name', async () => {
+    for (const name of ['Gurik', 'GurikSupport', 'the_gurik_team', 'Admin', 'admin_1', 'Support', 'Bot_2']) {
+      await expect(rename(name)).rejects.toMatchObject({ code: 'GK001' });
+    }
+    for (const name of ['kot', 'KOT_99', 'badword', 'MyBadWord1', 'bad_word']) {
+      await expect(rename(name)).rejects.toMatchObject({ code: 'GK001' });
+    }
+    // "Ana" with a Cyrillic а at the end
+    await expect(rename('An\u0430')).rejects.toMatchObject({ code: 'GK001' });
+    expect((await profile(NAMED)).username).toBe('Named');
+  });
+
+  it('good names that only look a little like those are fine, in any one alphabet', async () => {
+    for (const name of ['Badminton', 'Kotorr', 'Botan', 'Ana', 'Çelë_1', 'Анна', 'Modest', 'Supporter']) {
+      await rename(name);
+      expect((await profile(NAMED)).username).toBe(name);
+    }
+  });
+
+  it('somebody whose Google name is one of them starts with a plain name', async () => {
+    const id = '00000000-0000-0000-0000-0000000000ba';
+    await signUp(id, { name: 'Gurik Support' });
+    expect((await profile(id)).username).toMatch(/^Player(\d{4})?$/);
   });
 });
 
@@ -897,6 +1053,30 @@ describe('the shop, coins, stats and titles', () => {
     for (const table of ['shop_items', 'wallets', 'coin_ledger', 'owned_items', 'loadouts', 'game_stats', 'staff']) {
       await expect(as(RIA, `select * from public.${table}`)).rejects.toThrow(/permission denied/);
     }
+  });
+
+  it('puts a whole set to use in one go: all of it when all of it is yours, else nothing; the avatar stays', async () => {
+    const TIA = '00000000-0000-0000-0000-0000000000c9';
+    await signUp(TIA, { name: 'Tia' });
+    const useSet = async (who: string | null, design: string | null) =>
+      ((await as(who, 'select public.use_set($1) as r', [design])).rows[0] as { r: boolean }).r;
+    await expect(useSet(null, 'emeraldFelt')).rejects.toThrow(/permission denied/);
+    await give(TIA, 16000 + 4000 + 1500);
+    expect(await buy(TIA, 'avatar:jokerSmile')).toBe('ok');
+    expect(await use(TIA, 'avatar', 'jokerSmile')).toBe(true);
+    // one piece of it is not the set
+    expect(await buy(TIA, 'cards:arcticBlue')).toBe('ok');
+    expect(await useSet(TIA, 'arcticBlue')).toBe(false);
+    expect((await shop(TIA)).loadout).toEqual({ avatar: 'jokerSmile' });
+    expect(await buy(TIA, 'set:emeraldFelt')).toBe('ok');
+    expect(await useSet(TIA, 'emeraldFelt')).toBe(true);
+    const pieces = ['cards', 'tiles', 'table', 'rack', 'frame', 'chat'];
+    const worn = (design: string) => ({ avatar: 'jokerSmile', ...Object.fromEntries(pieces.map((p) => [p, design])) });
+    expect((await shop(TIA)).loadout).toEqual(worn('emeraldFelt'));
+    for (const nothing of ['noSuchDesign', '', null]) expect(await useSet(TIA, nothing)).toBe(false);
+    expect((await shop(TIA)).loadout).toEqual(worn('emeraldFelt'));
+    expect(await useSet(TIA, 'classic')).toBe(true);
+    expect((await shop(TIA)).loadout).toEqual(worn('classic'));
   });
 
   it('only the game server pays coins for a game, up to 400 a day, with +50 for the first win of the day', async () => {

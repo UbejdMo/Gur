@@ -145,7 +145,8 @@ describe('Pishpirik on the game server', () => {
   });
 
   it('plays a whole game against bots and goes back to the lobby', async () => {
-    const url = await startServer();
+    // (faster than anybody could: past what one connection may usually ask)
+    const url = await startServer({ limits: { requests: { burst: 10_000, perSecond: 1_000 } } });
     const ana = await connect(url);
     await ask((reply) =>
       ana.socket.emit('create', { name: 'Ana', settings: { fillWithBots: true, mode: 'three', target: 101 } }, reply),

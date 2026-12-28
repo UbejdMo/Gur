@@ -8,8 +8,10 @@
  * Accounts, the bad-word filter and reports work as in Gur, with the same Supabase checks.
  */
 import type { Namespace, Server, Socket } from 'socket.io';
-import { LobbyError, cleanName } from '../lobby';
-import { assertHere, ownSeat } from '../seats';
+import type { Guard } from '../guard';
+import { LobbyError } from '../lobby';
+import { guestName } from '../names';
+import { assertHere, lobbyOfSeat, ownSeat } from '../seats';
 import type { SignedInPlayer } from '../lobby';
 import type { Ack } from '../protocol';
 import { PishpirikLobbies } from './lobbies';
@@ -25,6 +27,8 @@ export const PISHPIRIK_NAMESPACE = '/pishpirik';
 interface Seat {
   code?: string;
   memberId?: string;
+  /** The network it comes from (../guard.ts). */
+  network?: string;
 }
 type PishpirikSocket = Socket<
   PishpirikClientToServerEvents,
@@ -56,6 +60,8 @@ export interface PishpirikServerConfig extends Omit<PishpirikLobbiesConfig, 'onC
   sweepEveryMs?: number;
   /** Gur's server's invitations (../invites.ts): friends reach each other on Gur's namespace. Without it nobody can be invited. */
   invitations?: Invitations;
+  /** Gur's server's guard: one visitor's limits count for both games together. */
+  guard: Guard;
 }
 
 export interface PishpirikServer {
@@ -68,7 +74,8 @@ const room = (memberId: string) => `member:${memberId}`;
 const ACCOUNT_ID = /^[0-9a-f-]{36}$/i;
 
 /** Opens the `/pishpirik` namespace on the game server's Socket.IO server. */
-export function attachPishpirik(server: Server, config: PishpirikServerConfig = {}): PishpirikServer {
+export function attachPishpirik(server: Server, config: PishpirikServerConfig): PishpirikServer {
+  const { guard } = config;
   const io = server.of(PISHPIRIK_NAMESPACE) as unknown as PishpirikNamespace;
 
   /** Sends each player of a lobby their own state. */
@@ -119,12 +126,16 @@ export function attachPishpirik(server: Server, config: PishpirikServerConfig = 
   };
 
   /** Who a request comes from, when it carries a sign-in token. Guests carry none. */
-  const identify = async (token: unknown): Promise<SignedInPlayer | undefined> => {
+  const identify = async (socket: PishpirikSocket, token: unknown): Promise<SignedInPlayer | undefined> => {
     if (token === undefined || token === null || token === '' || !config.verify) return undefined;
+    guard.check(networkOf(socket));
     const player = typeof token === 'string' && token.length < 5000 ? await config.verify(token) : null;
     if (!player) throw new LobbyError('Your sign-in has expired. Please sign in again');
     return player;
   };
+
+  /** The network a connection comes from (it is found out when it connects). */
+  const networkOf = (socket: PishpirikSocket) => socket.data.network ?? '';
 
   /** The lobby and player this connection speaks for. */
   const seatOf = (socket: PishpirikSocket) => {
@@ -176,14 +187,27 @@ export function attachPishpirik(server: Server, config: PishpirikServerConfig = 
     }
   };
 
+  /** The name a guest typed, checked (../names.ts); a signed-in player's comes from their account. */
+  const nameOf = async (socket: PishpirikSocket, player: SignedInPlayer | undefined, typed: unknown) => {
+    if (player) return '';
+    return guestName(typed, (name) => {
+      if (config.starOut) guard.check(networkOf(socket));
+      return clean(name);
+    });
+  };
+
   io.on('connection', (socket: PishpirikSocket) => {
+    socket.data.network = guard.from(socket.handshake.headers, socket.handshake.address);
+    guard.watch(socket);
+
     socket.on('create', (request, reply) =>
       answer(reply, async () => {
-        const player = await identify(request?.token);
+        const player = await identify(socket, request?.token);
+        const name = await nameOf(socket, player, request?.name); // before a lobby is made for them
         assertHere(socket);
-        if (!player) cleanName(request?.name); // before a lobby is made for them
+        guard.table(networkOf(socket));
         const lobby = lobbies.create();
-        const memberId = lobby.join(request?.name, player, request?.theme);
+        const memberId = lobby.join(name, player, request?.theme);
         try {
           if (request?.settings) lobby.setSettings(memberId, request.settings);
         } catch (e) {
@@ -199,14 +223,15 @@ export function attachPishpirik(server: Server, config: PishpirikServerConfig = 
 
     socket.on('join', (request, reply) =>
       answer(reply, async () => {
-        lobbies.find(request?.code);
-        const player = await identify(request?.token);
-        // Checking the sign-in took a moment: look the lobby up again, it may be gone.
+        const asked = guard.byCode(networkOf(socket), () => lobbies.find(request?.code));
+        const player = await identify(socket, request?.token);
+        const name = ownSeat(socket, asked) ? '' : await nameOf(socket, player, request?.name);
+        // Those checks took a moment: look the lobby up again, it may be gone.
         const lobby = lobbies.find(request?.code);
         assertHere(socket);
         // Someone already in this lobby takes their own seat again, as in Gur.
         const seat = player ? lobby.seatOfAccount(player.userId) : ownSeat(socket, lobby);
-        const memberId = seat ?? lobby.join(request?.name, player, request?.theme);
+        const memberId = seat ?? lobby.join(name, player, request?.theme);
         // Only now is the seat they had given up: a lobby that is full, or has started, leaves them in it.
         if (memberId !== socket.data.memberId) release(socket, true);
         if (seat && request?.theme !== undefined) lobby.equip(seat, request.theme);
@@ -217,16 +242,18 @@ export function attachPishpirik(server: Server, config: PishpirikServerConfig = 
 
     socket.on('find', (request, reply) =>
       answer(reply, async () => {
-        const player = await identify(request?.token);
-        assertHere(socket);
+        const player = await identify(socket, request?.token);
         // A guest's name is checked before they leave the table they were at.
-        if (!player) cleanName(request?.name);
+        const name = await nameOf(socket, player, request?.name);
+        assertHere(socket);
         release(socket, true);
         // Without a choice (an app from before there was one), a short game: one round.
         const length: PublicLength = request?.length === 'full' ? 'full' : 'short';
-        const lobby = lobbies.findOpen(length, player?.userId) ?? lobbies.create(true, length);
+        const open = lobbies.findOpen(length, player?.userId);
+        if (!open) guard.table(networkOf(socket));
+        const lobby = open ?? lobbies.create(true, length);
         const seat = player ? lobby.seatOfAccount(player.userId) : null;
-        const memberId = seat ?? lobby.join(request?.name, player, request?.theme);
+        const memberId = seat ?? lobby.join(name, player, request?.theme);
         if (seat && request?.theme !== undefined) lobby.equip(seat, request.theme);
         sit(socket, lobby, memberId);
         return { code: lobby.code, memberId };
@@ -250,10 +277,7 @@ export function attachPishpirik(server: Server, config: PishpirikServerConfig = 
 
     socket.on('rejoin', (request, reply) =>
       answer(reply, () => {
-        const lobby = lobbies.find(request?.code);
-        if (typeof request?.memberId !== 'string' || !lobby.has(request.memberId)) {
-          throw new LobbyError('You are no longer in that lobby');
-        }
+        const lobby = lobbyOfSeat(lobbies, request);
         if (socket.data.memberId !== request.memberId) release(socket, true);
         if (request.theme !== undefined) lobby.equip(request.memberId, request.theme);
         sit(socket, lobby, request.memberId);
@@ -342,7 +366,7 @@ export function attachPishpirik(server: Server, config: PishpirikServerConfig = 
     socket.on('report', (request, reply) =>
       answer(reply, async () => {
         const { lobby } = seatOf(socket);
-        const reporter = await identify(request?.token);
+        const reporter = await identify(socket, request?.token);
         if (!reporter) throw new LobbyError('Sign in to report a player. You can mute them instead');
         const target = lobby.chatAuthor(String(request?.chatId ?? ''));
         if (!target.account)
@@ -378,7 +402,7 @@ export function attachPishpirik(server: Server, config: PishpirikServerConfig = 
           code: lobby.code,
           userId,
           token: request?.token,
-          identify,
+          identify: (token) => identify(socket, token),
           check: () => lobby.checkInvite(memberId, userId),
         });
       }),
