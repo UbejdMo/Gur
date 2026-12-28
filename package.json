@@ -19,6 +19,12 @@
     "dev": "turbo run build --filter=\"./packages/*\" && pnpm --filter @gur/client start",
     "dev:server": "turbo run build --filter=@gur/engine && pnpm --filter @gur/server dev"
   },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@parcel/watcher",
+      "esbuild"
+    ]
+  },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "eslint": "10.17.0",

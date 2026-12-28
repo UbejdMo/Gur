@@ -4,6 +4,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Not a version from yesterday: a package somebody broke into is usually found out within days.
+    # (Security fixes are offered at once all the same.)
+    cooldown:
+      default-days: 7
     groups:
       dev-tools:
         dependency-type: development
@@ -30,3 +34,5 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 7

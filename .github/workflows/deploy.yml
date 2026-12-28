@@ -10,15 +10,17 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# What every job may do: read the code. The one that publishes the site says so itself; the jobs that install
+# packages, and so run other people's code, can publish nothing.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
   cancel-in-progress: false
 
+# Other people's actions are named by the exact commit, which nobody can move, as a tag could be: Dependabot
+# offers the new ones. GitHub's own (actions/...) go by their version.
 jobs:
   database:
     name: Update the database
@@ -28,36 +30,37 @@ jobs:
       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions:
-      contents: read
     # One update at a time, and never cut one off half-way.
     concurrency:
       group: database
       cancel-in-progress: false
     env:
-      # The database's address with its password: a repository secret, see docs/sign-in-setup.md.
-      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-      # Never talk to the database over an unencrypted line.
-      PGSSLMODE: require
+      # Whether the owner has set the SUPABASE_DB_URL secret: the database's address with its password, see
+      # docs/sign-in-setup.md. The address itself is given only to the step that uses it.
+      HAS_DATABASE: ${{ secrets.SUPABASE_DB_URL != '' }}
     steps:
       - name: Nothing to do without the database's address
-        if: env.SUPABASE_DB_URL == ''
+        if: env.HAS_DATABASE != 'true'
         run: echo "::notice::The SUPABASE_DB_URL secret is not set, so the database was left alone. New files in supabase/migrations have to be run by hand."
 
       - uses: actions/checkout@v7
-        if: env.SUPABASE_DB_URL != ''
+        if: env.HAS_DATABASE == 'true'
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
-      - uses: supabase/setup-cli@v3
-        if: env.SUPABASE_DB_URL != ''
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        if: env.HAS_DATABASE == 'true'
         with:
           version: 3.2.0
 
       # Applies the files in supabase/migrations that the database has not seen yet, in the
       # order of their numbers. A file that fails is undone as a whole, and the deploy stops.
       - name: Apply new migrations
-        if: env.SUPABASE_DB_URL != ''
+        if: env.HAS_DATABASE == 'true'
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          # Never talk to the database over an unencrypted line.
+          PGSSLMODE: require
         run: |
           # Keep the password out of the log even if a tool prints it on its own.
           node -e '
@@ -78,7 +81,7 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - uses: actions/setup-node@v7
         with:
@@ -110,8 +113,6 @@ jobs:
     needs: database
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    permissions:
-      contents: read
     # One at a time, so the versions arrive in order.
     concurrency:
       group: expo-go
@@ -135,7 +136,7 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         if: env.HAS_EXPO_TOKEN == 'true'
 
       - uses: actions/setup-node@v7
@@ -154,6 +155,12 @@ jobs:
         if: env.HAS_EXPO_TOKEN == 'true'
         working-directory: .
         run: pnpm exec turbo run build --filter="./packages/*"
+
+      # The tool that publishes, fetched before it is needed: what its packages run as they are installed never
+      # sees the token either.
+      - name: Fetch the Expo tool
+        if: env.HAS_EXPO_TOKEN == 'true'
+        run: pnpm dlx eas-cli@28.5.0 --version
 
       # An update for iPhone and Android, on the branch "main", which Expo Go lists under Gurik
       # for everyone signed in to the Expo organization in "owner" (app.json). The first time, it
@@ -189,6 +196,10 @@ jobs:
     name: Publish to GitHub Pages
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
