@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentRef, ReactNode } from 'react';
-import { Animated, Image, PanResponder, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, Image, PanResponder, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { LayoutChangeEvent, ViewStyle, TextStyle } from 'react-native';
 import { JACK_PISHPIRIK_POINTS, PISHPIRIK_POINTS, seatsOf } from '@gur/pishpirik';

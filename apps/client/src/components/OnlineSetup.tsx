@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Text, TextInput } from '@/components/Text';
 import type { Ack } from '@gur/server/protocol';
 import type { OnlineChoice, OnlineRounds } from '@/online/onlineSettings';
 import { useSlow } from '@/online/useSlow';

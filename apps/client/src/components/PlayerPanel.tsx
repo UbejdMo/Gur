@@ -1,4 +1,5 @@
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/Text';
 import type { SeatLook } from '@gur/server/protocol';
 import { Framed, TitleLine, pictureOf, useLoadable } from './Look';
 import { SpeechBubble } from './SpeechBubble';

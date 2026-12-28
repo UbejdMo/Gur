@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Text, TextInput } from '@/components/Text';
 import type { Ack } from '@gur/server/protocol';
 import { useAccount, useShop } from '@/account';
 import { ChatBackdrop, artOf } from '@/cosmetics/designArt';

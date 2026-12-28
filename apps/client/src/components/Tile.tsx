@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/Text';
 import { getTile } from '@gur/engine';
 import type { TileId } from '@gur/engine';
 import { colors, material, shadow, tileInk } from '@/theme';

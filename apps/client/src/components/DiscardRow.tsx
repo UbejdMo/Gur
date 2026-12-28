@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/components/Text';
 import { isRealJoker } from '@gur/engine';
 import type { Joker, TileId } from '@gur/engine';
 import { DragSource } from './DragSource';

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/Text';
 import { MAX_BOT_SECONDS, MIN_BOT_SECONDS } from '@/game/botSettings';
 import type { BotSettings } from '@/game/botSettings';
 import { Toggle } from './Toggle';

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '@/components/Text';
 import { friends, messages, useFriends, useMessages } from '@/account';
 import type { Profile } from '@/account/account';
 import type { Person } from '@/account/friends';

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Animated, PanResponder, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, PanResponder, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/Text';
 import type { DimensionValue, GestureResponderEvent, LayoutChangeEvent } from 'react-native';
 import { colors } from '@/theme';
 

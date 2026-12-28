@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Text, TextInput } from '@/components/Text';
 import { friends, messages, useFriends, useMessages } from '@/account';
 import { MAX_MESSAGE, MAX_NOTE, REPORT_REASONS, sendProblem, when } from '@/account/messages';
 import type { Chat, Line, ReportReason } from '@/account/messages';

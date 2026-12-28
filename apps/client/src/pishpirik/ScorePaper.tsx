@@ -1,4 +1,5 @@
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/Text';
 import type { RoundScore } from '@gur/pishpirik';
 import { Appear, useCountUp } from './Motion';
 import { SideNames } from './SideNames';

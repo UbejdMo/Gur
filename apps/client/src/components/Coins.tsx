@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Text } from '@/components/Text';
 import { router } from 'expo-router';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useShop } from '@/account';

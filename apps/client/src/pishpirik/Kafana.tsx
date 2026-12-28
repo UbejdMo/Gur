@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useId, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/Text';
 import Svg, { ClipPath, Defs, Ellipse, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { seatsOf } from '@gur/pishpirik';
 import type { PlayerView } from '@gur/pishpirik';

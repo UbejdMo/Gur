@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/Text';
 import type { TileId } from '@gur/engine';
 import { Tile } from './Tile';
 import { colors, material, serif, shadow } from '@/theme';

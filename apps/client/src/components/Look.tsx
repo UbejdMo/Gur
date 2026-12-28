@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/Text';
 import type { ImageSourcePropType } from 'react-native';
 import type { SeatLook } from '@gur/server/protocol';
 import { FrameArt, artOf, frameRadius } from '@/cosmetics/designArt';

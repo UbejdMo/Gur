@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/Text';
 import type { SeatLook } from '@gur/server/protocol';
 import { friends, shop, useAccount, useFriends, useShop } from '@/account';
 import type { GameStats, PlayerCard } from '@/account/shop';

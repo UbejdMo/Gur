@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import type { ComponentRef, ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Text } from '@/components/Text';
 import type { LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tileId, turnSeconds } from '@gur/engine';

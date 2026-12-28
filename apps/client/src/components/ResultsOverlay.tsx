@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Text } from '@/components/Text';
 import type { PlayerView } from '@gur/engine';
 import type { SeatLook } from '@gur/server/protocol';
 import { ThemeContext, isThemeId } from '@/cosmetics/themes';

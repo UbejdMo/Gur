@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Text } from '@/components/Text';
 import { account, friends, useAccount, useFriends, useMessages, useShop } from '@/account';
 import { Avatar } from './Avatar';
 import { FriendsPanel } from './FriendsPanel';

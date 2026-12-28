@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { ModalProps } from 'react-native';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CloseIcon } from './icons';
 import { colors, leatherPanel, serif } from '@/theme';

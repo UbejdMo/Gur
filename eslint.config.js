@@ -36,6 +36,21 @@ export default tseslint.config(
     languageOptions: { globals: globals.jest },
   },
   {
+    files: ['apps/client/src/**/*.tsx'],
+    ignores: ['apps/client/src/components/Text.tsx'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          name: 'react-native',
+          importNames: ['Text', 'TextInput'],
+          message:
+            "Import it from '@/components/Text': that one follows a phone's larger text as far as there is room.",
+        },
+      ],
+    },
+  },
+  {
     files: ['apps/client/e2e/**/*.spec.ts'],
     rules: {
       'no-restricted-imports': [
@@ -49,8 +64,12 @@ export default tseslint.config(
     },
   },
   {
-    files: ['apps/client/e2e/**/*.mjs', 'apps/server/scripts/**/*.mjs'],
+    files: ['apps/client/e2e/**/*.mjs', 'apps/client/scripts/**/*.mjs', 'apps/server/scripts/**/*.mjs'],
     languageOptions: { globals: globals.node },
+  },
+  {
+    files: ['apps/client/public/sw.js'],
+    languageOptions: { globals: globals.serviceworker },
   },
   prettier,
 );
