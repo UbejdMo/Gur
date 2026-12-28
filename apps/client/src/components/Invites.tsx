@@ -8,7 +8,7 @@ import { online, pishpirikOnline } from '@/online/connection';
 import type { GameInvite } from '@/online/connection';
 import { pishpirikRefusal } from '@/pishpirik/strings';
 import { Avatar } from './Avatar';
-import { FreshCover } from './FreshCover';
+import { FreshCover, coverScreen } from './FreshCover';
 import { brassButton, colors, leatherButton } from '@/theme';
 import { useT } from '@/i18n';
 import { useBusy } from '@/hooks/useBusy';
@@ -125,7 +125,10 @@ export function Invites() {
         </Pressable>
         <Pressable
           accessibilityRole="button"
-          onPress={() => setShown(null)}
+          onPress={() => {
+            setShown(null);
+            coverScreen();
+          }}
           style={({ pressed }) => [styles.later, pressed && styles.pressed]}
         >
           <Text style={styles.laterText}>{t.invite.notNow}</Text>
@@ -136,7 +139,7 @@ export function Invites() {
         <View style={[styles.bar, { width: `${(100 * Math.max(0, shown.until - now)) / (shown.seconds * 1000)}%` }]} />
       </View>
       {/* It comes down over a game in play: a tap meant for the game must not join another one. */}
-      <FreshCover key={shown.key} />
+      <FreshCover key={shown.key} goesByItself />
     </View>
   );
 }

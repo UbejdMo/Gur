@@ -56,6 +56,7 @@ export default function Friends() {
       automaticallyAdjustKeyboardInsets
       contentContainerStyle={[
         styles.content,
+        low && styles.contentLow,
         {
           paddingTop: (low ? 8 : 24) + insets.top,
           paddingBottom: (low ? 12 : 24) + insets.bottom,
@@ -64,7 +65,7 @@ export default function Friends() {
         },
       ]}
     >
-      <Text style={styles.title} accessibilityRole="header">
+      <Text style={[styles.title, low && styles.titleLow]} accessibilityRole="header">
         {t.friendsScreen.title}
       </Text>
 
@@ -110,7 +111,7 @@ export default function Friends() {
             onPress={() => void go('create')}
             style={({ pressed }) => [
               styles.choice,
-              low && styles.beside,
+              low && styles.choiceLow,
               busy !== null && styles.dim,
               pressed && styles.pressed,
             ]}
@@ -127,7 +128,12 @@ export default function Friends() {
               setError(null);
               setStep('join');
             }}
-            style={({ pressed }) => [styles.choice, styles.choiceJoin, low && styles.beside, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.choice,
+              styles.choiceJoin,
+              low && styles.choiceLow,
+              pressed && styles.pressed,
+            ]}
           >
             <Text style={styles.choiceTitle}>{t.friendsScreen.join}</Text>
             <Text style={styles.choiceHint}>{t.friendsScreen.joinHint}</Text>
@@ -190,7 +196,9 @@ export default function Friends() {
 const styles = StyleSheet.create({
   screen: { flex: 1, ...room },
   content: { alignItems: 'center', gap: 14 },
+  contentLow: { gap: 10 },
   title: { fontSize: 32, fontWeight: '700', color: colors.accentLight, marginTop: 8, fontFamily: serif },
+  titleLow: { marginTop: 0 },
   card: { width: '100%', maxWidth: 380, borderRadius: 14, padding: 14, gap: 10, ...leatherPanel },
   cardLow: { maxWidth: 620, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 },
   cardTitle: { color: colors.text, fontSize: 17, fontWeight: '800' },
@@ -211,6 +219,7 @@ const styles = StyleSheet.create({
   // (in a browser a text field has a width of its own, unless it may be narrower)
   beside: { flex: 1, minWidth: 0 },
   choice: { borderRadius: 18, paddingVertical: 18, paddingHorizontal: 18, gap: 4, ...brassButton },
+  choiceLow: { flex: 1, minWidth: 0, paddingVertical: 12 },
   choiceJoin: { backgroundColor: colors.meld },
   choiceTitle: { color: colors.cardText, fontSize: 21, fontWeight: '700', fontFamily: serif },
   choiceHint: { color: '#4A3418', fontSize: 13 },

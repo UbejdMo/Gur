@@ -145,8 +145,9 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
     [drawMiddle, takeDiscard, takeIndicator],
   );
 
-  // Beside the rack of a phone held sideways there is less room for words, so there they are shorter.
-  const says = low ? { ...t.table, ...t.table.beside } : t.table;
+  // Beside the rack of a phone held sideways, or of a small tablet, there is less room for words: there they are
+  // shorter.
+  const says = low || (wide && width < 1100) ? { ...t.table, ...t.table.beside } : t.table;
   const status = !playing
     ? says.roundOver
     : !p.yourTurn

@@ -44,7 +44,11 @@ test('on the doors and the ways to play: what opens stays open, and nothing in i
     await page.getByRole('button', { name: way }).dblclick();
     await page.waitForTimeout(500);
     await expect(page.getByRole('button', { name: panel })).toBeVisible();
-    await page.getByRole('button', { name: `Close ${way.toLowerCase()}` }).click();
+    // closed the same way, it is closed, and what was under it is not pressed
+    await page.getByRole('button', { name: `Close ${way.toLowerCase()}` }).dblclick();
+    await page.waitForTimeout(500);
+    await expect(page.getByTestId('popover-backdrop')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/gur$/);
   }
 
   await page.getByRole('button', { name: 'Play against bots' }).click();
@@ -58,6 +62,13 @@ test('on the doors and the ways to play: what opens stays open, and nothing in i
   await page.getByRole('button', { name: 'Leave the game' }).dblclick();
   await page.waitForTimeout(500);
   await expect(page.getByTestId('leave-confirm')).toBeVisible();
+  // "Keep playing" stands over the middle of the table: tapped twice, it is no tile drawn and no tile picked up
+  const tiles = await page.getByTestId('rack-tile').count();
+  await page.getByRole('button', { name: 'Keep playing' }).dblclick();
+  await page.waitForTimeout(500);
+  await expect(page.getByTestId('leave-confirm')).toHaveCount(0);
+  await expect(page.getByTestId('rack-tile')).toHaveCount(tiles);
+  await expect(page.getByTestId('message')).toHaveCount(0);
 });
 
 test('on a table of my own: one lobby, one start, one tile drawn, and no word of complaint', async ({ page }) => {

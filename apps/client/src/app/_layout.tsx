@@ -2,7 +2,7 @@ import { DarkTheme, Stack, ThemeProvider, usePathname } from 'expo-router';
 import type { ErrorBoundaryProps } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { FreshCover } from '@/components/FreshCover';
+import { FreshCover, ScreenCover } from '@/components/FreshCover';
 import { Invites } from '@/components/Invites';
 import { RewardToast } from '@/components/RewardToast';
 import { SomethingWentWrong } from '@/components/SomethingWentWrong';
@@ -42,11 +42,13 @@ export default function RootLayout() {
       <Stack screenOptions={{ headerShown: false, gestureEnabled: false, animation: 'none' }} />
       {/* A screen comes up at once, under a finger that may still be tapping: a double tap on a door
           would press whatever is behind it. */}
-      <FreshCover key={here} />
+      <FreshCover key={here} goesByItself />
       {/* Over every screen: invitations from friends reach you wherever you are. */}
       <Invites />
       {/* What a game just paid you: coins, a new title, achievements. */}
       <RewardToast />
+      {/* And over whatever a panel lay on, when a tap has just closed it. */}
+      <ScreenCover />
       <StatusBar style="light" />
     </ThemeProvider>
   );

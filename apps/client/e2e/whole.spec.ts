@@ -183,6 +183,9 @@ function lyingOver(page: Page): Promise<string[]> {
   });
 }
 
+/** The first tile of the middle: when few are left, the indicator lies in the middle of what is left. */
+const PILE = { x: 14, y: 24 };
+
 /** Nothing on the page is cut, on any of the project's screens (a text just sliding in gets a moment to settle). */
 async function expectWhole(
   page: Page,
@@ -474,7 +477,7 @@ for (const way of WAYS) {
     const yours = status.filter({ hasText: /^(Your turn|Radha jote)/ });
     const throwing = status.filter({ hasText: /^(Drag a tile|Tërhiq|You can close|Mund të mbyllësh)/ });
     await expect(yours.or(throwing)).toBeVisible({ timeout: 20_000 });
-    if (await yours.isVisible()) await page.getByTestId('draw-middle').click();
+    if (await yours.isVisible()) await page.getByTestId('draw-middle').click({ position: PILE });
     const tiles = page.getByTestId('rack-tile');
     await expect(tiles).toHaveCount(15);
     await expect.poll(() => tilesTakenOver(page)).toEqual([]);
@@ -521,7 +524,7 @@ for (const way of WAYS) {
     for (;;) {
       await hurry(page, yours.or(throwing).or(results));
       if (await results.isVisible()) break;
-      if (await yours.isVisible()) await page.getByTestId('draw-middle').click();
+      if (await yours.isVisible()) await page.getByTestId('draw-middle').click({ position: PILE });
       await expect(page.getByTestId('rack-tile')).toHaveCount(15);
       await page.getByTestId('rack-tile').last().click();
       await page.getByRole('button', { name: /^(Discard|Hidh)$/ }).click();

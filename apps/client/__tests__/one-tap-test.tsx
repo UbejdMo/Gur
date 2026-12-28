@@ -1,5 +1,5 @@
 import { act, render, renderHook, screen } from '@testing-library/react-native';
-import { FRESH_MS, FreshCover } from '@/components/FreshCover';
+import { FRESH_MS, FreshCover, ScreenCover } from '@/components/FreshCover';
 import { useBusy } from '@/hooks/useBusy';
 
 // One tap is one tap, however often a finger comes down.
@@ -53,6 +53,38 @@ it('what has just appeared does not mind the finger for a moment', async () => {
     await act(() => jest.advanceTimersByTime(FRESH_MS - 10));
     expect(screen.toJSON()).not.toBeNull();
     await act(() => jest.advanceTimersByTime(10));
+    expect(screen.toJSON()).toBeNull();
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+it('nor does what was under something that a tap has just closed', async () => {
+  jest.useFakeTimers();
+  try {
+    const app = (open: 'panel' | 'invite' | null) => (
+      <>
+        {open === 'panel' && <FreshCover />}
+        {open === 'invite' && <FreshCover goesByItself />}
+        <ScreenCover />
+      </>
+    );
+    const { rerender } = await render(app('panel'));
+    await act(() => jest.advanceTimersByTime(FRESH_MS));
+    expect(screen.toJSON()).toBeNull();
+    // closed: the screen under it is covered, for as long as a double tap takes, each time
+    for (let twice = 0; twice < 2; twice += 1) {
+      await rerender(app(null));
+      expect(screen.toJSON()).not.toBeNull();
+      await act(() => jest.advanceTimersByTime(FRESH_MS));
+      expect(screen.toJSON()).toBeNull();
+      await rerender(app('panel'));
+      await act(() => jest.advanceTimersByTime(FRESH_MS));
+    }
+    // what goes by itself, in the middle of a game, leaves the player's fingers alone
+    await rerender(app('invite'));
+    await act(() => jest.advanceTimersByTime(FRESH_MS));
+    await rerender(app(null));
     expect(screen.toJSON()).toBeNull();
   } finally {
     jest.useRealTimers();

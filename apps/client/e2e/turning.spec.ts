@@ -111,7 +111,8 @@ test('on the results of a round: they stay, and the moment of the close is not s
   for (;;) {
     for (let steps = 0; steps < 200 && !(await next.first().isVisible()); steps += 1) await page.clock.runFor(250);
     if (await results.isVisible()) break;
-    if (await yours.isVisible()) await page.getByTestId('draw-middle').click();
+    // (its first tile: when few are left, the indicator lies in the middle of what is left)
+    if (await yours.isVisible()) await page.getByTestId('draw-middle').click({ position: { x: 14, y: 24 } });
     await expect(page.getByTestId('rack-tile')).toHaveCount(15);
     await page.getByTestId('rack-tile').last().click();
     await page.getByRole('button', { name: 'Discard' }).click();
