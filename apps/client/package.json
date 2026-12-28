@@ -44,7 +44,7 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "test": "jest --ci",
-    "build": "expo export --platform web",
+    "build": "expo export --platform web && node scripts/finish-web.mjs",
     "test:e2e": "playwright test"
   },
   "private": true,
