@@ -17,7 +17,7 @@ This is done once, by whoever owns the game. It takes about 15 minutes and costs
 4. **Clients > Create client**, type **Web application**:
    - **Authorized JavaScript origins**: `https://ubejdmo.github.io`
    - **Authorized redirect URIs**: the Callback URL from step 1
-5. Copy the **Client ID** and **Client secret** into the Google page in Supabase, switch the provider on and save. The secret goes nowhere else: not into the code, not into a chat.
+5. Copy the **Client ID** and **Client secret** into the Google page in Supabase, switch the provider on and save. The secret goes nowhere else: not into the code, not into a chat. On the same list of providers, switch **Email** off: a new project has it on, the game never uses it, and with it anybody could make any number of accounts. (The database refuses them as well, `0014_safer_accounts.sql`; this closes the door in front of it.)
 6. Back in Google, under **Audience**, add yourself and anyone else who will try the game under **Test users**. While the app says "Testing", only they can sign in (up to 100 people).
 7. To open sign-in to everybody, fill in three links under **Branding** and save, then press **Publish app** under **Audience**. Google only allows publishing once they are there:
    - **Application home page**: `https://ubejdmo.github.io/Gur/`
@@ -30,7 +30,9 @@ In Supabase, open **Authentication > URL Configuration**:
 
 - **Site URL**: `https://ubejdmo.github.io/Gur/`
 - **Redirect URLs**: add `https://ubejdmo.github.io/Gur/**`, and `http://localhost:8081/**` for the app running on a developer's computer.
-- For the phone app, add two more: `exp://**` (the app in Expo Go, whose address changes with each version) and `gur://**` (the app from the App Store and Google Play).
+- For the phone app, add two more: `exp://u.expo.dev/**` (the app in Expo Go: its address there changes with each version, but it is always on Expo's own server) and `gur://**` (the app from the App Store and Google Play).
+
+Never a wider one, such as `exp://**` or `https://**`: whoever can name the address a sign-in comes back to can be handed somebody else's. When the game is in the stores and nobody opens it in Expo Go any more, take the `exp://` one out.
 
 The phone app signs in through the phone's own sign-in sheet and comes back to one of those addresses with a one-time code, which only the phone that asked can use (PKCE). Without them in the list, Supabase sends the sheet to the web game instead and the phone app stays signed out.
 
@@ -84,17 +86,17 @@ Every pull request rehearses the update first (`pnpm --filter @gur/server rehear
 
 Players can report each other from a conversation. Reports land in the database, and nobody is told: look at them in the Supabase dashboard under **Table Editor > reports**. Each one has the reason, the player's note, the reported player's name and ID, and a copy of the last 20 messages between the two. When you have dealt with one, tick **handled**. The app stores expect reports to be acted on: check them regularly, and remove accounts that break the rules (**Authentication > Users**, then delete the user; the profile, friends and messages go with it). Reports are deleted after a year.
 
-Words in **Table Editor > blocked_words** are starred out of messages ("idiot" becomes "\*\*\*\*\*"), as whole words, in any letter case. The list starts empty: add a row per word, in lower case, letters and digits only (a phrase of several words is fine).
+Words in **Table Editor > blocked_words** are starred out of messages ("idiot" becomes "\*\*\*\*\*"), as whole words, in any letter case. The list starts empty: add a row per word, in lower case, letters and digits only (a phrase of several words is fine). Names with such a word are refused, for accounts and for guests; a word of five letters or more also inside a longer name.
 
 ## How it fits together
 
 - The app sends the player to Google through Supabase and gets a sign-in token back. The token is kept by the browser, so the player stays signed in.
-- The first sign-in makes the player's profile by itself: the Google name without spaces (four digits are added if it is taken), a random eight-digit ID, the Google picture. The player can change the name; the ID never changes.
+- The first sign-in makes the player's profile by itself: the Google name without spaces (four digits are added if it is taken), a random eight-digit ID, the Google picture. The player can change the name; the ID never changes. Accounts are made only by signing in with Google, the picture is only ever Google's, and names that pass for the game or its owners, mix alphabets, or hold a word from the list below are refused (`0014_safer_accounts.sql`).
 - When a signed-in player opens or joins a lobby, the app sends the token along. The game server asks Supabase whose token it is and reads that player's profile, so a name and picture at the table cannot be made up. A player without a token is a guest under the name they typed.
 - A player can delete their account on the first screen. That removes the sign-in and the profile from Supabase at once; the player's own request to the database does it (`delete_account` in `0002_delete_account.sql`), so no secret key is involved.
 - Friends (`0003_friends.sql`): a player asks another by username or ID, the other accepts or declines. The app calls four functions in the database; the table behind them cannot be read or written directly, so a player only ever sees and changes what is between them and somebody else.
 - Messages (`0004_messages.sql`): only friends can write to each other; a message goes straight into the database through `send_message`, and the app then asks the game server to nudge the friend's open apps (`poke`), which fetch it. Blocking ends the friendship and stops messages and requests both ways; the blocked player is never told.
-- Signing in works in the web game. The Android and iOS apps get it with their store builds.
+- Signing in works in the web game and in the phone app.
 
 ## Trying it without a Supabase project
 
