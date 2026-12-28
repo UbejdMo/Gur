@@ -78,7 +78,7 @@ export function toCard(raw: unknown): PlayerCard | null {
 /**
  * The phone app's own address that a sign-in comes back to: gur://signed-in in the store apps; in
  * Expo Go one under exp:// that changes with each version. Supabase's allowed addresses must cover
- * both (`exp://**` and `gur://**`, docs/sign-in-setup.md).
+ * both (`exp://u.expo.dev/**` and `gur://**`, and nothing wider: docs/sign-in-setup.md).
  */
 export const PHONE_SIGNED_IN_PATH = 'signed-in';
 
@@ -115,6 +115,23 @@ export async function signInOnPhone(client: Pick<SupabaseClient, 'auth'>): Promi
   return refused ? failed : null;
 }
 
+/** A request without an answer after this long has failed: a phone that lost its connection never says so. */
+export const REQUEST_MS = 20_000;
+
+/** `fetch`, given up after REQUEST_MS. */
+export async function fetchInTime(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
+  const giveUp = new AbortController();
+  const timer = setTimeout(() => giveUp.abort(), REQUEST_MS);
+  const stop = () => giveUp.abort();
+  init.signal?.addEventListener('abort', stop);
+  try {
+    return await fetch(input, { ...init, signal: giveUp.signal });
+  } finally {
+    clearTimeout(timer);
+    init.signal?.removeEventListener('abort', stop);
+  }
+}
+
 export function supabaseBackend(
   url: string,
   key: string,
@@ -126,6 +143,7 @@ export function supabaseBackend(
 } {
   const onWeb = Platform.OS === 'web';
   const client = createClient(url, key, {
+    global: { fetch: fetchInTime },
     auth: {
       flowType: 'pkce',
       // On the web Google comes back to the page with a code in its address; a phone app gets it
@@ -197,6 +215,10 @@ export function supabaseBackend(
         const { data, error } = await client.rpc('use_item', { kind, design });
         return !error && data === true;
       },
+      useSet: async (design: string) => {
+        const { data, error } = await client.rpc('use_set', { design });
+        return !error && data === true;
+      },
       claimDaily: async () => {
         const { data, error } = await client.rpc('claim_daily');
         if (error) throw new Error(error.message);
@@ -261,8 +283,10 @@ export function supabaseBackend(
         .select(COLUMNS)
         .single<Row>();
       if (data) return { ok: true, profile: toProfile(data) };
-      // Postgres codes: 23505 = the name is taken (unique), 23514 = it breaks the shape rule (check).
-      return { ok: false, reason: error?.code === '23505' ? 'taken' : error?.code === '23514' ? 'invalid' : 'failed' };
+      // Postgres codes: 23505 = the name is taken (unique), 23514 = it breaks the shape rule (check);
+      // GK001 = our own, a name nobody may have (0014_safer_accounts.sql).
+      const reasons = { '23505': 'taken', '23514': 'invalid', GK001: 'refused' } as const;
+      return { ok: false, reason: reasons[error?.code as keyof typeof reasons] ?? 'failed' };
     },
     deleteAccount: async () => {
       // `delete_account` (supabase/migrations) removes the caller's own account, and nobody else's.

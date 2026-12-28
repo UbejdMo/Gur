@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { PlayerView, TileId } from '@gur/engine';
-import type { GameAction, LobbyState } from '@gur/server/protocol';
+import type { Ack, GameAction, LobbyState } from '@gur/server/protocol';
 import { layoutGroups, sameGroups } from '@/game/rackLayout';
 import type { Side } from '@/game/rackLayout';
 import { pickClosingTile, tableFlags } from '@/game/tableModel';
@@ -76,20 +76,30 @@ export function useOnlineTable(
     latest.current = { groups, selected, flags, view };
   });
 
+  // One move at a time: on a slow connection a player taps again before the first tap has shown, and
+  // the server would refuse the second one ("You have already drawn this turn").
+  const moving = useRef(false);
+
   const actions = useMemo(() => {
     /** Sends a move; the server's refusal, if any, becomes the message on the table. */
-    const send = async (action: GameAction) => {
-      const answer = await connection.act(action);
-      // A move that could not be sent: the banner over the table says the connection is lost.
-      const lost = connection.get().status === 'offline';
-      dispatch({ type: 'message', text: answer.ok || lost ? null : answer.error });
+    const send = async (...moves: [...GameAction[], GameAction]) => {
+      if (moving.current) return;
+      moving.current = true;
+      try {
+        let answer: Ack = { ok: true };
+        for (const move of moves) answer = await connection.act(move);
+        // A move that could not be sent: the banner over the table says the connection is lost.
+        const lost = connection.get().status === 'offline';
+        dispatch({ type: 'message', text: answer.ok || lost ? null : answer.error });
+      } finally {
+        moving.current = false;
+      }
     };
     /** A close is judged on the rack as it lies, so the server is told that first. */
-    const closeWith = async (tile: TileId) => {
-      await connection.act({ type: 'arrange', groups: latest.current.groups });
-      await send({ type: 'close', tile });
-    };
+    const closeWith = (tile: TileId) =>
+      send({ type: 'arrange', groups: latest.current.groups }, { type: 'close', tile });
     const drawTo = (source: 'middle' | 'discard' | 'indicator', at?: Place) => {
+      if (moving.current) return;
       dispatch({ type: 'pending', at: at ?? null });
       void send({ type: 'draw', source });
     };

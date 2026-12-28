@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { Text } from '@/components/Text';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tileId } from '@gur/engine';
+import { Text } from '@/components/Text';
 import { useAccount } from '@/account';
 import { BotsSetup } from '@/components/BotsSetup';
 import { GoneNotice } from '@/components/GoneNotice';
@@ -73,9 +73,9 @@ export default function GurHome() {
         },
       ]}
     >
-      <TopBar onBack={() => router.replace('/')} />
+      <TopBar onBack={() => router.replace('/')} titleBeside={short} />
 
-      <View style={[styles.hero, short && styles.heroShort]}>
+      <View style={styles.hero}>
         <Text style={[styles.title, short && styles.titleShort]} accessibilityRole="header">
           Gur
         </Text>
@@ -188,7 +188,6 @@ const styles = StyleSheet.create({
   content: { flexGrow: 1, alignItems: 'center', gap: 28, width: '100%', maxWidth: 960, alignSelf: 'center' },
   contentShort: { gap: 14 },
   hero: { alignItems: 'center', gap: 4, marginTop: 8 },
-  heroShort: { marginTop: -44 },
   titleShort: { fontSize: 46 },
   title: {
     fontSize: 72,

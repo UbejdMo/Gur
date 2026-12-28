@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { Text } from '@/components/Text';
 import type { PlayerView } from '@gur/engine';
 import type { SeatLook } from '@gur/server/protocol';
+import { Text } from '@/components/Text';
 import { ThemeContext, isThemeId } from '@/cosmetics/themes';
 import { CloseMoment } from './CloseMoment';
+import { FreshCover } from './FreshCover';
 import { useInsetPadding } from '@/hooks/insets';
 import { Tile } from './Tile';
 import { brassButton, colors, leatherButton, leatherPanel, serif } from '@/theme';
@@ -187,6 +188,7 @@ function Results({ view, names, primary, extra, note, menuLabel, onMenu }: Props
           </Pressable>
         </View>
       </View>
+      <FreshCover />
     </View>
   );
 }

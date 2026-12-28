@@ -15,7 +15,7 @@
     <main>
       <a class="back" href="./">&larr; Gurik</a>
       <h1>Privacy policy</h1>
-      <p class="muted">Last updated: 20 December 2026</p>
+      <p class="muted">Last updated: 28 December 2026</p>
 
       <p>
         Gurik is a free app with two games played the way they are in Kosovo: Gur, a tile rummy game, and Pishpirik, a
@@ -39,7 +39,7 @@
       <p><strong>If you play as a guest</strong></p>
       <ul>
         <li>
-          The name you type when you play with friends or online. The other players at your table see it, including
+          The name you choose for playing with friends or online. The other players at your table see it, including
           players you were matched with online. Your browser remembers it so you do not have to type it again.
         </li>
       </ul>
@@ -118,14 +118,23 @@
           Like every website, the companies that host Gurik record technical details of each visit, such as the IP
           address, the kind of browser and the time. I do not use these to find out who you are.
         </li>
+        <li>
+          So that nobody can wear the game server out or try lobby codes until one fits, it counts how many connections,
+          new tables and wrong codes come from one IP address. It does so in its memory only: nothing is written down,
+          and the counts are gone within half an hour.
+        </li>
       </ul>
       <p><strong>On your device</strong></p>
       <ul>
         <li>
           Your browser (or, in the phone app, the app itself) keeps what is needed for the game to work: that you are
-          signed in, the name you typed, your game options, the designs you use (so a table is drawn in them at once),
-          and the key that lets you back into a game after a lost connection. Gurik uses no advertising or analytics
-          cookies.
+          signed in and as whom (your username, player ID and the address of your picture), the name you chose as a
+          guest, your game options, the designs you use (so a table is drawn in them at once), and the key that lets you
+          back into a game after a lost connection. Gurik uses no advertising or analytics cookies.
+        </li>
+        <li>
+          Your browser also keeps a copy of the game itself, its code and its pictures, so that it opens with a bad
+          connection or without one. There is nothing about you in it.
         </li>
       </ul>
 
@@ -150,10 +159,10 @@
         <li>To deliver your messages to your friends.</li>
         <li>To keep usernames unique, and to deal with cheating or abuse.</li>
         <li>
-          To keep messages and the chat at a table decent: words on a list of offensive words are replaced by stars
-          before a message is kept or a line is shown. To do that, each line said at a table is passed through the
-          accounts database (Supabase) once, without being kept there. No person reads your messages or the chat unless
-          a player reports them.
+          To keep names, messages and the chat at a table decent: words on a list of offensive words are replaced by
+          stars before a message is kept or a line is shown, and a name with one is refused. To do that, the name a
+          guest chose and each line said at a table are passed through the accounts database (Supabase) once, without
+          being kept there. No person reads your messages or the chat unless a player reports them.
         </li>
       </ul>
       <p>

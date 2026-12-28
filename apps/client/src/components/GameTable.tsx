@@ -1,14 +1,15 @@
 import { useMemo, useRef, useState } from 'react';
 import type { ComponentRef, ReactNode } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { Text } from '@/components/Text';
 import type { LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tileId, turnSeconds } from '@gur/engine';
 import type { TileId } from '@gur/engine';
+import { Text, TextLimit, tableTextMax } from '@/components/Text';
 import { DepthBox } from './DepthBox';
 import { COACH_LOW } from './Coach';
 import { DiscardRow, SeatBadge } from './DiscardRow';
+import { FreshCover } from './FreshCover';
 import { FullscreenButton } from './FullscreenButton';
 import { CloseIcon } from './icons';
 import { MiddlePile } from './MiddlePile';
@@ -33,7 +34,7 @@ import { useAskBeforeBack } from '@/hooks/askBeforeBack';
 import { vibration } from '@/hooks/vibration';
 import { useTurnBuzz } from '@/hooks/useTurnBuzz';
 import type { TableModel } from '@/game/tableModel';
-import { brassButton, colors, leatherButton, leatherPanel, material, room, serif, shadow, tableTextMax } from '@/theme';
+import { brassButton, colors, leatherButton, leatherPanel, material, room, serif, shadow } from '@/theme';
 import { tileName, translateRefusal, useT } from '@/i18n';
 import { ThemeContext } from '@/cosmetics/themes';
 import { useShop } from '@/account';
@@ -442,7 +443,6 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
         <Text
           style={[styles.log, low && styles.logLow, tight && styles.logTight]}
           numberOfLines={wide ? undefined : 2}
-          maxFontSizeMultiplier={tableTextMax}
           testID="log"
         >
           {p.log}
@@ -450,18 +450,13 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
       )}
       <Text
         style={[styles.status, low && styles.statusLow, tight && styles.statusTight, p.canClose && styles.statusClose]}
-        maxFontSizeMultiplier={tableTextMax}
         testID="status"
         accessibilityLiveRegion="polite"
       >
         {status}
       </Text>
       {p.message && (
-        <Text
-          style={[styles.message, tight && styles.messageTight]}
-          maxFontSizeMultiplier={tableTextMax}
-          testID="message"
-        >
+        <Text style={[styles.message, tight && styles.messageTight]} testID="message">
           {translateRefusal(p.message)}
         </Text>
       )}
@@ -476,9 +471,7 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
         onPress={() => p.canDiscard && p.discard()}
         style={[styles.button, wide && styles.buttonSide, !p.canDiscard && styles.dim]}
       >
-        <Text style={[styles.buttonText, !p.canDiscard && styles.dimText]} maxFontSizeMultiplier={tableTextMax}>
-          {t.table.discard}
-        </Text>
+        <Text style={[styles.buttonText, !p.canDiscard && styles.dimText]}>{t.table.discard}</Text>
       </Pressable>
       {/* Close only appears once the rack shows a closing hand: every tile connected, one to spare. */}
       {p.canClose && (
@@ -487,9 +480,7 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
           onPress={() => p.close()}
           style={[styles.button, wide && styles.buttonSide, styles.closeButton]}
         >
-          <Text style={styles.buttonText} maxFontSizeMultiplier={tableTextMax}>
-            {t.table.close}
-          </Text>
+          <Text style={styles.buttonText}>{t.table.close}</Text>
         </Pressable>
       )}
       <View
@@ -545,113 +536,122 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
   );
 
   return (
-    <View
-      style={[
-        styles.screen,
-        { paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right },
-      ]}
-    >
-      {wide ? (
-        <View style={[styles.wideContent, { padding: pad }, short && styles.wideShort]}>
-          {onTable(felt)}
-          <View style={[styles.rackRow, { gap: sideGap }]}>
-            {/* The side panels are laid over their columns, so the rack alone sets the row's height. */}
-            <View style={styles.rackSide}>
-              <View style={styles.rackSideFill}>
-                {panel(YOU)}
-                {statusPanel}
-                {/* On a low screen the felt has no corner to spare: its buttons are here. */}
-                {short && (
-                  <View style={styles.sideButtons}>
-                    {leaveButton}
-                    {chatButton}
-                    <VibrateButton tight />
-                    <FullscreenButton compact />
-                  </View>
-                )}
+    // On a phone held sideways the words beside the rack have a place of a given height, and no more.
+    <TextLimit max={short ? 1 : tableTextMax}>
+      <View
+        style={[
+          styles.screen,
+          {
+            paddingTop: insets.top,
+            paddingBottom: insets.bottom,
+            paddingLeft: insets.left,
+            paddingRight: insets.right,
+          },
+        ]}
+      >
+        {wide ? (
+          <View style={[styles.wideContent, { padding: pad }, short && styles.wideShort]}>
+            {onTable(felt)}
+            <View style={[styles.rackRow, { gap: sideGap }]}>
+              {/* The side panels are laid over their columns, so the rack alone sets the row's height. */}
+              <View style={styles.rackSide}>
+                <View style={styles.rackSideFill}>
+                  {panel(YOU)}
+                  {statusPanel}
+                  {/* On a low screen the felt has no corner to spare: its buttons are here. */}
+                  {short && (
+                    <View style={styles.sideButtons}>
+                      {leaveButton}
+                      {chatButton}
+                      <VibrateButton tight />
+                      <FullscreenButton compact />
+                    </View>
+                  )}
+                </View>
+              </View>
+              <View style={{ width: sideways.width }}>{rack}</View>
+              <View style={styles.rackSide}>
+                <View style={[styles.rackSideFill, styles.rackSideEnd]}>{controls}</View>
               </View>
             </View>
-            <View style={{ width: sideways.width }}>{rack}</View>
-            <View style={styles.rackSide}>
-              <View style={[styles.rackSideFill, styles.rackSideEnd]}>{controls}</View>
-            </View>
+            {/* In the empty corners of the felt: leaving, the chat and the vibration, and full screen for browsers that can. */}
+            {!short && (
+              <>
+                <View style={[styles.corner, styles.cornerRow, { top: pad + 16, left: pad + 16 }]}>
+                  {leaveButton}
+                  {chatButton}
+                  <VibrateButton />
+                </View>
+                <View style={[styles.corner, { top: pad + 16, right: pad + 16 }]}>
+                  <FullscreenButton compact />
+                </View>
+              </>
+            )}
           </View>
-          {/* In the empty corners of the felt: leaving, the chat and the vibration, and full screen for browsers that can. */}
-          {!short && (
-            <>
-              <View style={[styles.corner, styles.cornerRow, { top: pad + 16, left: pad + 16 }]}>
-                {leaveButton}
+        ) : (
+          <View style={[styles.narrowContent, snug && styles.narrowSnug]}>
+            <View style={styles.panelRow}>
+              {leaveButton}
+              {panel(around.left, { compact: true })}
+              {panel(around.across, { compact: true })}
+              {panel(around.right, { compact: true })}
+            </View>
+            {onTable(felt)}
+            <View style={styles.statusLine}>
+              {statusPanel}
+              <View style={styles.lineButtons}>
                 {chatButton}
                 <VibrateButton />
               </View>
-              <View style={[styles.corner, { top: pad + 16, right: pad + 16 }]}>
-                <FullscreenButton compact />
+            </View>
+            <View style={styles.statusRow}>
+              <View style={styles.youCell}>{panel(YOU, { fit: true })}</View>
+              {controls}
+            </View>
+            {/* Almost from edge to edge, so the tiles are as big as the screen allows. */}
+            <View style={{ marginHorizontal: RACK_INSET - (snug ? SNUG_PAD : NARROW_PAD) }}>{rack}</View>
+          </View>
+        )}
+
+        {overlay}
+        {cardSeat !== null && (
+          <PlayerCardSheet
+            game="gur"
+            name={names[cardSeat] ?? ''}
+            publicId={p.publicIds?.[cardSeat] ?? null}
+            bot={p.bots?.[cardSeat] ?? false}
+            look={p.looks?.[cardSeat] ?? null}
+            you={cardSeat === YOU}
+            onClose={() => setCardSeat(null)}
+          />
+        )}
+
+        {leaving && onLeave && (
+          <View style={styles.confirm} testID="leave-confirm">
+            <View style={styles.confirmBox} accessibilityRole="alert">
+              <Text style={styles.confirmTitle}>{t.table.leaveAsk}</Text>
+              {leaveNote && <Text style={styles.confirmText}>{leaveNote}</Text>}
+              <View style={styles.confirmRow}>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    setLeaving(false);
+                    onLeave();
+                  }}
+                  style={[styles.confirmButton, styles.confirmLeave]}
+                >
+                  <Text style={styles.confirmLeaveText}>{t.common.leave}</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" onPress={() => setLeaving(false)} style={styles.confirmButton}>
+                  <Text style={styles.confirmKeepText}>{t.table.keepPlaying}</Text>
+                </Pressable>
               </View>
-            </>
-          )}
-        </View>
-      ) : (
-        <View style={[styles.narrowContent, snug && styles.narrowSnug]}>
-          <View style={styles.panelRow}>
-            {leaveButton}
-            {panel(around.left, { compact: true })}
-            {panel(around.across, { compact: true })}
-            {panel(around.right, { compact: true })}
-          </View>
-          {onTable(felt)}
-          <View style={styles.statusLine}>
-            {statusPanel}
-            <View style={styles.lineButtons}>
-              {chatButton}
-              <VibrateButton />
             </View>
+            <FreshCover />
           </View>
-          <View style={styles.statusRow}>
-            <View style={styles.youCell}>{panel(YOU, { fit: true })}</View>
-            {controls}
-          </View>
-          {/* Almost from edge to edge, so the tiles are as big as the screen allows. */}
-          <View style={{ marginHorizontal: RACK_INSET - (snug ? SNUG_PAD : NARROW_PAD) }}>{rack}</View>
-        </View>
-      )}
-
-      {overlay}
-      {cardSeat !== null && (
-        <PlayerCardSheet
-          game="gur"
-          name={names[cardSeat] ?? ''}
-          publicId={p.publicIds?.[cardSeat] ?? null}
-          bot={p.bots?.[cardSeat] ?? false}
-          look={p.looks?.[cardSeat] ?? null}
-          you={cardSeat === YOU}
-          onClose={() => setCardSeat(null)}
-        />
-      )}
-
-      {leaving && onLeave && (
-        <View style={styles.confirm} testID="leave-confirm">
-          <View style={styles.confirmBox} accessibilityRole="alert">
-            <Text style={styles.confirmTitle}>{t.table.leaveAsk}</Text>
-            {leaveNote && <Text style={styles.confirmText}>{leaveNote}</Text>}
-            <View style={styles.confirmRow}>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => {
-                  setLeaving(false);
-                  onLeave();
-                }}
-                style={[styles.confirmButton, styles.confirmLeave]}
-              >
-                <Text style={styles.confirmLeaveText}>{t.common.leave}</Text>
-              </Pressable>
-              <Pressable accessibilityRole="button" onPress={() => setLeaving(false)} style={styles.confirmButton}>
-                <Text style={styles.confirmKeepText}>{t.table.keepPlaying}</Text>
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      )}
-    </View>
+        )}
+      </View>
+    </TextLimit>
   );
 }
 
@@ -884,7 +884,7 @@ const styles = StyleSheet.create({
   // Discard waits in leather until a tile is picked.
   dim: { ...leatherButton, opacity: 0.75 },
   dimText: { color: colors.textMuted },
-  buttonText: { fontSize: 15, fontWeight: '900', color: colors.cardText, letterSpacing: 0.3 },
+  buttonText: { fontSize: 15, fontWeight: '900', color: colors.cardText, letterSpacing: 0.3, textAlign: 'center' },
   jokerBox: {
     alignItems: 'center',
     justifyContent: 'center',

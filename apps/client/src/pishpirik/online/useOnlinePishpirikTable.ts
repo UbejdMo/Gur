@@ -2,7 +2,7 @@
  * Pishpirik with friends: the table model built from what the game server says. The same
  * `PishpirikTable` draws it as draws a game against bots (one table, two sources).
  */
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { TURN_SECONDS } from '@gur/pishpirik';
 import type { CardId, PlayerView } from '@gur/pishpirik';
 import type { Ack } from '@gur/server/protocol';
@@ -93,9 +93,16 @@ export function useOnlinePishpirikTable(
   const say = (answer: Ack) => {
     if (!answer.ok && pishpirikOnline.get().status !== 'offline') setMessage(pishpirikRefusal(answer.error));
   };
+  // One card at a time: on a slow connection a player taps again before the first tap has shown.
+  const playing = useRef(false);
   const play = (card: CardId) => {
+    if (playing.current) return;
+    playing.current = true;
     setSelected(null);
-    void pishpirikOnline.play(card).then(say);
+    void pishpirikOnline.play(card).then((answer) => {
+      playing.current = false;
+      say(answer);
+    });
   };
   const names = useMemo(() => lobby.members.map((m) => m.name), [lobby.members]);
   const avatars = useMemo(() => lobby.members.map((m) => m.avatarUrl), [lobby.members]);

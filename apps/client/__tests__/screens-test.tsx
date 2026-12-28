@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react-n
 import Gurik from '@/app/index';
 import Home from '@/app/gur';
 import { CLOSE_MOMENT_MS } from '@/components/CloseMoment';
+import { FRESH_MS } from '@/components/FreshCover';
 import { Table } from '@/components/Table';
 import { Linking, StyleSheet } from 'react-native';
 import type * as ReactNative from 'react-native';
@@ -220,6 +221,7 @@ describe('Table', () => {
     const moment = screen.getByTestId('close-moment');
     expect(within(moment).getByRole('header', { name: 'You closed!' })).toBeOnTheScreen();
     expect(screen.queryByTestId('results')).toBeNull();
+    await act(() => new Promise((resolve) => setTimeout(resolve, FRESH_MS + 20)));
     await fireEvent.press(moment);
     expect(screen.getByTestId('results')).toBeOnTheScreen();
     expect(screen.getByRole('header', { name: 'You closed!' })).toBeOnTheScreen();

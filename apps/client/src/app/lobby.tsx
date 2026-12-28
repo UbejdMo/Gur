@@ -1,15 +1,16 @@
 import { useEffect } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Text } from '@/components/Text';
 import { router } from 'expo-router';
 import type { PlayerView } from '@gur/engine';
 import type { LobbyState } from '@gur/server/protocol';
+import { Text } from '@/components/Text';
 import { LobbyRoom } from '@/components/LobbyRoom';
 import { OnlineTable } from '@/components/OnlineTable';
 import { online } from '@/online/connection';
 import { useSeatGivenUp } from '@/online/goneFromTable';
 import { useOnline } from '@/online/useOnline';
-import { useSlow } from '@/online/useSlow';
+import { useBusy } from '@/hooks/useBusy';
+import { useWaiting } from '@/online/waiting';
 import { colors, leatherButton, room } from '@/theme';
 import { useT } from '@/i18n';
 
@@ -23,7 +24,8 @@ export default function LobbyScreen() {
   const { lobby, status, clockOffset, chat } = useOnline();
   const missing = lobby === null;
   // A sleeping server takes a minute or two to say whether the seat is still there: there is a way back meanwhile.
-  const slow = useSlow(missing);
+  const waiting = useWaiting(missing);
+  const { run } = useBusy();
   useSeatGivenUp(online, Boolean(lobby?.game) && lobby?.game?.status !== 'matchOver');
 
   useEffect(() => {
@@ -43,19 +45,20 @@ export default function LobbyScreen() {
   };
 
   // A public table: after its round, a new table with the same 12-13-1 choice.
-  const playAgain = async () => {
-    if (!lobby) return;
-    const me = lobby.members[lobby.you]!;
-    // A guest plays under the name they typed (their seat may say "Ana 2"); the server knows a signed-in player.
-    const answer = await online.find(online.savedName() || me.name, lobby.settings.aceHigh, lobby.settings.rounds);
-    if (!answer.ok) leave();
-  };
+  const playAgain = () =>
+    run('again', async () => {
+      if (!lobby) return;
+      const me = lobby.members[lobby.you]!;
+      // A guest plays under the name they typed (their seat may say "Ana 2"); the server knows a signed-in player.
+      const answer = await online.find(online.savedName() || me.name, lobby.settings.aceHigh, lobby.settings.rounds);
+      if (!answer.ok) leave();
+    });
 
   if (!lobby) {
     return (
       <View style={styles.center}>
         <Text style={styles.text}>{t.lobby.gettingBack}</Text>
-        {slow && <Text style={styles.hint}>{t.common.waking}</Text>}
+        {waiting && <Text style={styles.hint}>{waiting}</Text>}
         <Pressable
           accessibilityRole="button"
           onPress={() => {

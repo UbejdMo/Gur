@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Text } from '@/components/Text';
 import { brassButton, colors, leatherButton, leatherPanel, serif } from '@/theme';
 import { useT } from '@/i18n';
 

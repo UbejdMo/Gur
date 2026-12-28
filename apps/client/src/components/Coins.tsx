@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { Text } from '@/components/Text';
 import { router } from 'expo-router';
 import Svg, { Circle, Path } from 'react-native-svg';
+import { Text } from '@/components/Text';
 import { useShop } from '@/account';
 import { waitingToClaim } from '@/account/shop';
 import { useT } from '@/i18n';
@@ -33,17 +33,19 @@ export function CoinsButton({ crowded }: { crowded?: boolean }) {
   const { width } = useWindowDimensions();
   if (mine.status === 'idle' || (crowded && width < 480)) return null;
   const waiting = waitingToClaim(mine);
+  // Not known (yet, or without a connection) is not the same as none.
+  const known = mine.status === 'ready';
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={t.missions.coinsLabel(mine.coins, waiting)}
+      accessibilityLabel={known ? t.missions.coinsLabel(mine.coins, waiting) : t.missions.title}
       onPress={() => router.push('/missions')}
       style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
       testID="coins"
     >
       <CoinIcon size={18} />
       <View>
-        <Text style={styles.text}>{mine.coins.toLocaleString()}</Text>
+        <Text style={styles.text}>{known ? mine.coins.toLocaleString() : '…'}</Text>
       </View>
       {waiting > 0 && <View style={styles.dot} testID="coins-waiting" />}
     </Pressable>

@@ -1,6 +1,7 @@
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { Text } from '@/components/Text';
 import { cardId, seatsOf, sideCountOf } from '@gur/pishpirik';
+import { Text } from '@/components/Text';
+import { FreshCover } from '@/components/FreshCover';
 import { isThemeId } from '@/cosmetics/themes';
 import { Card } from './Card';
 import { brassButton, ink, leatherButton, material, serif } from './look';
@@ -204,6 +205,7 @@ export function Results({ model, onHome }: { model: PishpirikTableModel; onHome:
           </View>
         </Pop>
       </ScrollView>
+      <FreshCover />
     </View>
   );
 }

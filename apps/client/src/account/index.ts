@@ -10,6 +10,7 @@ import type { MessagesSnapshot } from './messages';
 import { Shop } from './shop';
 import type { ShopSnapshot } from './shop';
 import { supabaseBackend } from './supabaseBackend';
+import { whenBack } from '@/online/reach';
 
 const config = accountsConfig();
 const backend = config ? supabaseBackend(config.url, config.key) : null;
@@ -29,6 +30,14 @@ export const messages = new Messages(backend?.messages ?? null);
 
 /** The leaderboards of both games; null when the game has no accounts (then there are none). */
 export const leaderboards: LeaderboardBackend | null = backend?.leaderboard ?? null;
+
+// The connection is back: what could not be fetched is asked for again, without waiting for a tap.
+whenBack(() => {
+  account.lookAgain();
+  if (shop.get().status === 'failed') void shop.refresh();
+  if (friends.get().status === 'failed') void friends.refresh();
+  if (messages.get().status === 'failed') void messages.refresh();
+});
 
 /** Your account as it is right now. */
 export function useAccount(): AccountSnapshot {

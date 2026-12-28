@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { Text, TextInput } from '@/components/Text';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Text, TextInput } from '@/components/Text';
 import { useAccount } from '@/account';
 import { online } from '@/online/connection';
+import { useBusy } from '@/hooks/useBusy';
 import { useHeldSeat } from '@/online/heldSeat';
-import { useSlow } from '@/online/useSlow';
+import { useWaiting } from '@/online/waiting';
 import { brassButton, colors, leatherButton, leatherPanel, room, serif } from '@/theme';
 import { useT } from '@/i18n';
 
@@ -28,27 +29,25 @@ export default function Friends() {
   const name = profile?.username ?? typed;
   const [code, setCode] = useState(() => (params.code ?? '').toUpperCase());
   const [step, setStep] = useState<'choose' | 'join'>(() => (params.code ? 'join' : 'choose'));
-  const [busy, setBusy] = useState<'create' | 'join' | null>(null);
+  const { busy, run } = useBusy<'create' | 'join'>();
   const [error, setError] = useState<string | null>(null);
   // A lobby from an earlier visit (the page was closed or reloaded): offer the way back in.
   const seat = useHeldSeat(online);
 
-  // The free server sleeps when nobody plays; say so when an answer is taking long.
-  const slow = useSlow(busy !== null);
+  // The free server sleeps when nobody plays: say so when an answer is taking long.
+  const waiting = useWaiting(busy !== null);
   // Gone before the lobby was there: it is not wanted any more, and nobody is taken to it later.
   useEffect(() => () => online.giveUp(), []);
 
-  const go = async (what: 'create' | 'join') => {
-    if (busy) return;
-    if (!name.trim()) return setError(t.common.chooseName);
-    if (what === 'join' && !code.trim()) return setError(t.friendsScreen.typeCode);
-    setError(null);
-    setBusy(what);
-    const answer = what === 'create' ? await online.create(name) : await online.join(code, name);
-    setBusy(null);
-    if (answer.ok) router.replace('/lobby');
-    else setError(answer.error);
-  };
+  const go = (what: 'create' | 'join') =>
+    run(what, async () => {
+      if (!name.trim()) return setError(t.common.chooseName);
+      if (what === 'join' && !code.trim()) return setError(t.friendsScreen.typeCode);
+      setError(null);
+      const answer = what === 'create' ? await online.create(name) : await online.join(code, name);
+      if (answer.ok) router.replace('/lobby');
+      else setError(answer.error);
+    });
 
   return (
     <ScrollView
@@ -162,9 +161,9 @@ export default function Friends() {
         </View>
       )}
 
-      {slow && (
-        <Text style={styles.hint} testID="waking">
-          {t.common.waking}
+      {waiting && (
+        <Text style={styles.hint} testID="waiting" accessibilityLiveRegion="polite">
+          {waiting}
         </Text>
       )}
       {error && (

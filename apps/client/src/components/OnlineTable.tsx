@@ -1,11 +1,11 @@
 import { StyleSheet, View } from 'react-native';
-import { Text } from '@/components/Text';
 import type { PlayerView } from '@gur/engine';
 import type { LobbyState } from '@gur/server/protocol';
+import { Text } from '@/components/Text';
 import { GameTable } from './GameTable';
 import { AwayNotice, OpponentLeftOverlay } from './OpponentLeft';
 import { ResultsOverlay } from './ResultsOverlay';
-import { TableChat } from './TableChat';
+import { TableChat, useChatPanel } from './TableChat';
 import type { Connection, OnlineStatus, TableLine } from '@/online/connection';
 import { useTableChat } from '@/online/tableChat';
 import { useCountdown, useOnlineTable } from '@/online/useOnlineTable';
@@ -33,6 +33,7 @@ export function OnlineTable({ lobby, connection, clockOffset, status, onLeave, c
   const host = lobby.members[lobby.you]!.host;
   const hostName = lobby.members.find((m) => m.host)?.name ?? null;
   const { speech } = useTableChat(lobby, chat);
+  const panel = useChatPanel();
   const nextIn = useCountdown(view.status === 'roundOver' ? lobby.nextRoundAt : null, clockOffset);
 
   const over = view.status !== 'playing';
@@ -79,6 +80,7 @@ export function OnlineTable({ lobby, connection, clockOffset, status, onLeave, c
         speech={speech}
         chatButton={
           <TableChat
+            panel={panel}
             lobby={lobby}
             chat={chat}
             onSay={(text) => connection.say(text)}

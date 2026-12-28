@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PRINTED_JOKER_IDS, tileId } from '@gur/engine';
 import type { Color, TileId } from '@gur/engine';
+import { Text } from '@/components/Text';
 import { Tile } from './Tile';
 import { brassButton, colors, leatherButton, leatherPanel, material, room, serif } from '@/theme';
 import { useT } from '@/i18n';

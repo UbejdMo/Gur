@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type * as ReactModule from 'react';
+import { Image } from 'react-native';
 import { Account, usernameProblem } from '@/account/account';
 import type { AuthBackend, Profile, RenameResult } from '@/account/account';
 import type { Person } from '@/account/friends';
@@ -8,6 +9,7 @@ import { setStringAsync } from 'expo-clipboard';
 import { router } from 'expo-router';
 import { CLASSIC } from '@/account/shop';
 import type { ShopSnapshot } from '@/account/shop';
+import { Avatar } from '@/components/Avatar';
 import { InviteFriends } from '@/components/InviteFriends';
 import { Invites } from '@/components/Invites';
 import { TopBar } from '@/components/TopBar';
@@ -145,6 +147,7 @@ function fakeBackend(
       if (start.down) return Promise.reject(new Error('offline'));
       if (start.taken?.includes(username.toLowerCase())) return Promise.resolve({ ok: false, reason: 'taken' });
       if (username === 'Refused') return Promise.resolve({ ok: false, reason: 'invalid' });
+      if (username === 'Admin') return Promise.resolve({ ok: false, reason: 'refused' });
       if (username === 'Broken') return Promise.resolve({ ok: false, reason: 'failed' });
       profile = { ...profile!, username };
       return Promise.resolve({ ok: true, profile });
@@ -184,6 +187,7 @@ async function started(start: Parameters<typeof fakeBackend>[0] = {}) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  localStorage.clear();
   mockHolder.account = new Account(null);
   mockHolder.people = [];
   mockHolder.unread = 0;
@@ -202,7 +206,7 @@ describe('the account', () => {
   it('is simply absent in a build without accounts: everybody is a guest', async () => {
     const account = new Account(null);
     account.start();
-    expect(account.get()).toEqual({ available: false, status: 'signedOut', profile: null });
+    expect(account.get()).toEqual({ available: false, status: 'signedOut', profile: null, unreachable: false });
     expect(await account.token()).toBeNull();
     expect(await account.signIn('https://example.com/')).toMatch(/not set up/);
     expect(await account.rename('Ana')).toMatch(/Sign in first/);
@@ -214,12 +218,12 @@ describe('the account', () => {
   it('picks up a saved sign-in, with the profile and the token for the game server', async () => {
     const fake = fakeBackend({ signedIn: true });
     const account = new Account(fake.backend);
-    expect(account.get()).toEqual({ available: true, status: 'starting', profile: null });
+    expect(account.get()).toEqual({ available: true, status: 'starting', profile: null, unreachable: false });
     expect(await account.token()).toBeNull();
     const seen: string[] = [];
     // the first screen that listens starts the lookup
     account.subscribe(() => seen.push(account.get().status));
-    await waitFor(() => expect(account.get()).toEqual({ available: true, status: 'signedIn', profile: ANA }));
+    await waitFor(() => expect(account.get()).toMatchObject({ status: 'signedIn', profile: ANA, unreachable: false }));
     expect(seen).toEqual(['signedIn']);
     expect(await account.token()).toBe('token-1');
   });
@@ -251,6 +255,7 @@ describe('the account', () => {
     // refused by the database
     expect(await account.rename('Ben')).toBe('Somebody already has that name');
     expect(await account.rename('Refused')).toMatch(/letters, digits/);
+    expect(await account.rename('Admin')).toBe('That name cannot be used. Please choose another');
     expect(await account.rename('Broken')).toMatch(/could not be saved/);
     expect(account.get().profile?.username).toBe('AnaKrasniqi');
     // free
@@ -278,6 +283,30 @@ describe('the account', () => {
     await waitFor(() => expect(offline.get().status).toBe('signedIn'));
     expect(await offline.deleteAccount()).toMatch(/could not be deleted/);
     expect(offline.get().profile).toEqual(ANA);
+  });
+
+  it('tells what the accounts hold when the answer to a change gets lost: done is done, and never asked twice', async () => {
+    const lost = () => Promise.reject(new Error('offline'));
+    const fake = fakeBackend({ signedIn: true });
+    const { rename, deleteAccount } = fake.backend;
+    const account = new Account({
+      ...fake.backend,
+      rename: (id, name) => rename(id, name).then(lost),
+      deleteAccount: () => deleteAccount().then(lost),
+    });
+    account.start();
+    await waitFor(() => expect(account.get().status).toBe('signedIn'));
+    expect(await account.rename('Ana_K')).toBeNull();
+    expect(account.get().profile?.username).toBe('Ana_K');
+    expect(await account.deleteAccount()).toBeNull();
+    expect(account.get()).toMatchObject({ status: 'signedOut', profile: null });
+    expect(fake.calls).toEqual(['rename:Ana_K', 'delete', 'signOut']); // forgotten on the device as well
+  });
+
+  it('takes a letter however the keyboard sends it: ë may come as an e and its two dots', async () => {
+    const { account, calls } = await started({ signedIn: true });
+    expect(await account.rename('C\u0327ele\u0308')).toBeNull();
+    expect(calls).toEqual(['rename:Çelë'.normalize('NFC')]);
   });
 
   it('falls back to playing as a guest when the service cannot be reached', async () => {
@@ -340,12 +369,74 @@ describe('a connection that comes and goes', () => {
     expect(new Set(seen)).toEqual(new Set(['signedIn']));
   });
 
-  it('opened without a connection, it plays as a guest and signs in by itself once there is one', async () => {
+  it('opened without a connection, it is still theirs: who they are is remembered on the device', async () => {
+    const out = { session: false, profile: false };
+    const first = patchy(out);
+    first.account.start();
+    await wait(0);
+    expect(first.account.get()).toMatchObject({ status: 'signedIn', profile: ANA });
+    // the app is closed, and opened again in a tunnel: at once, before anything is asked
+    for (const what of ['session', 'profile'] as const) {
+      out.session = what === 'session';
+      out.profile = what === 'profile';
+      const { account } = patchy(out);
+      expect(account.get()).toMatchObject({ status: 'signedIn', profile: ANA, unreachable: false });
+      account.start();
+      await wait(60_000);
+      expect(account.get()).toMatchObject({ status: 'signedIn', profile: ANA, unreachable: true });
+      // out of the tunnel: asked again at once, not in half a minute
+      out.session = false;
+      out.profile = false;
+      account.lookAgain();
+      await wait(0);
+      expect(account.get()).toMatchObject({ status: 'signedIn', profile: ANA, unreachable: false });
+      await wait(0);
+    }
+  });
+
+  it('what is remembered goes with signing out, and is not believed when the sign-in is no longer good', async () => {
+    const { account } = patchy({ session: false, profile: false });
+    account.start();
+    await wait(0);
+    await account.signOut();
+    expect(new Account(fakeBackend({}).backend).get()).toMatchObject({ status: 'starting', profile: null });
+
+    // remembered, but the accounts say there is no sign-in (any more)
+    localStorage.setItem('gur.account', JSON.stringify(ANA));
+    const later = new Account(fakeBackend({}).backend);
+    expect(later.get().status).toBe('signedIn');
+    later.start();
+    await wait(0);
+    expect(later.get()).toMatchObject({ status: 'signedOut', profile: null });
+    expect(localStorage.getItem('gur.account')).toBeNull();
+
+    // something else in its place is nobody
+    for (const odd of ['', '{', 'null', '{"id":1}', '["x"]', '{"id":"a","publicId":"b"}']) {
+      localStorage.setItem('gur.account', odd);
+      expect(new Account(fakeBackend({}).backend).get().status).toBe('starting');
+    }
+  });
+
+  it('somebody else signed in here meanwhile: never shown under the name of the one before', async () => {
+    localStorage.setItem('gur.account', JSON.stringify({ ...ANA, id: 'somebody-else', username: 'Before' }));
+    const out = { session: false, profile: true };
+    const { account } = patchy(out);
+    expect(account.get().profile?.username).toBe('Before');
+    account.start();
+    await wait(0);
+    expect(account.get()).toMatchObject({ status: 'signedOut', profile: null, unreachable: true });
+    out.profile = false;
+    account.lookAgain();
+    await wait(0);
+    expect(account.get().profile).toEqual(ANA);
+  });
+
+  it('opened without a connection by nobody it knows, it plays as a guest and signs in by itself once there is one', async () => {
     const out = { session: false, profile: true };
     const { account } = patchy(out);
     account.start();
     await wait(0);
-    expect(account.get()).toMatchObject({ status: 'signedOut', profile: null });
+    expect(account.get()).toMatchObject({ status: 'signedOut', profile: null, unreachable: true });
     await wait(1_500);
     out.profile = false;
     await wait(1_000);
@@ -859,6 +950,29 @@ describe('playing with friends when signed in', () => {
 });
 
 describe('pictures', () => {
+  it('show a letter until they have come, which takes a while on a slow connection', async () => {
+    let arrive: (came: boolean) => void = () => undefined;
+    const prefetch = jest.spyOn(Image, 'prefetch').mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+    const url = 'https://example.com/slow.png';
+    const first = await render(<Avatar name="Ana" url={url} testID="ana" />);
+    expect(screen.getByText('A')).toBeOnTheScreen();
+    expect(screen.queryByTestId('ana')).toBeNull();
+    await act(async () => arrive(true));
+    expect(screen.getByTestId('ana')).toHaveProp('source', { uri: url });
+    expect(screen.queryByText('A')).toBeNull();
+    // once it has come, it is there at once wherever the player is shown
+    await first.unmount();
+    await render(<Avatar name="Ana" url={url} testID="again" />);
+    expect(screen.getByTestId('again')).toBeOnTheScreen();
+    expect(prefetch).toHaveBeenCalledTimes(1);
+    // one that does not come at all: the letter stays, a whole one
+    prefetch.mockReturnValue(Promise.reject(new Error('offline')));
+    await render(<Avatar name="𝒜na" url="https://example.com/none.png" testID="none" />);
+    expect(screen.queryByTestId('none')).toBeNull();
+    expect(screen.getByText('𝒜')).toBeOnTheScreen();
+    prefetch.mockRestore();
+  });
+
   it('a signed-in player shows their picture in the waiting room and at the table; others a letter', async () => {
     const member = (name: string, avatarUrl: string | null) => ({
       name,

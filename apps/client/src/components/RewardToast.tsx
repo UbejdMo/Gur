@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Text } from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Text } from '@/components/Text';
 import { clearReward, useRewardNews } from '@/online/rewardNews';
 import { useT } from '@/i18n';
 import { colors, leatherPanel, serif } from '@/theme';

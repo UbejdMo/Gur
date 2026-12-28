@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Text } from '@/components/Text';
 import type { Ack } from '@gur/server/protocol';
+import { Text } from '@/components/Text';
 import { useAccount, useFriends } from '@/account';
 import { Avatar } from './Avatar';
 import { brassButton, colors, leatherPanel } from '@/theme';
 import { useT } from '@/i18n';
+import { useBusy } from '@/hooks/useBusy';
 
 type Props = {
   /** Who is at the table already (by their eight-digit ids), so they are not offered. */
@@ -42,18 +43,17 @@ export function InviteFriends({ members, onInvite }: Props) {
   const friends = people.filter((p) => p.state === 'friend' && !inLobby.has(p.publicId));
   const full = members.length >= SEATS;
 
-  const invite = async (id: string) => {
-    setError(null);
-    const answer = await onInvite(id);
-    if (!answer.ok) {
-      setError(answer.error);
-      return;
-    }
-    const time = clock();
-    setNow(time);
-    setPending((p) => ({ ...p, [id]: time + answer.seconds * 1000 }));
-    setSent((s) => new Set(s).add(id));
-  };
+  const { busy, run } = useBusy();
+  const invite = (id: string) =>
+    run(id, async () => {
+      setError(null);
+      const answer = await onInvite(id);
+      if (!answer.ok) return setError(answer.error);
+      const time = clock();
+      setNow(time);
+      setPending((p) => ({ ...p, [id]: time + answer.seconds * 1000 }));
+      setSent((s) => new Set(s).add(id));
+    });
 
   return (
     <View style={styles.card} testID="invite-friends">
@@ -88,7 +88,7 @@ export function InviteFriends({ members, onInvite }: Props) {
                 accessibilityState={{ disabled: waiting }}
                 aria-disabled={waiting}
                 onPress={() => !waiting && void invite(friend.id)}
-                style={[styles.button, waiting && styles.buttonWaiting]}
+                style={[styles.button, waiting && styles.buttonWaiting, busy === friend.id && styles.dim]}
               >
                 <Text style={[styles.buttonText, waiting && styles.buttonWaitingText]}>
                   {waiting ? t.invite.invitedShort(left) : sent.has(friend.id) ? t.invite.again : t.invite.invite}
@@ -117,5 +117,6 @@ const styles = StyleSheet.create({
   buttonWaiting: { backgroundColor: 'transparent', borderWidth: 2, borderColor: colors.textMuted },
   buttonText: { color: '#2A2A2A', fontSize: 13, fontWeight: '800', textAlign: 'center' },
   buttonWaitingText: { color: colors.textMuted },
+  dim: { opacity: 0.5 },
   error: { color: colors.danger, fontSize: 13 },
 });

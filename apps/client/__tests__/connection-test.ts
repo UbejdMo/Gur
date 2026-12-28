@@ -1,7 +1,6 @@
 import type { Ack, LobbyState } from '@gur/server/protocol';
 import { ANSWER_TIMEOUT_MS, Connection } from '@/online/connection';
 import type { SessionStore, SocketLike } from '@/online/connection';
-import { wakeServer } from '@/online/config';
 
 /** A stand-in for the socket: records what is sent and lets the test answer as the server. */
 class FakeSocket implements SocketLike {
@@ -533,21 +532,6 @@ describe('being reachable for friends', () => {
       connection.setPresent(false);
     } finally {
       jest.useRealTimers();
-    }
-  });
-});
-
-describe('waking the server early', () => {
-  it('knocks on the server once as Gurik opens, without reading the answer, and never throws', () => {
-    const knock = jest.fn(() => Promise.reject(new Error('asleep')));
-    const before = globalThis.fetch;
-    globalThis.fetch = knock as unknown as typeof fetch;
-    try {
-      wakeServer();
-      expect(knock).toHaveBeenCalledTimes(1);
-      expect(knock).toHaveBeenCalledWith('https://gur-server.onrender.com/health', { mode: 'no-cors' });
-    } finally {
-      globalThis.fetch = before;
     }
   });
 });

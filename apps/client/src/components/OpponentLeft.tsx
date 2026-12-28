@@ -4,8 +4,9 @@
  * are gone, the question to the player still here, then the win if they ended the game.
  */
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Text } from '@/components/Text';
 import type { MemberView, OpponentLeft } from '@gur/server/protocol';
+import { Text } from '@/components/Text';
+import { FreshCover } from './FreshCover';
 import { useCountdown } from '@/online/useOnlineTable';
 import { brassButton, colors, leatherButton, leatherPanel, serif } from '@/theme';
 import { useT } from '@/i18n';
@@ -96,6 +97,7 @@ export function OpponentLeftOverlay({ left, onChoose, primary, onLeave, leaveLab
           </>
         )}
       </View>
+      <FreshCover />
     </View>
   );
 }

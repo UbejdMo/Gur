@@ -1,17 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Text } from '@/components/Text';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { account, shop, useAccount, useShop } from '@/account';
+import { Text } from '@/components/Text';
+import { shop, useAccount, useShop } from '@/account';
 import { DAILY_COINS } from '@/account/shop';
 import type { Mission } from '@/account/shop';
 import { CoinIcon } from '@/components/Coins';
+import { CouldNotLoad, SignInNote } from '@/components/SignInNote';
 import { TopBar } from '@/components/TopBar';
+import { useBusy } from '@/hooks/useBusy';
 import { tellReward } from '@/online/rewardNews';
 import { brassButton, colors, leatherButton, leatherPanel, room, serif } from '@/theme';
 import { useT } from '@/i18n';
-import { returnAddress } from '@/account/returnAddress';
 
 /** Whole hours until the next UTC day, when the missions change (at least 1). */
 function hoursToNewMissions(now = new Date()): number {
@@ -27,9 +28,10 @@ function hoursToNewMissions(now = new Date()): number {
 export default function Missions() {
   const t = useT();
   const insets = useSafeAreaInsets();
-  const { status, available } = useAccount();
+  const { status } = useAccount();
   const mine = useShop();
-  const [busy, setBusy] = useState<string | null>(null);
+  const { busy, run } = useBusy();
+  const [problem, setProblem] = useState(false);
   const signedIn = status === 'signedIn';
 
   // Fresh numbers each time the page opens: a game just played may have moved a mission on.
@@ -37,46 +39,20 @@ export default function Missions() {
     if (signedIn) void shop.refresh();
   }, [signedIn]);
 
-  const take = async (what: string, claim: () => Promise<number>) => {
-    if (busy) return;
-    setBusy(what);
-    try {
+  const take = (what: string, claim: () => Promise<number | null>) =>
+    run(what, async () => {
       const coins = await claim();
-      tellReward({ game: 'gur', coins, title: null, achievements: [] });
-    } finally {
-      setBusy(null);
-    }
-  };
+      setProblem(coins === null);
+      if (coins !== null) tellReward({ game: 'gur', coins, title: null, achievements: [] });
+    });
 
   let body;
   if (!signedIn) {
-    body = (
-      <View style={styles.note}>
-        <Text style={styles.noteText}>{t.missions.signIn}</Text>
-        {available && (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => void account.signIn(returnAddress())}
-            style={({ pressed }) => [styles.brass, pressed && styles.pressed]}
-          >
-            <Text style={styles.brassText}>{t.topBar.signIn}</Text>
-          </Pressable>
-        )}
-      </View>
-    );
+    body = <SignInNote text={t.missions.signIn} />;
   } else if (mine.status !== 'ready') {
     body =
       mine.status === 'failed' ? (
-        <View style={styles.note}>
-          <Text style={styles.noteText}>{t.missions.failed}</Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => void shop.refresh()}
-            style={({ pressed }) => [styles.leather, pressed && styles.pressed]}
-          >
-            <Text style={styles.leatherText}>{t.missions.retry}</Text>
-          </Pressable>
-        </View>
+        <CouldNotLoad text={t.missions.failed} onRetry={() => void shop.refresh()} />
       ) : (
         <Text style={styles.quiet}>{t.missions.loading}</Text>
       );
@@ -176,6 +152,11 @@ export default function Missions() {
           </View>
         )}
       </View>
+      {problem && (
+        <Text style={styles.problem} accessibilityRole="alert" testID="claim-problem">
+          {t.common.tryAgain}
+        </Text>
+      )}
       {body}
       <Pressable
         accessibilityRole="button"
@@ -290,13 +271,11 @@ const styles = StyleSheet.create({
   barFill: { height: 8, borderRadius: 4, ...brassButton, borderWidth: 0 },
   count: { color: colors.textMuted, fontSize: 13, fontWeight: '700' },
   soon: { ...leatherButton, paddingVertical: 5, paddingHorizontal: 12, borderRadius: 12 },
+  problem: { color: colors.danger, fontSize: 14, textAlign: 'center' },
   quiet: { color: colors.textMuted, fontSize: 14, textAlign: 'center', maxWidth: 420, lineHeight: 20 },
-  note: { ...leatherPanel, padding: 14, borderRadius: 14, gap: 10, alignItems: 'center', maxWidth: 460 },
-  noteText: { color: colors.text, fontSize: 14, textAlign: 'center', lineHeight: 20 },
-  brass: { ...brassButton, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 12, alignItems: 'center' },
-  brassText: { color: colors.cardText, fontWeight: '800', fontSize: 14 },
+  brassText: { color: colors.cardText, fontWeight: '800', fontSize: 14, textAlign: 'center' },
   leather: { ...leatherButton, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 12, alignItems: 'center' },
-  leatherText: { color: colors.text, fontWeight: '700', fontSize: 14 },
+  leatherText: { color: colors.text, fontWeight: '700', fontSize: 14, textAlign: 'center' },
   shop: { marginTop: 8 },
   dim: { opacity: 0.5 },
   pressed: { opacity: 0.85 },

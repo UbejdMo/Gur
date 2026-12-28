@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Text } from '@/components/Text';
 import type { ViewStyle } from 'react-native';
 import { tileId } from '@gur/engine';
+import { Text } from '@/components/Text';
 import { Card } from '@/pishpirik/Card';
 import { ink, material, serif } from '@/pishpirik/look';
 import { Tile } from './Tile';

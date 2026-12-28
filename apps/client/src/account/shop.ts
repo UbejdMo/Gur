@@ -13,6 +13,8 @@ import type { SeatLook } from '@gur/server/protocol';
  */
 export const KINDS = ['cards', 'tiles', 'table', 'rack', 'frame', 'chat', 'avatar'] as const;
 export type Kind = (typeof KINDS)[number];
+/** What a set holds: everything but an avatar. */
+export const SET_KINDS: readonly Kind[] = KINDS.filter((kind) => kind !== 'avatar');
 /** A design per kind; 'classic' when nothing is chosen (for the avatar: your own picture). */
 export type Loadout = Record<Kind, string>;
 
@@ -128,6 +130,8 @@ export interface ShopBackend {
   mine: () => Promise<Mine>;
   buy: (item: string) => Promise<BuyStatus>;
   use: (kind: Kind, design: string) => Promise<boolean>;
+  /** Uses a design for everything in a set, all at once. */
+  useSet: (design: string) => Promise<boolean>;
   claimDaily: () => Promise<number>;
   claimPractice: () => Promise<number>;
   card: (publicId: string) => Promise<PlayerCard | null>;
@@ -287,49 +291,75 @@ export class Shop {
     try {
       status = await this.backend.buy(item);
     } catch {
-      return 'failed';
+      // The answer got lost, but the purchase may have gone through: what you have now says so.
+      await this.refresh();
+      return this.has(item) ? 'ok' : 'failed';
     }
     await this.refresh();
     return status;
   }
 
-  /** Uses a design you own; shown at once, saved with your account. False when it is not yours. */
-  async use(kind: Kind, design: string): Promise<boolean> {
-    if (!this.backend || !this.who || !this.owns(kind, design)) return false;
+  /** Whether something from the catalogue is yours: an item, or everything in a set. */
+  private has(item: string): boolean {
+    const contents = this.snapshot.catalogue.find((i) => i.id === item)?.contents;
+    return (contents ?? [item]).every((id) => this.snapshot.owned.includes(id));
+  }
+
+  /** Uses a design you own; shown at once, saved with your account. False when it is not yours, or was not saved. */
+  use(kind: Kind, design: string): Promise<boolean> {
+    return this.wear([kind], design, (backend) => backend.use(kind, design));
+  }
+
+  /** The same for everything in a set, in one go: closing the game halfway leaves nobody with half of it. */
+  useSet(design: string): Promise<boolean> {
+    return this.wear(SET_KINDS, design, (backend) => backend.useSet(design));
+  }
+
+  private async wear(
+    kinds: readonly Kind[],
+    design: string,
+    save: (backend: ShopBackend) => Promise<boolean>,
+  ): Promise<boolean> {
+    if (!this.backend || !this.who || !kinds.every((kind) => this.owns(kind, design))) return false;
     const before = this.snapshot.loadout;
-    this.set({ ...this.snapshot, loadout: { ...before, [kind]: design } });
+    // What was asked for before this tap still has the old design in its answer: no longer wanted.
+    if (this.snapshot.status === 'ready') this.asked += 1;
+    const pick = (of: (kind: Kind) => string) => Object.fromEntries(kinds.map((kind) => [kind, of(kind)]));
+    this.set({ ...this.snapshot, loadout: { ...before, ...pick(() => design) } });
     let ok: boolean;
     try {
-      ok = await this.backend.use(kind, design);
+      ok = await save(this.backend);
     } catch {
       ok = false;
     }
-    if (!ok) this.set({ ...this.snapshot, loadout: before });
+    if (!ok) {
+      this.set({ ...this.snapshot, loadout: { ...this.snapshot.loadout, ...pick((kind) => before[kind]) } });
+      // Without an answer it may have been saved after all.
+      void this.refresh();
+    }
     return ok;
   }
 
-  /** Today's bonus, if it is waiting: the coins added (0 when already taken). */
-  async claimDaily(): Promise<number> {
-    if (!this.backend || !this.who || !this.snapshot.dailyWaiting) return 0;
-    let coins: number;
-    try {
-      coins = await this.backend.claimDaily();
-    } catch {
-      return 0;
-    }
-    await this.refresh();
-    return coins;
+  /** Today's bonus, if it is waiting: the coins added (0 when already taken), or null when there was no answer. */
+  async claimDaily(): Promise<number | null> {
+    if (!this.snapshot.dailyWaiting) return 0;
+    return this.claim((backend) => backend.claimDaily());
   }
 
-  /** Claims one of today's missions once it is done: the coins added (0 when it cannot be claimed). */
-  async claimMission(id: string): Promise<number> {
+  /** Claims one of today's missions once it is done: the coins added (0 when it cannot be claimed), or null. */
+  claimMission(id: string): Promise<number | null> {
+    return this.claim((backend) => backend.claimMission(id));
+  }
+
+  private async claim(ask: (backend: ShopBackend) => Promise<number>): Promise<number | null> {
     if (!this.backend || !this.who) return 0;
-    let coins: number;
+    let coins: number | null;
     try {
-      coins = await this.backend.claimMission(id);
+      coins = await ask(this.backend);
     } catch {
-      return 0;
+      coins = null;
     }
+    // Also without an answer: the coins may be there already.
     await this.refresh();
     return coins;
   }

@@ -19,6 +19,8 @@
 import type { Ack, ChatLine, LeftChoice, RewardNews } from '@gur/server/protocol';
 import { shop } from '@/account';
 import { strings } from '@/i18n';
+import { NAME_KEY, cleanName } from './guestName';
+import { reached, troubled } from './reach';
 import { tellReward } from './rewardNews';
 
 /** 'idle': not in use. 'connecting': first contact. 'online': connected. 'offline': lost, trying again. */
@@ -99,7 +101,6 @@ const heldSeat = (answer: SeatAnswer): SeatPeek => ({
 export type Session = { code: string; memberId: string };
 
 const CHAT_KEPT = 50;
-const NAME_KEY = 'gur.name';
 /**
  * A sleeping server (Render's free plan sleeps after 15 quiet minutes) takes about a minute to
  * wake, sometimes two, so a request waits up to three before it gives up.
@@ -210,7 +211,7 @@ export abstract class GameLine<State extends { now: number }, Event extends stri
    * or two: a player who goes elsewhere meanwhile gives it up (`giveUp`).
    */
   protected takeSeat(event: 'create' | 'join' | 'find', name: string, details: object): Promise<Ack<{ code: string }>> {
-    this.store.set(NAME_KEY, name.trim());
+    this.store.set(NAME_KEY, cleanName(name));
     this.giveUp(); // whatever was asked for before: only the last one counts
     this.open();
     const wanted = Symbol(event);
@@ -350,6 +351,7 @@ export abstract class GameLine<State extends { now: number }, Event extends stri
 
     socket.on('connect', () => {
       if (this.socket !== socket) return;
+      reached();
       this.update({ status: 'online' });
       this.connected();
       // Back after a dropped connection: the seat is taken again, before anything that waited is sent.
@@ -361,8 +363,10 @@ export abstract class GameLine<State extends { now: number }, Event extends stri
       }
       for (const request of this.waiting.splice(0)) this.send(socket, request);
     });
-    socket.on('disconnect', () => {
+    socket.on('connect_error', troubled);
+    socket.on('disconnect', (why?: string) => {
       if (this.socket !== socket) return;
+      if (why !== 'io client disconnect') troubled(); // hanging up is no trouble
       this.dropped();
       this.update({ status: 'offline' });
       for (const request of [...this.sent]) {

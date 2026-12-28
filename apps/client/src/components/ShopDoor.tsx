@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Text } from '@/components/Text';
 import { tileId } from '@gur/engine';
 import { cardId } from '@gur/pishpirik';
+import { Text } from '@/components/Text';
 import { useShop } from '@/account';
 import { Card } from '@/pishpirik/Card';
 import { useT } from '@/i18n';
@@ -56,10 +56,8 @@ export function ShopDoor({ width, short, onPress }: { width: number; short: bool
         </View>
         <View style={styles.words}>
           <Text style={[styles.title, narrow && styles.titleNarrow]}>{t.shop.door}</Text>
-          <Text style={styles.hint} numberOfLines={2}>
-            {t.shop.doorHint}
-          </Text>
-          {status !== 'idle' && (
+          <Text style={styles.hint}>{t.shop.doorHint}</Text>
+          {status === 'ready' && (
             <View style={styles.coins}>
               <CoinIcon size={16} />
               <Text style={styles.coinsText}>{t.shop.coins(coins)}</Text>

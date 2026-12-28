@@ -9,3 +9,17 @@ export function returnAddress(keepQuery = false): string {
   if (!location) return '';
   return location.origin + location.pathname + (keepQuery ? location.search : '');
 }
+
+/**
+ * What a trip to Google left in the address of the page: a one-time code to sign in with ('code'),
+ * the news that the player said no ('cancelled'), or that it did not work ('failed'). Null on any
+ * other page.
+ */
+export function signInAnswer(): 'code' | 'cancelled' | 'failed' | null {
+  const location = typeof window === 'undefined' ? undefined : window.location;
+  if (!location) return null;
+  const query = new URLSearchParams(location.search);
+  const error = query.get('error') ?? new URLSearchParams(location.hash.slice(1)).get('error');
+  if (error) return error === 'access_denied' ? 'cancelled' : 'failed';
+  return query.has('code') ? 'code' : null;
+}

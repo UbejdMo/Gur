@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Text } from '@/components/Text';
 import Svg, { Path } from 'react-native-svg';
+import { Text } from '@/components/Text';
 import { colors, leatherPanel, serif } from '@/theme';
 
 /** The "How to play" box under a game's three ways to play: it opens that game's rulebook. */

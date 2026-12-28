@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Text, TextInput } from '@/components/Text';
 import { router } from 'expo-router';
+import { Text, TextInput } from '@/components/Text';
 import { account, useShop } from '@/account';
 import type { Profile } from '@/account/account';
 import { Avatar } from './Avatar';
@@ -10,6 +10,7 @@ import { TitleLine } from './Look';
 import { Achievements, StatsBlock, TitleProgress, cardLook } from './PlayerStats';
 import type { StatsGame } from './PlayerStats';
 import { copyText } from '@/copyText';
+import { useBusy } from '@/hooks/useBusy';
 import { colors } from '@/theme';
 import { useT } from '@/i18n';
 
@@ -31,27 +32,26 @@ export function ProfilePanel({ profile, onDeleted, onLeave }: Props) {
   const t = useT();
   const [mode, setMode] = useState<'view' | 'rename' | 'delete'>('view');
   const [name, setName] = useState('');
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useBusy<'save' | 'delete' | 'out'>();
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState<boolean | null>(null);
   const mine = useShop();
+  const known = mine.status === 'ready';
   const [game, setGame] = useState<StatsGame>('gur');
 
-  const save = async () => {
-    setBusy(true);
-    const problem = await account.rename(name);
-    setBusy(false);
-    setError(problem);
-    if (!problem) setMode('view');
-  };
-  const remove = async () => {
-    setBusy(true);
-    const problem = await account.deleteAccount();
-    setBusy(false);
-    setError(problem);
-    if (problem) setMode('view');
-    else onDeleted();
-  };
+  const save = () =>
+    run('save', async () => {
+      const problem = await account.rename(name);
+      setError(problem);
+      if (!problem) setMode('view');
+    });
+  const remove = () =>
+    run('delete', async () => {
+      const problem = await account.deleteAccount();
+      setError(problem);
+      if (problem) setMode('view');
+      else onDeleted();
+    });
 
   return (
     <View style={styles.box} testID="account">
@@ -103,7 +103,8 @@ export function ProfilePanel({ profile, onDeleted, onLeave }: Props) {
             <Pressable
               accessibilityRole="button"
               onPress={() => void save()}
-              style={[styles.button, styles.buttonOn, busy && styles.dim]}
+              disabled={busy !== null}
+              style={[styles.button, styles.buttonOn, busy !== null && styles.dim]}
             >
               <Text style={styles.buttonDarkText}>{t.common.save}</Text>
             </Pressable>
@@ -130,8 +131,8 @@ export function ProfilePanel({ profile, onDeleted, onLeave }: Props) {
             <Pressable
               accessibilityRole="button"
               onPress={() => void remove()}
-              disabled={busy}
-              style={[styles.button, styles.buttonDanger, busy && styles.dim]}
+              disabled={busy !== null}
+              style={[styles.button, styles.buttonDanger, busy !== null && styles.dim]}
             >
               <Text style={styles.buttonDarkText}>{t.profile.deleteForGood}</Text>
             </Pressable>
@@ -145,7 +146,7 @@ export function ProfilePanel({ profile, onDeleted, onLeave }: Props) {
       {mode === 'view' && (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={t.shop.coinsLabel(mine.coins)}
+          accessibilityLabel={known ? t.shop.coinsLabel(mine.coins) : t.shop.open}
           onPress={() => {
             onLeave?.();
             router.push('/shop');
@@ -154,7 +155,7 @@ export function ProfilePanel({ profile, onDeleted, onLeave }: Props) {
           testID="profile-shop"
         >
           <CoinIcon size={22} />
-          <Text style={styles.shopCoins}>{t.shop.coins(mine.coins)}</Text>
+          <Text style={styles.shopCoins}>{known ? t.shop.coins(mine.coins) : '…'}</Text>
           <Text style={styles.shopOpen}>{t.shop.open} ›</Text>
         </Pressable>
       )}
@@ -196,7 +197,7 @@ export function ProfilePanel({ profile, onDeleted, onLeave }: Props) {
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            onPress={() => void account.signOut()}
+            onPress={() => void run('out', () => account.signOut())}
             style={({ pressed }) => [styles.item, pressed && styles.pressed]}
           >
             <Text style={styles.itemText}>{t.profile.signOut}</Text>
@@ -275,8 +276,8 @@ const styles = StyleSheet.create({
   },
   buttonOn: { backgroundColor: colors.accent, borderColor: colors.accent },
   buttonDanger: { backgroundColor: colors.danger, borderColor: colors.danger },
-  buttonText: { color: colors.text, fontSize: 14, fontWeight: '700' },
-  buttonDarkText: { color: '#2A2A2A', fontSize: 14, fontWeight: '800' },
+  buttonText: { color: colors.text, fontSize: 14, fontWeight: '700', textAlign: 'center' },
+  buttonDarkText: { color: '#2A2A2A', fontSize: 14, fontWeight: '800', textAlign: 'center' },
   warning: { color: colors.text, fontSize: 14, lineHeight: 20 },
   error: { color: colors.danger, fontSize: 13 },
   dim: { opacity: 0.5 },

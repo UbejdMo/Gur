@@ -22,7 +22,7 @@ const join = (...parts: string[]) => parts.join('/');
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn() }, Redirect: () => null }));
 
 /** A stand-in for the line to the server: the test sets what the server said and answers requests. */
-const GUEST: AccountSnapshot = { available: true, status: 'signedOut', profile: null };
+const GUEST: AccountSnapshot = { available: true, status: 'signedOut', profile: null, unreachable: false };
 jest.mock('@/account', () => ({
   ...jest.requireActual<typeof AccountModule>('@/account'),
   useAccount: jest.fn(() => ({ available: true, status: 'signedOut', profile: null })),
@@ -143,7 +143,7 @@ describe('Pishpirik with friends: before the table', () => {
 
   it('as in Gur, a signed-in player goes by the name on their profile: there is none to type', async () => {
     const profile = { id: 'id-1', publicId: '12345678', username: 'AnaK', avatarUrl: null };
-    whoIs({ available: true, status: 'signedIn', profile });
+    whoIs({ available: true, status: 'signedIn', profile, unreachable: false });
     await render(<OnlineEntry mode="online" onBack={() => {}} onLobby={() => {}} />);
     expect(screen.queryByLabelText('Your name')).toBeNull();
     expect(screen.getByTestId('pp-playing-as')).toHaveTextContent('AnaK');

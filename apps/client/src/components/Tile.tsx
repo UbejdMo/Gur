@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Text } from '@/components/Text';
 import { getTile } from '@gur/engine';
 import type { TileId } from '@gur/engine';
+import { Text } from '@/components/Text';
 import { colors, material, shadow, tileInk } from '@/theme';
 import { tileName, useT } from '@/i18n';
 import { themes, useThemeId } from '@/cosmetics/themes';

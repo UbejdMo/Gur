@@ -43,7 +43,14 @@ const at = (minute: number) => new Date(2026, 10, 21, 9, minute).toISOString();
  * A stand-in for the database: conversations between "me" and others, friends, and blocks.
  * Behaves like supabase/migrations/0004_messages.sql, in short.
  */
-function fakeDatabase(start: { friends?: string[]; lines?: Record<string, [boolean, string][]>; down?: boolean } = {}) {
+type Start = {
+  friends?: string[];
+  lines?: Record<string, [boolean, string][]>;
+  down?: boolean;
+  /** Messages arrive, but the answer that says so gets lost. */
+  lost?: boolean;
+};
+function fakeDatabase(start: Start = {}) {
   let next = 1;
   const friendNames = new Set(start.friends ?? []);
   const threads = new Map<string, Line[]>();
@@ -95,6 +102,7 @@ function fakeDatabase(start: { friends?: string[]; lines?: Record<string, [boole
       if (body === 'spam spam') return Promise.resolve({ status: 'too_fast' as SendStatus, line: null });
       const line: Line = { id: next, fromMe: true, body, at: at(next++), readAt: null };
       threads.set(to, [...(threads.get(to) ?? []), line]);
+      if (start.lost) return fail();
       return Promise.resolve({ status: 'sent' as SendStatus, line });
     },
     unsend: (id) => {
@@ -253,6 +261,24 @@ describe('the messages store', () => {
     expect(pokes).toHaveLength(1);
   });
 
+  it('a message that arrived though the answer got lost counts as sent: tapped again, it would arrive twice', async () => {
+    const lost = { friends: ['Ben'], lines: { Ben: [[true, 'Hi'] as [boolean, string]] }, lost: true };
+    const { messages, pokes } = await stores(lost);
+    await messages.open('id-Ben');
+    expect(await messages.send('id-Ben', 'Still there?')).toEqual({ ok: true, message: null });
+    expect(messages.get().threads['id-Ben']!.lines.map((l) => l.body)).toEqual(['Hi', 'Still there?']);
+    expect(pokes).toEqual(['id-Ben']);
+
+    // the conversation was never here, so nobody can tell: it is shown now, and the text stays to send
+    const blind = await stores(lost);
+    expect(await blind.messages.send('id-Ben', 'Hello?')).toEqual({
+      ok: false,
+      message: 'Not sent. Check your connection and try again',
+    });
+    expect(blind.messages.get().threads['id-Ben']!.lines.map((l) => l.body)).toEqual(['Hi', 'Hello?']);
+    expect(blind.pokes).toEqual([]);
+  });
+
   it('news from the server fetches the new message; on screen it is read at once, otherwise counted', async () => {
     const { messages, arrive, calls } = await stores({ friends: ['Ben', 'Cem'], lines: { Ben: [[true, 'Hi']] } });
     await messages.open('id-Ben');
@@ -405,7 +431,7 @@ describe('the messages store', () => {
     expect(messages.get().status).toBe('failed');
     await messages.open('id-Ben');
     expect(messages.get().threads['id-Ben']!.status).toBe('failed');
-    expect((await messages.send('id-Ben', 'hi')).message).toMatch(/did not work/);
+    expect((await messages.send('id-Ben', 'hi')).message).toMatch(/^Not sent/);
     expect(await messages.block('id-Ben')).toMatch(/did not work/);
   });
 

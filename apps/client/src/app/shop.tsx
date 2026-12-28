@@ -1,30 +1,34 @@
 import { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { Text } from '@/components/Text';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tileId } from '@gur/engine';
 import { cardId } from '@gur/pishpirik';
-import { account, shop, useAccount, useShop } from '@/account';
-import { KINDS } from '@/account/shop';
+import { Text } from '@/components/Text';
+import { shop, useAccount, useShop } from '@/account';
+import { KINDS, SET_KINDS } from '@/account/shop';
 import type { BuyStatus, Kind, ShopItem } from '@/account/shop';
 import { Avatar } from '@/components/Avatar';
 import { CoinIcon } from '@/components/Coins';
 import { FeltDress, feltStyle, tableSkinOf } from '@/components/FeltDress';
 import { Framed } from '@/components/Look';
+import { CouldNotLoad, SignInNote } from '@/components/SignInNote';
 import { RackPicture } from '@/components/RackBody';
 import { ChatBubble } from '@/components/SpeechBubble';
 import { Tile } from '@/components/Tile';
 import { TopBar } from '@/components/TopBar';
+import { FreshCover } from '@/components/FreshCover';
+import { Popover } from '@/components/Popover';
 import { AVATAR_IDS, avatarImages, isAvatarId } from '@/cosmetics/skins';
 import { COIN_DESIGNS, PREMIUM_DESIGNS, isPremium, isThemeId } from '@/cosmetics/themes';
 import type { ThemeId } from '@/cosmetics/themes';
 import { Showcase } from '@/cosmetics/Showcase';
 import { useBackCloses } from '@/hooks/backCloses';
+import { useBusy } from '@/hooks/useBusy';
 import { useT } from '@/i18n';
 import { Card } from '@/pishpirik/Card';
 import { brassButton, colors, leatherButton, leatherPanel, material, room, serif, shadow } from '@/theme';
-import { returnAddress } from '@/account/returnAddress';
+import { useSignIn } from '@/account/useSignIn';
 
 /**
  * The shop: every design, kind by kind (sets, cards, tiles, table, rack, avatars, frames, chat
@@ -54,7 +58,6 @@ const EURO_PRICE: Record<string, number> = {
   chat: 149,
   set: 999,
 };
-const SET_KINDS: readonly Kind[] = ['cards', 'tiles', 'table', 'rack', 'frame', 'chat'];
 
 /** Every item of a tab, in the shop's order: coin designs first, then premium. */
 function itemsOf(tab: Tab, catalogue: readonly ShopItem[]): ShopItem[] {
@@ -92,18 +95,24 @@ function itemsOf(tab: Tab, catalogue: readonly ShopItem[]): ShopItem[] {
 export default function ShopScreen() {
   const t = useT();
   const mine = useShop();
-  const { available, profile } = useAccount();
+  const { available, profile, status, unreachable } = useAccount();
   const insets = useSafeAreaInsets();
   const screen = useWindowDimensions();
   const [tab, setTab] = useState<Tab>('sets');
   const [ownedOnly, setOwnedOnly] = useState(false);
-  const [busy, setBusy] = useState<string | null>(null);
+  const { busy, run } = useBusy();
+  // The item a player tapped Buy on: asked once more before the coins go.
+  const [buying, setBuying] = useState<ShopItem | null>(null);
   const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null);
   // A design seen up close, as on its board (also from an address: /shop?preview=kosovoDiamond).
   const asked = useLocalSearchParams<{ preview?: string }>().preview;
   const [preview, setPreview] = useState<ThemeId | null>(isThemeId(asked) && asked !== 'classic' ? asked : null);
   useBackCloses(preview !== null, () => setPreview(null));
   const signedIn = Boolean(profile);
+  // What you have is known: until then, nothing here may be bought or put to use.
+  const known = signedIn && mine.status === 'ready';
+  const { busy: leaving, problem: notIn, signIn } = useSignIn(true);
+  const canSignIn = available && status === 'signedOut' && !unreachable && !leaving;
   const space = Math.min(screen.width, 1000) - insets.left - insets.right - 32;
   const columns = space >= 760 ? 4 : space >= 540 ? 3 : 2;
   const cardW = Math.floor((space - (columns - 1) * 12) / columns);
@@ -118,29 +127,39 @@ export default function ShopScreen() {
   const nameOf = (design: string) => t.shop.names[design] ?? design;
 
   const wear = async (item: ShopItem) => {
-    setNotice(null);
-    setBusy(item.id);
-    if (item.kind === 'set') {
-      for (const kind of SET_KINDS) await shop.use(kind, item.design);
-    } else {
-      await shop.use(item.kind, item.design);
-    }
-    setBusy(null);
+    const saved = item.kind === 'set' ? await shop.useSet(item.design) : await shop.use(item.kind, item.design);
+    if (!saved) setNotice({ text: t.shop.failed, error: true });
+    return saved;
   };
+  const use = (item: ShopItem) =>
+    run(item.id, async () => {
+      setNotice(null);
+      await wear(item);
+    });
 
-  const buy = async (item: ShopItem) => {
-    setNotice(null);
-    setBusy(item.id);
-    const status: BuyStatus = await shop.buy(item.id);
-    if (status === 'ok' || status === 'owned') {
-      if (item.design !== 'allPremium') await wear(item);
-      setNotice({ text: t.shop.bought(nameOf(item.design)), error: false });
-    } else if (status === 'notEnough') {
-      setNotice({ text: t.shop.notEnough((item.coins ?? 0) - shop.get().coins), error: true });
-    } else {
-      setNotice({ text: t.shop.failed, error: true });
+  const buy = (item: ShopItem) =>
+    run(item.id, async () => {
+      setNotice(null);
+      setBuying(null);
+      const answer: BuyStatus = await shop.buy(item.id);
+      if (answer === 'ok' || answer === 'owned') {
+        const worn = await wear(item);
+        const name = nameOf(item.design);
+        setNotice({ text: worn ? t.shop.bought(name) : t.shop.boughtOnly(name), error: false });
+      } else if (answer === 'notEnough') {
+        setNotice({ text: t.shop.notEnough((item.coins ?? 0) - shop.get().coins), error: true });
+      } else {
+        setNotice({ text: t.shop.failed, error: true });
+      }
+    });
+  /** Buy was tapped: with too few coins it says so, otherwise it asks once more. */
+  const ask = (item: ShopItem) => {
+    const missing = (item.coins ?? 0) - mine.coins;
+    if (missing > 0) setNotice({ text: t.shop.notEnough(missing), error: true });
+    else {
+      setNotice(null);
+      setBuying(item);
     }
-    setBusy(null);
   };
 
   const items = itemsOf(tab, mine.catalogue);
@@ -172,24 +191,16 @@ export default function ShopScreen() {
           <Text style={styles.title} accessibilityRole="header">
             {t.shop.title}
           </Text>
-          {signedIn && (
+          {known && (
             <View style={styles.balance} testID="shop-coins">
               <CoinIcon size={22} />
               <Text style={styles.balanceText}>{t.shop.coins(mine.coins)}</Text>
             </View>
           )}
         </View>
-        {!signedIn && available && (
-          <View style={styles.note}>
-            <Text style={styles.noteText}>{t.shop.guest}</Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => void account.signIn(returnAddress(true))}
-              style={({ pressed }) => [styles.brass, pressed && styles.pressed]}
-            >
-              <Text style={styles.brassText}>{t.shop.signIn}</Text>
-            </Pressable>
-          </View>
+        {!signedIn && available && <SignInNote text={t.shop.guest} button={t.shop.signIn} keepQuery />}
+        {signedIn && mine.status === 'failed' && (
+          <CouldNotLoad text={t.shop.notLoaded} onRetry={() => void shop.refresh()} />
         )}
         {mine.owner && (
           <Text style={styles.ownerNote} testID="owner-note">
@@ -237,13 +248,13 @@ export default function ShopScreen() {
         <Text style={styles.hint}>
           {tab === 'avatar' ? t.shop.avatarHint : ownedOnly ? t.shop.ownedHint : t.shop.tapHint}
         </Text>
-        {notice && (
+        {(notice || notIn) && (
           <Text
-            style={[styles.notice, notice.error && styles.noticeError]}
+            style={[styles.notice, (notice?.error ?? true) && styles.noticeError]}
             testID="shop-notice"
             accessibilityLiveRegion="polite"
           >
-            {notice.text}
+            {notice?.text ?? notIn}
           </Text>
         )}
 
@@ -263,7 +274,9 @@ export default function ShopScreen() {
               >
                 {premium && (
                   <View style={styles.ribbon}>
-                    <Text style={styles.ribbonText}>{t.shop.premium}</Text>
+                    <Text style={styles.ribbonText} allowFontScaling={false}>
+                      {t.shop.premium}
+                    </Text>
                   </View>
                 )}
                 {isThemeId(item.design) && item.design !== 'classic' ? (
@@ -311,8 +324,8 @@ export default function ShopScreen() {
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={`${t.shop.use}: ${label}`}
-                      disabled={busy !== null || !signedIn}
-                      onPress={() => void wear(item)}
+                      disabled={busy !== null || !known}
+                      onPress={() => void use(item)}
                       style={({ pressed }) => [styles.action, styles.brass, pressed && styles.pressed]}
                     >
                       <Text style={styles.brassText}>{t.shop.use}</Text>
@@ -327,12 +340,12 @@ export default function ShopScreen() {
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={`${signedIn ? t.shop.buyFor(t.shop.coins(item.coins ?? 0)) : t.shop.signIn}: ${label}`}
-                    disabled={busy !== null || !(signedIn || available)}
-                    onPress={() => void (signedIn ? buy(item) : account.signIn(returnAddress(true)))}
+                    disabled={signedIn ? busy !== null || !known : !canSignIn}
+                    onPress={() => (signedIn ? ask(item) : void signIn())}
                     style={({ pressed }) => [
                       styles.action,
                       signedIn ? styles.brass : styles.leather,
-                      (busy !== null || !(signedIn || available)) && styles.dim,
+                      (signedIn ? busy !== null || !known : !canSignIn) && styles.dim,
                       pressed && styles.pressed,
                     ]}
                   >
@@ -378,8 +391,41 @@ export default function ShopScreen() {
               <Text style={styles.brassText}>{t.showcase.close}</Text>
             </Pressable>
           </ScrollView>
+          <FreshCover />
         </View>
       )}
+      <Popover
+        title={buying ? nameOf(buying.design) : ''}
+        place="centre"
+        open={buying !== null}
+        onClose={() => setBuying(null)}
+        testID="buy-confirm"
+      >
+        {buying && (
+          <>
+            <Text style={styles.askText}>
+              {t.shop.buyAsk(t.shop.coins(buying.coins ?? 0), t.shop.coins(mine.coins - (buying.coins ?? 0)))}
+            </Text>
+            <View style={styles.askButtons}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setBuying(null)}
+                style={({ pressed }) => [styles.leather, styles.askButton, pressed && styles.pressed]}
+              >
+                <Text style={styles.leatherText}>{t.common.cancel}</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void buy(buying)}
+                style={({ pressed }) => [styles.brass, styles.askButton, pressed && styles.pressed]}
+                testID="buy-yes"
+              >
+                <Text style={styles.brassText}>{t.shop.buyFor((buying.coins ?? 0).toLocaleString())}</Text>
+              </Pressable>
+            </View>
+          </>
+        )}
+      </Popover>
     </View>
   );
 }
@@ -540,8 +586,6 @@ const styles = StyleSheet.create({
     ...leatherButton,
   },
   balanceText: { color: colors.accentLight, fontWeight: '800', fontSize: 16 },
-  note: { ...leatherPanel, padding: 14, borderRadius: 14, gap: 10, alignItems: 'center', maxWidth: 560 },
-  noteText: { color: colors.text, fontSize: 14, textAlign: 'center', lineHeight: 20 },
   ownerNote: { color: colors.accentLight, fontSize: 14, fontWeight: '700' },
   switch: { flexDirection: 'row', gap: 8 },
   switchButton: { paddingVertical: 9, paddingHorizontal: 22, borderRadius: 20 },
@@ -592,12 +636,15 @@ const styles = StyleSheet.create({
   price: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   priceText: { color: colors.text, fontSize: 15, fontWeight: '800' },
   action: { alignSelf: 'stretch', paddingVertical: 8, borderRadius: 12, alignItems: 'center' },
+  askText: { color: colors.text, fontSize: 16, lineHeight: 23 },
+  askButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  askButton: { flexGrow: 1, minWidth: 120, paddingVertical: 12 },
   brass: { ...brassButton, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 12, alignItems: 'center' },
-  brassText: { color: colors.cardText, fontWeight: '800', fontSize: 14 },
+  brassText: { color: colors.cardText, fontWeight: '800', fontSize: 14, textAlign: 'center' },
   leather: { ...leatherButton, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 12, alignItems: 'center' },
-  leatherText: { color: colors.text, fontWeight: '700', fontSize: 14 },
+  leatherText: { color: colors.text, fontWeight: '700', fontSize: 14, textAlign: 'center' },
   inUse: { backgroundColor: 'rgba(243, 218, 156, 0.12)', borderWidth: 1, borderColor: 'rgba(243, 218, 156, 0.4)' },
-  inUseText: { color: colors.accentLight, fontWeight: '800', fontSize: 14 },
+  inUseText: { color: colors.accentLight, fontWeight: '800', fontSize: 14, textAlign: 'center' },
   dim: { opacity: 0.6 },
   pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
   sheetBack: {

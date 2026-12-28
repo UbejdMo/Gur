@@ -95,6 +95,7 @@ function service(answer: (game: BoardGame, period: BoardPeriod, scope: BoardScop
     }),
     buy: async () => 'failed',
     use: async () => false,
+    useSet: async () => false,
     claimDaily: async () => 0,
     claimPractice: async () => 0,
     card: async () => null,
