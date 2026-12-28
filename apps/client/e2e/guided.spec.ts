@@ -1,18 +1,9 @@
 import { expect } from '@playwright/test';
-import type { Locator, Page } from '@playwright/test';
-import { test } from './helpers';
+import type { Page } from '@playwright/test';
+import { drag, test } from './helpers';
 
 // The guided first game of Gur (src/app/gur-learn.tsx): offered the first time Gur's first screen
 // opens, played with a coach at the top of the table, and skippable at any time.
-
-/** Drags with the mouse in small steps, like a person would (as in e2e/play.spec.ts). */
-async function drag(page: Page, from: Locator, to: { x: number; y: number }) {
-  const box = (await from.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(to.x, to.y, { steps: 12 });
-  await page.mouse.up();
-}
 
 /** The coach never hides what its step asks for: the middle, the tiles in front of you, and your rack. */
 async function clearOfTable(page: Page) {

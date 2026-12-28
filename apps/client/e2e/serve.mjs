@@ -31,5 +31,13 @@ createServer(async (req, res) => {
   const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
   const found = (await file(join(root, path))) ?? (await file(join(root, path + '.html'))) ?? join(root, 'index.html');
   res.writeHead(200, { 'Content-Type': types[extname(found)] ?? 'application/octet-stream' });
-  res.end(await readFile(found));
+  const body = await readFile(found);
+  res.end(found.endsWith('index.html') ? allowTests(String(body)) : body);
 }).listen(port);
+
+/** The game's page may talk to the real servers only (scripts/finish-web.mjs): here, to the tests' own as well. */
+function allowTests(html) {
+  return html
+    .replace("connect-src 'self'", "connect-src 'self' http://localhost:* ws://localhost:*")
+    .replace("img-src 'self'", "img-src 'self' https://pictures.test");
+}

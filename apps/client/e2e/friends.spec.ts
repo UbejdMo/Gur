@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
-import type { Browser, Locator, Page } from '@playwright/test';
+import type { Browser, Page } from '@playwright/test';
 import { SERVER_PORT } from '../playwright.config';
-import { test } from './helpers';
+import { drag, test } from './helpers';
 
 /** A player in a browser of their own, pointed at the game server the tests started. */
 async function player(browser: Browser, contextOptions: Parameters<Browser['newContext']>[0]) {
@@ -13,15 +13,6 @@ async function player(browser: Browser, contextOptions: Parameters<Browser['newC
   await page.goto('/gur');
   await page.getByRole('button', { name: 'Play with friends' }).click();
   return page;
-}
-
-/** Presses on a tile and drags it to a point, in steps, the way a finger or mouse would. */
-async function drag(page: Page, from: Locator, to: { x: number; y: number }) {
-  const box = (await from.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(to.x, to.y, { steps: 8 });
-  await page.mouse.up();
 }
 
 /** Drags the first tile of the rack up off it: a discard. Returns the tile's name. */

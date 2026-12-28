@@ -50,6 +50,10 @@ test('a player signs in, renames themselves, and plays under that name with thei
   await ana.getByLabel('New name').fill('taken');
   await ana.getByRole('button', { name: 'Save' }).click();
   await expect(ana.getByTestId('account-error')).toHaveText('Somebody already has that name');
+  // and one that could pass for the game's owners
+  await ana.getByLabel('New name').fill('Gurik_Admin');
+  await ana.getByRole('button', { name: 'Save' }).click();
+  await expect(ana.getByTestId('account-error')).toHaveText('That name cannot be used. Please choose another');
   const name = `Ana_${Date.now() % 100000}_${testInfo.workerIndex}`;
   await ana.getByLabel('New name').fill(name);
   await ana.getByRole('button', { name: 'Save' }).click();

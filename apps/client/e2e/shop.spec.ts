@@ -79,8 +79,18 @@ test('a signed-in player buys a whole design with coins, and their tables are in
   await expect(page).toHaveURL(/\/missions$/);
   await page.getByRole('button', { name: 'Open the shop ›' }).click();
   await expect(page).toHaveURL(/\/shop$/);
-  await page.getByRole('button', { name: 'Buy for 16,000 coins: Emerald Felt' }).click();
+  // so many coins do not go at one tap: it asks, and a double tap on yes is one purchase
+  await page.getByRole('button', { name: 'Buy for 16,000 coins: Emerald Felt' }).dblclick();
+  await expect(page.getByTestId('buy-confirm')).toContainText(
+    'Buy it for 16,000 coins? You have 4,000 coins left after that.',
+  );
+  await info.attach('buying', { body: await page.screenshot(), contentType: 'image/png' });
+  await expect(page.getByTestId('shop-coins')).toContainText('20,000 coins');
+  const purchases: string[] = [];
+  page.on('request', (request) => request.url().includes('buy_with_coins') && purchases.push(request.url()));
+  await page.getByTestId('buy-yes').dblclick();
   await expect(page.getByTestId('shop-notice')).toHaveText('Emerald Felt is yours, and in use now.');
+  expect(purchases).toHaveLength(1);
   await expect(page.getByTestId('shop-coins')).toContainText('4,000 coins');
   await expect(page.getByTestId('shop-item-set:emeraldFelt')).toContainText('In use');
   await page.getByTestId('shop-owned').click();

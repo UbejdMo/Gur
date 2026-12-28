@@ -20,6 +20,9 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}`,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
+    // The browser's own copy of the game (public/sw.js) would answer in place of the pictures and
+    // servers the tests put in the way; e2e/bad-connection.spec.ts tries it out.
+    serviceWorkers: 'block',
     // Every browser here has done the guided first games, so they are not offered on the games'
     // first screens; e2e/guided.spec.ts starts from a browser that has not.
     storageState: {

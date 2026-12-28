@@ -1,17 +1,40 @@
 import { expect, test as playwright } from '@playwright/test';
-import type { Browser, Page } from '@playwright/test';
+import type { Browser, Locator, Page } from '@playwright/test';
 import { ACCOUNTS_KEY, ACCOUNTS_PORT, SERVER_PORT } from '../playwright.config';
 
 /**
- * The `test` of every file here: Playwright's, and when a test is over it closes the browsers the test opened for
- * its players. Left open, their games played on behind the tests that came after: with 18 of them, one of 4 seconds
- * took 32, and now and then one ran out of time.
+ * The `test` of every file here: Playwright's, and for every browser a test opens,
+ *
+ * - it talks to the servers the tests started, never to the real ones, unless the test says otherwise;
+ * - the page's own policy (scripts/finish-web.mjs) refuses nothing: what the game asks for here and does not get,
+ *   it would not get on the real site either (`nothingRefused`, for the test that tries to break in);
+ * - when the test is over it is closed. Left open, the games played on behind the tests that came after: with 18
+ *   of them, one of 4 seconds took 32, and now and then one ran out of time.
  */
-export const test = playwright.extend<{ leavesNothingOpen: void }>({
-  leavesNothingOpen: [
-    async ({ browser }, runTest) => {
+export const test = playwright.extend<{ nothingRefused: boolean; everyBrowser: void }>({
+  nothingRefused: [true, { option: true }],
+  everyBrowser: [
+    async ({ browser, nothingRefused }, runTest) => {
+      const refused: string[] = [];
+      const newContext = browser.newContext.bind(browser);
+      browser.newContext = async (options) => {
+        const context = await newContext(options);
+        await context.addInitScript(
+          ({ server, accounts }) => Object.assign(window, { __GUR_SERVER__: server, __GUR_ACCOUNTS__: accounts }),
+          {
+            server: `http://localhost:${SERVER_PORT}`,
+            accounts: { url: `http://localhost:${ACCOUNTS_PORT}`, key: ACCOUNTS_KEY },
+          },
+        );
+        context.on('console', (message) => {
+          if (/Content Security Policy/i.test(message.text())) refused.push(message.text());
+        });
+        return context;
+      };
       await runTest();
+      browser.newContext = newContext;
       await Promise.all(browser.contexts().map((context) => context.close()));
+      if (nothingRefused) expect(refused).toEqual([]);
     },
     { auto: true },
   ],
@@ -125,4 +148,17 @@ export async function ownGameServer(waitSeconds: number) {
   }
   await stop();
   throw new Error('The game server for this test did not start');
+}
+
+/**
+ * Presses on a tile and drags it to a point, in small steps, as a finger or a mouse would. (A screen that has only
+ * just come up does not mind the finger yet, `FreshCover`: this waits until the tile can be touched.)
+ */
+export async function drag(page: Page, from: Locator, to: { x: number; y: number }) {
+  await from.hover();
+  const box = (await from.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 12 });
+  await page.mouse.up();
 }

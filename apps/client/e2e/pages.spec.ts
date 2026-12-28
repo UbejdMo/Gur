@@ -88,3 +88,28 @@ test('without JavaScript there is no loading screen, nothing being on its way: o
   await expect(page.getByTestId('loading')).toBeHidden();
   await context.close();
 });
+
+test.describe('somebody trying to break in', () => {
+  test.use({ nothingRefused: false });
+  test("the game's page runs no script that is not its own, and talks to nobody else", async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByTestId('game-gur')).toBeVisible();
+    const policy = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
+    expect(policy).toMatch(/default-src 'none'/);
+    expect(policy).not.toMatch(/script-src[^;]*unsafe/);
+    const refused = await page.evaluate(async () => {
+      const said: string[] = [];
+      document.addEventListener('securitypolicyviolation', (event) => said.push(event.effectiveDirective));
+      // what somebody would try who got something into the page
+      const script = document.createElement('script');
+      script.textContent = 'window.__got_in = true';
+      document.body.append(script);
+      document.body.insertAdjacentHTML('beforeend', '<img src="nothing.png" onerror="window.__got_in = true">');
+      await fetch('https://example.com/?taken=everything').catch(() => undefined);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      return { said, gotIn: '__got_in' in window };
+    });
+    expect(refused.gotIn).toBe(false);
+    expect(refused.said).toEqual(expect.arrayContaining(['script-src-elem', 'script-src-attr', 'connect-src']));
+  });
+});
