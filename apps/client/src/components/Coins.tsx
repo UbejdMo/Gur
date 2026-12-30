@@ -40,7 +40,7 @@ export function CoinsButton({ crowded }: { crowded?: boolean }) {
       accessibilityRole="button"
       accessibilityLabel={known ? t.missions.coinsLabel(mine.coins, waiting) : t.missions.title}
       onPress={() => router.push('/missions')}
-      style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.pill, width < 360 && styles.pillNarrow, pressed && styles.pressed]}
       testID="coins"
     >
       <CoinIcon size={18} />
@@ -62,6 +62,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     ...leatherButton,
   },
+  pillNarrow: { gap: 3, paddingHorizontal: 6 },
   text: { color: colors.accentLight, fontWeight: '800', fontSize: 14 },
   // Something to claim: a small red dot on the pill's corner.
   dot: {

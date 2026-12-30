@@ -291,9 +291,7 @@ export default function ShopScreen() {
                 ) : (
                   <Preview item={item} width={cardW - 20} me={profile} />
                 )}
-                <Text style={styles.itemName} numberOfLines={2}>
-                  {label}
-                </Text>
+                <Text style={styles.itemName}>{label}</Text>
                 {item.kind === 'set' && (
                   <Text style={styles.itemNote}>
                     {item.design === 'allPremium' ? t.shop.allPremiumContents : t.shop.setContents}

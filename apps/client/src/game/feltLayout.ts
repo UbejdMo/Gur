@@ -34,7 +34,7 @@ export function discardRowHeight(tile: number): number {
  * How far a block's badge stands up from its top edge: over the table's empty corner, beside the row
  * of the player across, and never on the tiles, whose numbers it would cover.
  */
-export const BLOCK_BADGE = 18;
+export const BLOCK_BADGE = 17;
 
 /**
  * A player at the side may have their six tiles in a block instead: two across and three down on an

@@ -19,8 +19,10 @@ const SIZES: Record<string, readonly (readonly [number, number])[]> = {
     [1024, 768],
     [1366, 650],
   ],
-  // a small Android, an iPhone SE and an ordinary iPhone in the browser, the ordinary one in the app, a big iPhone
+  // the narrowest (320 points: an iPhone or Android whose display is zoomed), a small Android, an iPhone SE and an
+  // ordinary iPhone in the browser, the ordinary one in the app, a big iPhone
   phone: [
+    [320, 568],
     [360, 640],
     [375, 553],
     [390, 664],
@@ -174,6 +176,7 @@ function lyingOver(page: Page): Promise<string[]> {
       [captured, [...captured, ...panels, ...all('deck', 'pile-note')], 1],
       [dots, [...words, ...captured], 1],
       [all('table-chat-button'), titles, 1],
+      [all('away-notice', 'connection-lost'), all('leave', 'leave-game', 'table-chat-button', 'sound', 'vibrate'), 1],
       [buttons, buttons, 1],
     ];
     const name = (e: HTMLElement) => e.dataset.testid ?? e.getAttribute('aria-label') ?? e.textContent;
@@ -269,7 +272,7 @@ async function hurry(page: Page, until: Locator) {
 }
 
 // each looks at many screens in many sizes
-test.describe.configure({ timeout: 90_000 });
+test.describe.configure({ timeout: 120_000 });
 
 test('larger text on the phone: the words are larger, the tiles and what is big already are not', async ({ page }) => {
   const sizes = async () => {
@@ -376,14 +379,14 @@ for (const text of [1, LARGER])
       await page.goto('/friends');
       await page.getByRole('button', { name: /^(Create a lobby|Krijo një dhomë)$/ }).click();
       await expect(page.getByTestId('lobby-code')).toBeVisible();
-      await expectWhole(page, `Gur's waiting room (${language})`);
+      await expectWhole(page, `Gur's waiting room (${language})`, { names: [ana.name] });
       await page.getByTestId('table-chat-button').click();
       await expect(page.getByTestId('table-chat')).toBeVisible();
-      await expectWhole(page, `the chat at a table (${language})`);
+      await expectWhole(page, `the chat at a table (${language})`, { names: [ana.name] });
       await page.goto('/pishpirik/friends');
       await page.getByTestId('create-table').click();
       await expect(page.getByTestId('pp-lobby-code')).toBeVisible();
-      await expectWhole(page, `Pishpirik's waiting room (${language})`);
+      await expectWhole(page, `Pishpirik's waiting room (${language})`, { names: [ana.name] });
     }
     for (const player of [ana, ben, cem]) await player.page.context().close();
   });
@@ -449,6 +452,17 @@ test('four players with the longest names, titles and frames, at both tables', a
   await expect(ben.getByTestId('frame-kosovoDiamond')).toBeVisible();
   await expectWhole(ben, "long names at Gur's table", { names });
 
+  // one of them leaves in the middle of it: what they are asked, what the others see, and the way back
+  await ben.getByTestId('leave-game').click();
+  await expect(ben.getByTestId('leave-confirm')).toBeVisible();
+  await expectWhole(ben, "leaving Gur's table", { names });
+  await ben.getByTestId('leave-confirm').getByRole('button', { name: 'Dil' }).click();
+  await expect(host.getByTestId('away-notice')).toBeVisible();
+  await expectWhole(host, "somebody away from Gur's table", { names });
+  await ben.goto('/');
+  await expect(ben.getByTestId('rejoin-gur')).toBeVisible();
+  await expectWhole(ben, 'the way back to a game', { names });
+
   await host.goto('/pishpirik/friends');
   await expect(host.getByTestId('pp-playing-as')).toHaveText(names[0]!);
   await host.getByTestId('create-table').click();
@@ -465,6 +479,12 @@ test('four players with the longest names, titles and frames, at both tables', a
   await host.getByTestId('pp-start').click();
   await expect(ben.getByTestId('hand-card').first()).toBeVisible();
   await expectWhole(ben, "long names at Pishpirik's table", { names });
+  await ben.getByTestId('leave').click();
+  await expect(ben.getByRole('button', { name: 'Dil', exact: true })).toBeVisible();
+  await expectWhole(ben, "leaving Pishpirik's table", { names });
+  await ben.getByRole('button', { name: 'Dil', exact: true }).click();
+  await expect(host.getByTestId('away-notice')).toBeVisible();
+  await expectWhole(host, "somebody away from Pishpirik's table", { names });
   for (const page of pages) await page.context().close();
 });
 

@@ -216,9 +216,13 @@ function TableInRoundDesign({ table: p, overlay, onLeave, leaveNote, speech, cha
         small={(wide && !short) || (!wide && seat === YOU && (snug || width < 380))}
         tiny={low}
         slim={snug && seat !== YOU}
+        narrow={snug && seat !== YOU && width < 360}
         // Only the points where the number of tiles has no room: three panels side by side on an upright phone, or
-        // yours while the Close button takes a good part of its line.
-        brief={low || (wide ? room !== undefined && room < ROOM_FOR_ALL : seat === YOU ? p.canClose : width < 560)}
+        // yours on the narrowest phones, and while the Close button takes a good part of its line.
+        brief={
+          low ||
+          (wide ? room !== undefined && room < ROOM_FOR_ALL : seat === YOU ? p.canClose || width < 360 : width < 560)
+        }
         speech={speech?.[seat] ?? null}
         // Players near the top of the screen get theirs below, so it stays on screen; on a low table that is everybody.
         speechBelow={seat !== YOU && (!wide || low || seat === around.across)}
@@ -767,7 +771,9 @@ const styles = StyleSheet.create({
   confirmButton: {
     flex: 1,
     alignItems: 'center',
+    justifyContent: 'center',
     paddingVertical: 11,
+    paddingHorizontal: 8,
     borderRadius: 22,
     ...leatherButton,
   },
@@ -777,8 +783,8 @@ const styles = StyleSheet.create({
     backgroundImage: material.joker,
     borderColor: 'rgba(243, 218, 156, 0.6)',
   },
-  confirmLeaveText: { color: colors.text, fontSize: 15, fontWeight: '900' },
-  confirmKeepText: { color: colors.text, fontSize: 15, fontWeight: '700' },
+  confirmLeaveText: { color: colors.text, fontSize: 15, fontWeight: '900', textAlign: 'center' },
+  confirmKeepText: { color: colors.text, fontSize: 15, fontWeight: '700', textAlign: 'center' },
   // Your rack with a panel at each end: you and the status on the left, joker and buttons on the right.
   rackRow: { flexDirection: 'row', alignItems: 'stretch', justifyContent: 'center' },
   rackSide: { flex: 1, minWidth: 0 },
