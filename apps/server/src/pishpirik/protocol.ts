@@ -10,7 +10,7 @@
  */
 import type { ThemeId } from '../cosmetics';
 import type { CardId, PlayerView, Settings } from '@gur/pishpirik';
-import type { Ack, ChatLine, LeftChoice, MemberView, OpponentLeft, RewardNews, SeatLook } from '../protocol';
+import type { Ack, ChatLine, LeftChoice, MemberView, OpponentLeft, RewardNews, SeatKey, SeatLook } from '../protocol';
 
 export type { Ack, ChatLine, LeftChoice, MemberView, OpponentLeft, RewardNews, SeatLook };
 
@@ -84,14 +84,23 @@ export interface PishpirikLobbyState {
 type Reply<T = unknown> = (answer: Ack<T>) => void;
 
 export interface PishpirikClientToServerEvents {
-  /** Open a new lobby. `memberId` is your key to it: keep it to get back in after a dropped connection. */
+  /**
+   * Open a new lobby. `memberId` is your key to it: keep it to get back in after a dropped connection.
+   * `insteadOf` (here, and with `join` and `find`), as in Gur: the seat you had before, given up for good now.
+   */
   create: (
-    request: { name: string; settings?: Partial<PishpirikLobbySettings>; token?: string | null; theme?: string },
+    request: {
+      name: string;
+      settings?: Partial<PishpirikLobbySettings>;
+      token?: string | null;
+      theme?: string;
+      insteadOf?: SeatKey;
+    },
     reply: Reply<{ code: string; memberId: string }>,
   ) => void;
   /** Join a friend's lobby by its code. `token` as in Gur: a signed-in player goes by their profile. */
   join: (
-    request: { code: string; name: string; token?: string | null; theme?: string },
+    request: { code: string; name: string; token?: string | null; theme?: string; insteadOf?: SeatKey },
     reply: Reply<{ code: string; memberId: string }>,
   ) => void;
   /**
@@ -99,16 +108,22 @@ export interface PishpirikClientToServerEvents {
    * (or opens a new one). Without `length`, a short game: one round.
    */
   find: (
-    request: { name: string; length?: PublicLength; token?: string | null; theme?: string },
+    request: {
+      name: string;
+      length?: PublicLength;
+      token?: string | null;
+      theme?: string;
+      insteadOf?: SeatKey;
+    },
     reply: Reply<{ code: string; memberId: string }>,
   ) => void;
-  /** Come back after losing the connection. */
+  /** Come back to your seat: after losing the connection, or after Leave while it still waits for you. */
   rejoin: (request: { code: string; memberId: string; theme?: string }, reply: Reply) => void;
   /**
    * As in Gur: whether your seat from an earlier visit is still held (`held`), and if its game is over
    * (`over`), without sitting you down at it: the app offers "Go back to your game" only for a
    * held seat whose game is still on, and you choose whether to go back. `waitsMs`: how much
-   * longer the seat waits as if you never went (the 20 seconds after your app went away), for the
+   * longer the seat waits as if you never went (30 seconds, `AWAY_GRACE_MS`), for the
    * button's countdown; null when that is not counting down (after it the seat can still be held).
    */
   peek: (
@@ -137,7 +152,10 @@ export interface PishpirikClientToServerEvents {
   next: (reply: Reply) => void;
   /** A public table whose game is over: you would play again with the same players, at the same table. */
   rematch: (reply: Reply) => void;
+  /** Leaves the lobby for good, at any time. */
   leave: (reply: Reply) => void;
+  /** As in Gur: leaves the table with the way back open for a while, in the middle of a game (`held`). */
+  stepAway: (reply: Reply<{ held: boolean }>) => void;
   /** The other player of a two-player game has gone: end the game and win, or play on with a bot. */
   leftChoice: (request: { choice: LeftChoice }, reply: Reply) => void;
   /** Says something to the table: up to 200 characters, or one emoji. */

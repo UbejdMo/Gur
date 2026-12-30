@@ -20,6 +20,26 @@ export function ownSeat(
 }
 
 /**
+ * The seat a player had before they sat down somewhere else, by its key (`insteadOf`): given up for
+ * good at once, so nobody at that table waits for them any longer. Nothing happens when it has gone
+ * already, or when they are still there from another tab or device (`isHere`).
+ */
+export function giveUpSeat(
+  lobbies: { find: (code: unknown) => { has: (memberId: string) => boolean; leave: (memberId: string) => void } },
+  seat: unknown,
+  isHere: (memberId: string) => boolean,
+): void {
+  const { code, memberId } = (typeof seat === 'object' && seat ? seat : {}) as { code?: unknown; memberId?: unknown };
+  if (typeof memberId !== 'string' || isHere(memberId)) return;
+  try {
+    const lobby = lobbies.find(code);
+    if (lobby.has(memberId)) lobby.leave(memberId);
+  } catch {
+    // that lobby has gone
+  }
+}
+
+/**
  * The lobby of a seat somebody comes back to with the key they were given. The answer is the same
  * whether the lobby or the seat is gone, so it does not tell which codes are lobbies.
  */

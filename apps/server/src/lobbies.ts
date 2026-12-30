@@ -24,7 +24,7 @@ export interface LobbiesConfig {
   /** A lobby with no connected player is thrown away after this long. */
   emptyTtlMs?: number;
   /** Passed on to every lobby (bot speed and other timings). */
-  lobby?: Pick<LobbyConfig, 'botDelayMs' | 'awayDelayMs' | 'nextRoundDelayMs' | 'matchWaitMs'>;
+  lobby?: Pick<LobbyConfig, 'botDelayMs' | 'awayDelayMs' | 'awayGraceMs' | 'nextRoundDelayMs' | 'matchWaitMs'>;
   /** Called when a lobby changed, so its players can be sent the new state. */
   onChange: (lobby: Lobby) => void;
   /** What a game meant for a signed-in player at a lobby (coins, stats), to be recorded. */

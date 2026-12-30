@@ -243,19 +243,19 @@ describe('a Pishpirik lobby: the game', () => {
     expect(lobby.stateFor(ana).game!.lastPlay!.seat).toBe(1);
   });
 
-  it('rule 15.3: an app that goes away keeps its seat 20 seconds, on its own clock; back in time, as if it never went', () => {
+  it('rule 15.3: an app that goes away keeps its seat 30 seconds, on its own clock; back in time, as if it never went', () => {
     const { lobby, ids } = started({ awayDelayMs: 500 });
     const current = lobby.stateFor(ids[0]!).game!.current;
     const away = ids[current]!;
     const other = ids[1 - current]!;
     const ends = lobby.stateFor(other).turnEndsAt!;
     lobby.setConnected(away, false);
-    expect(lobby.stateFor(other).members[current]).toMatchObject({ connected: false, awayUntil: Date.now() + 20_000 });
-    expect(lobby.waitsFor(away)).toBe(20_000); // what their "Go back to your game" counts down
+    expect(lobby.stateFor(other).members[current]).toMatchObject({ connected: false, awayUntil: Date.now() + 30_000 });
+    expect(lobby.waitsFor(away)).toBe(30_000); // what their "Go back to your game" counts down
     expect(lobby.waitsFor(other)).toBeNull();
     expect(lobby.stateFor(other).turnEndsAt).toBe(ends);
     vi.advanceTimersByTime(10_000);
-    expect(lobby.waitsFor(away)).toBe(10_000);
+    expect(lobby.waitsFor(away)).toBe(20_000);
     expect(lobby.stateFor(other).game!.current).toBe(current); // nothing played for them yet
     lobby.setConnected(away, true);
     expect(lobby.stateFor(other).members[current]).toMatchObject({ connected: true, awayUntil: null });
@@ -266,11 +266,34 @@ describe('a Pishpirik lobby: the game', () => {
     expect(lobby.stateFor(other).opponentLeft).toBeNull();
   });
 
-  it('rule 15.4: in a 1v1, gone for 20 seconds (or by Leave), the other chooses; the game waits; back first, it goes on', () => {
+  it('rule 15.3: Leave keeps the seat 30 seconds as well; back in time the game goes on, and then they are gone for good', () => {
+    const { lobby, ana, ben } = started();
+    expect(lobby.stepAway(ben)).toBe(true);
+    expect(lobby.stateFor(ana).members[1]).toMatchObject({ connected: false, awayUntil: Date.now() + 30_000 });
+    vi.advanceTimersByTime(29_000);
+    expect(lobby.waitsFor(ben)).toBe(1_000);
+    expect(lobby.stateFor(ana).opponentLeft).toBeNull();
+    lobby.setConnected(ben, true);
+    expect(lobby.stateFor(ana).members[1]).toMatchObject({ connected: true, awayUntil: null });
+    vi.advanceTimersByTime(60_000);
+    expect(lobby.stateFor(ana).opponentLeft).toBeNull();
+
+    lobby.stepAway(ben);
+    vi.advanceTimersByTime(30_000);
+    expect(lobby.has(ben)).toBe(false);
+    expect(lobby.stateFor(ana).opponentLeft).toMatchObject({ name: 'Ben', ended: false, forGood: true });
+  });
+
+  it('rule 15.4: in a 1v1, gone for 30 seconds, the other chooses; the game waits; back first, it goes on', () => {
     const { lobby, ana, ben } = started();
     lobby.setConnected(ben, false);
-    vi.advanceTimersByTime(20_000);
-    expect(lobby.stateFor(ana).opponentLeft).toEqual({ name: 'Ben', chatId: expect.any(String), ended: false });
+    vi.advanceTimersByTime(30_000);
+    expect(lobby.stateFor(ana).opponentLeft).toEqual({
+      name: 'Ben',
+      chatId: expect.any(String),
+      ended: false,
+      forGood: false,
+    });
     expect(lobby.waitsFor(ben)).toBeNull(); // no countdown any more, but the seat is still his
     expect(lobby.has(ben)).toBe(true);
     expect(lobby.stateFor(ana).turnEndsAt).toBeNull();
@@ -282,7 +305,7 @@ describe('a Pishpirik lobby: the game', () => {
     expect(lobby.stateFor(ana).opponentLeft).toBeNull();
     expect(lobby.stateFor(ana).turnEndsAt).not.toBeNull();
 
-    // Leave is for good: asked at once
+    // left for good (an older app's Leave, or Ben sat down at another table): asked at once
     lobby.leave(ben);
     expect(lobby.stateFor(ana).opponentLeft).toMatchObject({ name: 'Ben', ended: false });
   });
@@ -301,7 +324,7 @@ describe('a Pishpirik lobby: the game', () => {
   it('rule 15.4: or a bot takes the empty seat and the game goes on', () => {
     const { lobby, ana, ben } = started();
     lobby.setConnected(ben, false);
-    vi.advanceTimersByTime(20_000);
+    vi.advanceTimersByTime(30_000);
     lobby.leftChoice(ana, 'bot');
     expect(lobby.stateFor(ana).members[1]).toMatchObject({ name: 'Ben', bot: true });
     expect(lobby.stateFor(ana).opponentLeft).toBeNull();
@@ -316,14 +339,53 @@ describe('a Pishpirik lobby: the game', () => {
   it('rule 15.4: with no answer for a minute, the game plays on with a bot by itself', () => {
     const { lobby, ana, ben } = started();
     lobby.setConnected(ben, false);
-    vi.advanceTimersByTime(20_000 + 59_000);
+    vi.advanceTimersByTime(30_000 + 59_000);
     expect(lobby.stateFor(ana).opponentLeft).toMatchObject({ ended: false });
     vi.advanceTimersByTime(1_000);
     expect(lobby.stateFor(ana).opponentLeft).toBeNull();
     expect(lobby.stateFor(ana).members[1]).toMatchObject({ name: 'Ben', bot: true });
   });
 
-  it('rule 15.3: at a table of three, gone for 20 seconds, the game plays on for them; nobody is asked', () => {
+  it('rule 15.4: both of a 1v1 go: whoever comes back once the other is gone is asked then', () => {
+    const { lobby, ana, ben } = started();
+    lobby.stepAway(ben);
+    vi.advanceTimersByTime(10_000);
+    lobby.stepAway(ana);
+    vi.advanceTimersByTime(25_000);
+    expect(lobby.has(ben)).toBe(false);
+    lobby.setConnected(ana, true);
+    expect(lobby.stateFor(ana).opponentLeft).toMatchObject({ name: 'Ben', ended: false });
+  });
+
+  it('rule 15.4: nobody is asked before a game, or once it is over (a short public game after its one round)', () => {
+    const waiting = makeLobby().lobby;
+    const [first, second] = [waiting.join('Ana'), waiting.join('Ben')];
+    expect(waiting.stepAway(second)).toBe(false);
+    expect(waiting.stateFor(first).members).toHaveLength(1);
+
+    for (const config of [{}, { open: true, length: 'short' as const }]) {
+      const { lobby } = makeLobby(config);
+      const [ana, ben] = [lobby.join('Ana'), lobby.join('Ben')] as [string, string];
+      if (config.open) vi.advanceTimersByTime(30_000);
+      else lobby.start(ana);
+      const done = () => {
+        const status = lobby.stateFor(ana).game?.status;
+        return status === 'over' || (config.open && status === 'roundOver');
+      };
+      for (let i = 0; i < 20_000 && !done(); i++) {
+        if (lobby.stateFor(ana).game!.status === 'playing') playFirst(lobby, [ana, ben]);
+        else vi.advanceTimersByTime(1_000);
+      }
+      expect(done()).toBe(true);
+      expect(lobby.over).toBe(true); // nothing to go back to
+      expect(lobby.stepAway(ben)).toBe(false);
+      expect(lobby.has(ben)).toBe(false);
+      vi.advanceTimersByTime(120_000);
+      expect(lobby.stateFor(ana).opponentLeft).toBeNull();
+    }
+  });
+
+  it('rule 15.3: at a table of three, gone for 30 seconds, the game plays on for them; nobody is asked', () => {
     const { lobby } = makeLobby({ awayDelayMs: 500 });
     const ids = ['Ana', 'Ben', 'Cem'].map((n) => lobby.join(n));
     lobby.setSettings(ids[0]!, { mode: 'three' });
@@ -332,14 +394,14 @@ describe('a Pishpirik lobby: the game', () => {
     const away = ids[seatAway]!;
     const here = ids[(seatAway + 1) % 3]!;
     lobby.setConnected(away, false);
-    // within the 20 seconds, their turn keeps its own clock (15 seconds, rule 15.1)
+    // within the 30 seconds, their turn keeps its own clock (15 seconds, rule 15.1)
     vi.advanceTimersByTime(10_000);
     expect(lobby.stateFor(here).game!.current).toBe(seatAway);
     vi.advanceTimersByTime(5_000);
     expect(lobby.stateFor(here).game!.current).toBe((seatAway + 1) % 3);
-    vi.advanceTimersByTime(5_000);
+    vi.advanceTimersByTime(15_000);
     expect(lobby.stateFor(here).opponentLeft).toBeNull();
-    // past the 20 seconds, the others play on and their turn is played for them at once
+    // past the 30 seconds, the others play on and their turn is played for them at once
     while (lobby.stateFor(here).game!.current !== seatAway) playFirst(lobby, ids);
     expect(lobby.stateFor(here).turnEndsAt).toBeNull();
     vi.advanceTimersByTime(600);

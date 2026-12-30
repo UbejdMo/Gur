@@ -141,6 +141,19 @@ describe('Gur lobbies report games', () => {
     ]);
   });
 
+  it('a match that is over is counted once, however its players go then', () => {
+    const { lobby, reports } = table();
+    const a = lobby.join('Ana', ana);
+    const b = lobby.join('Ben', ben);
+    lobby.start(a);
+    runUntil(lobby, a, 'matchOver');
+    expect(reports).toHaveLength(2);
+    lobby.leave(b);
+    vi.advanceTimersByTime(120_000);
+    lobby.leave(a);
+    expect(reports).toHaveLength(2);
+  });
+
   it('shows the look read from a signed-in player account to everyone; never for guests', () => {
     const { lobby } = table();
     const a = lobby.join('Ana', ana);
@@ -205,6 +218,10 @@ describe('Pishpirik lobbies report games', () => {
       expect(report.counts.bestInGame).toBe(pishpiriks + jackPishpiriks);
     }
     const total = (key: string) => reports.reduce((n, r) => n + (r.report.counts[key] ?? 0), 0);
+    // the players going then changes nothing about it: it was counted
+    lobby.leave(b);
+    vi.advanceTimersByTime(120_000);
+    expect(reports).toHaveLength(2);
     // every pishpirik made is counted for the player who made it
     const made = lobby
       .stateFor(a)

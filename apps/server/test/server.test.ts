@@ -174,8 +174,8 @@ describe('the game server', () => {
     const held = await peek(created.code, joined.memberId);
     expect(held).toMatchObject({ ok: true, held: true, over: false });
     // and for how much longer, for the countdown on his "Go back to your game"
-    expect(held.ok && held.waitsMs).toBeGreaterThan(15_000);
-    expect(held.ok && held.waitsMs).toBeLessThanOrEqual(20_000);
+    expect(held.ok && held.waitsMs).toBeGreaterThan(25_000);
+    expect(held.ok && held.waitsMs).toBeLessThanOrEqual(30_000);
     expect(await peek(created.code, 'not-the-key')).toEqual({ ok: true, held: false, over: false, waitsMs: null });
     expect(await peek('NOPE1', joined.memberId)).toEqual({ ok: true, held: false, over: false, waitsMs: null });
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -191,6 +191,108 @@ describe('the game server', () => {
     expect(state.you).toBe(1);
     expect(state.game!.players[1]!.groups).not.toBeNull();
     await until(ana.seen, (s) => s.members[1]!.connected === true);
+  });
+
+  /** Ana and Ben at a table with friends, the game started, with Ben's key to his seat. */
+  async function gameOfTwo(config: Parameters<typeof createGameServer>[0] = {}) {
+    const url = await startServer(config);
+    const [ana, ben] = [await connect(url), await connect(url)];
+    const created = await ask<{ code: string; memberId: string }>((reply) =>
+      ana.socket.emit('create', { name: 'Ana' }, reply),
+    );
+    if (!created.ok) throw new Error(created.error);
+    const joined = await ask<{ code: string; memberId: string }>((reply) =>
+      ben.socket.emit('join', { code: created.code, name: 'Ben' }, reply),
+    );
+    if (!joined.ok) throw new Error(joined.error);
+    await ask((reply) => ana.socket.emit('start', reply));
+    await until(ben.seen, (s) => s.game !== null);
+    return { url, ana, ben, bens: { code: created.code, memberId: joined.memberId } };
+  }
+  const peekAt = (socket: Client, seat: { code: string; memberId: string }) =>
+    ask<{ held: boolean; over: boolean; waitsMs: number | null }>((reply) => socket.emit('peek', seat, reply));
+
+  it('Leave in the middle of a game keeps the seat for a while: asked at once whether it waits, it does, and he comes back', async () => {
+    const { ana, ben, bens } = await gameOfTwo();
+    // asked on the same line without waiting for the first answer, as the app does
+    const left = ask<{ held: boolean }>((reply) => ben.socket.emit('stepAway', reply));
+    const peeked = peekAt(ben.socket, bens);
+    expect(await left).toEqual({ ok: true, held: true });
+    const held = await peeked;
+    expect(held).toMatchObject({ ok: true, held: true, over: false });
+    expect(held.ok && held.waitsMs).toBeGreaterThan(25_000);
+    const seen = await until(ana.seen, (s) => !s.members[1]!.connected);
+    expect(seen.members[1]!.awayUntil).toBeGreaterThan(seen.now);
+    expect(seen.opponentLeft).toBeNull();
+
+    // away, he is told nothing about the game, and cannot play in it
+    ben.seen.state = null;
+    await ask((reply) => ana.socket.emit('settings', { rounds: 3 }, reply));
+    expect(await ask((reply) => ben.socket.emit('stepAway', reply))).toEqual({
+      ok: false,
+      error: 'You are not in a lobby',
+    });
+    expect(ben.seen.state).toBeNull();
+
+    expect(await ask((reply) => ben.socket.emit('rejoin', bens, reply))).toEqual({ ok: true });
+    await until(ben.seen, (s) => s.game !== null && s.you === 1);
+    await until(ana.seen, (s) => s.members[1]!.connected && s.members[1]!.awayUntil === null);
+  });
+
+  it('not back in time, he is gone for good, and Ana is asked', async () => {
+    const { ana, ben, bens } = await gameOfTwo({ lobby: { awayGraceMs: 60 } });
+    await ask((reply) => ben.socket.emit('stepAway', reply));
+    const asked = await until(ana.seen, (s) => (s.opponentLeft ?? null) !== null);
+    expect(asked.opponentLeft).toMatchObject({ name: 'Ben', ended: false, forGood: true });
+    expect(await peekAt(ben.socket, bens)).toEqual({ ok: true, held: false, over: false, waitsMs: null });
+    expect(await ask((reply) => ben.socket.emit('rejoin', bens, reply))).toMatchObject({ ok: false });
+  });
+
+  it('sitting down at another table gives the old seat up at once, by its key; not one he is still at elsewhere', async () => {
+    const { url, ana, ben, bens } = await gameOfTwo();
+    await ask((reply) => ben.socket.emit('stepAway', reply));
+    // refused, a new table costs him nothing
+    expect(
+      await ask((reply) => ben.socket.emit('join', { code: 'NOPE1', name: 'Ben', insteadOf: bens }, reply)),
+    ).toMatchObject({ ok: false });
+    expect(await peekAt(ben.socket, bens)).toMatchObject({ held: true });
+    // the app opened again (a new line) and looking for players instead
+    const again = await connect(url);
+    expect(
+      await ask((reply) => again.socket.emit('find', { name: 'Ben', aceHigh: false, insteadOf: bens }, reply)),
+    ).toMatchObject({ ok: true });
+    await until(ana.seen, (s) => s.opponentLeft?.forGood === true);
+    expect(await peekAt(ben.socket, bens)).toMatchObject({ held: false });
+
+    // nothing that is no key to a seat does anything; and a seat somebody sits in is not given up from another tab
+    const anas = { code: bens.code, memberId: server!.lobbies.find(bens.code).memberIds()[0]! };
+    for (const insteadOf of [anas, { code: 'NOPE1', memberId: anas.memberId }, { memberId: 7 }, 'x', null]) {
+      expect(
+        await ask((reply) => again.socket.emit('create', { name: 'Ben', insteadOf: insteadOf as never }, reply)),
+      ).toMatchObject({ ok: true });
+    }
+    expect(await peekAt(ben.socket, anas)).toMatchObject({ held: true, waitsMs: null });
+  });
+
+  it('gone from one tab while he plays on in another: the seat is as it was', async () => {
+    const { url, ana, ben, bens } = await gameOfTwo();
+    const tab = await connect(url);
+    expect(await ask((reply) => tab.socket.emit('rejoin', bens, reply))).toEqual({ ok: true });
+    expect(await ask((reply) => tab.socket.emit('stepAway', reply))).toEqual({ ok: true, held: true });
+    expect(await peekAt(ben.socket, bens)).toEqual({ ok: true, held: true, over: false, waitsMs: null });
+    expect(ana.seen.state!.members[1]).toMatchObject({ connected: true, awayUntil: null });
+  });
+
+  it('before a game Leave is leaving, whichever way the app asks for it', async () => {
+    const url = await startServer();
+    const [ana, ben] = [await connect(url), await connect(url)];
+    const created = await ask<{ code: string; memberId: string }>((reply) =>
+      ana.socket.emit('create', { name: 'Ana' }, reply),
+    );
+    if (!created.ok) throw new Error(created.error);
+    await ask((reply) => ben.socket.emit('join', { code: created.code, name: 'Ben' }, reply));
+    expect(await ask((reply) => ben.socket.emit('stepAway', reply))).toEqual({ ok: true, held: false });
+    await until(ana.seen, (s) => s.members.length === 1);
   });
 
   it('leaving frees the seat; when everyone has left the lobby is gone', async () => {
