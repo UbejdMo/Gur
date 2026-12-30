@@ -172,6 +172,9 @@ function TableInRoundDesign({ model, onLeave, leaveNote }: Props) {
   // The smallest iPhone, upright in its browser: with so many round it the table needs the height more
   // than your own cards and plaque do.
   const crowded = tallSides && H < 600;
+  // A phone's browser leaves the table little height, and a plaque at the side with captured cards in it was higher
+  // than the table: it stood on the plaque of the player across.
+  const lowSides = tallSides && H < 700;
 
   // Your cards: as big as the screen allows; they overlap in a fan, so they can be large.
   const handWidth = Math.floor(
@@ -179,7 +182,7 @@ function TableInRoundDesign({ model, onLeave, leaveNote }: Props) {
       ? Math.min(88, (H * 0.27) / CARD_RATIO)
       : landscape
         ? Math.min(120, H * 0.17)
-        : Math.min(crowded ? 78 : 100, (W - 40) / 3.5),
+        : Math.min(crowded ? (W < 360 ? 70 : 78) : 100, (W - 40) / 3.5),
   );
   // Captured cards lie on the felt next to their player, as at a real table, wherever there is
   // room: not on short screens, and not beside the slim side plaques of an upright phone.
@@ -205,6 +208,8 @@ function TableInRoundDesign({ model, onLeave, leaveNote }: Props) {
           // Their cards under the name, not beside it, where both have no room in a side's fifth of the table.
           stacked={landscape && where === 'side' && (short || W < ROOM_BESIDE_NAMES)}
           tall={tall}
+          low={lowSides}
+          lowest={crowded}
           titled={!short && !crowded}
           pileOutside={outside}
           speech={speech[s] ?? null}
@@ -563,6 +568,8 @@ function Seat({
   slim,
   stacked,
   tall,
+  low,
+  lowest,
   titled,
   pileOutside,
   speech,
@@ -582,6 +589,10 @@ function Seat({
   stacked?: boolean;
   /** A slim upright plaque along a side of the table (upright phones with 3 or 4 players). */
   tall?: boolean;
+  /** On a low table, `tall`: captured cards lie in the place of the hand (everybody holds as many cards). */
+  low?: boolean;
+  /** On the lowest, `tall`: they lie smaller, their pishpiriks not across them but in words beside them. */
+  lowest?: boolean;
   /** There is a line to spare for a title. A phone's low screens have none: it is on the player's card, a tap away. */
   titled?: boolean;
   /** The captured cards lie on the felt beside this place, not in it. */
@@ -670,10 +681,10 @@ function Seat({
           {partner ? ' ★' : ''}
         </Text>
         {score}
-        {player.cardCount > 0 && <MiniHand count={player.cardCount} width={12} />}
+        {player.cardCount > 0 && !(low && holdsPile) && <MiniHand count={player.cardCount} width={12} />}
         {holdsPile && (
-          <View style={styles.capturesTall}>
-            <CapturedPile view={view} side={player.side} cardW={22} pt={pt} />
+          <View style={[styles.capturesTall, lowest && styles.capturesLowest]}>
+            <CapturedPile view={view} side={player.side} cardW={lowest ? 18 : 22} across={!lowest} pt={pt} />
             <PishpirikChips view={view} side={player.side} />
           </View>
         )}
@@ -765,6 +776,8 @@ const ROOM_BESIDE_NAMES = 1400;
 
 /** On a table's middle narrower than this (an upright phone), what is left in the deck is said in fewer words. */
 const NARROW_CENTER = 360;
+/** Narrower than this (320 points across, with a plaque at each side) the words are smaller too, to stay on a line. */
+const NARROWEST_CENTER = 100;
 
 /** Beside a table's emblem: a side narrower than this has no room for all the words under the deck and the pile. */
 const ROOM_FOR_WORDS = 170;
@@ -849,14 +862,20 @@ function Center({
             <Deck view={view} width={deckW} pt={pt} narrow={right < ROOM_FOR_WORDS} />
           </View>
         ) : (
-          <Deck view={view} width={deckW} pt={pt} narrow={column || size.w < NARROW_CENTER} />
+          <Deck
+            view={view}
+            width={deckW}
+            pt={pt}
+            narrow={column || size.w < NARROW_CENTER}
+            small={size.w < NARROWEST_CENTER}
+          />
         )}
         <Pile
           model={model}
           cardW={cardW}
           maxW={pileW}
           maxH={size.h}
-          narrow={apart > 0 && right < ROOM_FOR_WORDS}
+          narrow={(apart > 0 && right < ROOM_FOR_WORDS) || size.w < NARROWEST_CENTER}
           pt={pt}
           // How far a card travels from a seat to the pile, and back to a seat's captured cards.
           toward={(seat) => {
@@ -880,11 +899,13 @@ function Deck({
   width,
   pt,
   narrow = false,
+  small = false,
 }: {
   view: PlayerView;
   width: number;
   pt: PishpirikStrings;
   narrow?: boolean;
+  small?: boolean;
 }) {
   const layers = Math.min(7, Math.ceil(view.stockCount / 6));
   const height = width * CARD_RATIO;
@@ -909,7 +930,9 @@ function Deck({
           ))
         )}
       </View>
-      <Text style={styles.deckText}>{(narrow ? pt.deckShort : pt.deck)(view.stockCount)}</Text>
+      <Text style={[styles.deckText, small && styles.pileNoteNarrow]}>
+        {(narrow ? pt.deckShort : pt.deck)(view.stockCount)}
+      </Text>
     </View>
   );
 }
@@ -1535,6 +1558,7 @@ const styles = StyleSheet.create({
   },
   seatNameTall: { color: ink.ivory, fontWeight: '700', fontSize: 12, fontFamily: serif, maxWidth: 68 },
   capturesTall: { alignItems: 'center', gap: 4, marginTop: 2 },
+  capturesLowest: { flexDirection: 'row', maxWidth: 68 },
   leave: {
     position: 'absolute',
     top: 12,

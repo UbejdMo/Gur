@@ -479,6 +479,17 @@ test('four players with the longest names, titles and frames, at both tables', a
   await host.getByTestId('pp-start').click();
   await expect(ben.getByTestId('hand-card').first()).toBeVisible();
   await expectWhole(ben, "long names at Pishpirik's table", { names });
+  // once a card is played there is a line about it, and the table is lower: the plaques had met there
+  const turnOf = async () => {
+    for (const page of pages) if (await page.getByTestId('status').getByText('Radha jote').isVisible()) return page;
+    return null;
+  };
+  await expect.poll(async () => (await turnOf()) !== null).toBe(true);
+  const cards = (await turnOf())!.getByTestId('hand-card');
+  await cards.first().click();
+  await cards.first().click();
+  await expect(cards).toHaveCount(3);
+  await expectWhole(ben, "Pishpirik's table once a card is played", { names });
   await ben.getByTestId('leave').click();
   await expect(ben.getByRole('button', { name: 'Dil', exact: true })).toBeVisible();
   await expectWhole(ben, "leaving Pishpirik's table", { names });
