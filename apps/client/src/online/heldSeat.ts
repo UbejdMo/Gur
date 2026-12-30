@@ -1,16 +1,20 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { SeatPeek } from './connection';
 
-/** Either game's connection, as far as a seat saved from an earlier visit goes. */
-type SavedSeat = {
+/** Either game's connection, as far as a seat you went from goes. */
+export type SavedSeat = {
+  subscribe(listener: () => void): () => void;
+  get(): { lobby: unknown };
   hasSavedSession(): boolean;
   peekSaved(): Promise<SeatPeek>;
 };
 
-/** What a screen before the table shows for a seat saved from an earlier visit. */
+/** What a screen before the table shows for a seat you went from. */
 export type HeldSeat = {
   /** Offer "Go back to your game". */
   held: boolean;
+  /** The server has said that the seat is there; until it has, the offer is only a guess. */
+  sure: boolean;
   /** The seconds the seat still waits as if you never went, shown on the button; null: no countdown. */
   seconds: number | null;
 };
@@ -19,58 +23,63 @@ export type HeldSeat = {
 export const HELD_SEAT_POLL_MS = 10_000;
 
 /**
- * Whether to offer "Go back to your game" on a screen before the table, in Gur or Pishpirik:
- * a seat is saved from an earlier visit (the app closed, the page reloaded) and the server still
- * holds it, its game still on. The player chooses whether to go back: nothing takes them there
- * by itself. It shows at once while the server is asked, and goes when the seat has gone or its
- * game is over (forgotten then: nothing to go back to).
+ * Whether to offer "Go back to your game" on a screen before the table, in Gur or Pishpirik: you
+ * went from the table (the app closed, the page reloaded, or Leave in the middle of a game), the key
+ * to your seat is kept, and the server still holds it, its game still on. The player chooses whether
+ * to go back: nothing takes them there by itself. It shows at once while the server is asked, and
+ * goes when the seat has gone or its game is over (forgotten then: nothing to go back to).
  *
- * For the 20 seconds after their app went away, the seat waits as if they never went, and the
- * button counts them down. When they are over the server is asked again (the seat may still be
- * theirs: the game plays their turns, or the other player is choosing), and every 10 seconds after.
+ * A screen may have been there since before the game (going back in a browser shows it again), so
+ * this follows the connection: it starts whenever there is a seat to go back to, and stops while you
+ * are at the table.
+ *
+ * For the 30 seconds after you went, the seat waits as if you never did, and the button counts them
+ * down. When they are over the server is asked again (after Leave the seat has gone then; after a lost
+ * connection it may still be yours: the game plays your turns, or the other player is choosing), and
+ * every 10 seconds after.
  */
-export function useHeldSeat(connection: SavedSeat): HeldSeat {
-  const [held, setHeld] = useState(() => connection.hasSavedSession());
-  // When the countdown ends, on this device's clock, and the time it was last looked at.
-  const [until, setUntil] = useState<number | null>(null);
+export function useHeldSeat(line: SavedSeat): HeldSeat {
+  const toGoBackTo = () => line.get().lobby === null && line.hasSavedSession();
+  const saved = useSyncExternalStore(line.subscribe, toGoBackTo, toGoBackTo);
+  // What the server last said of it: null until it has. `until`: when the countdown ends, on this device's clock.
+  const [answer, setAnswer] = useState<{ held: boolean; until: number | null } | null>(null);
   const [now, setNow] = useState(0);
 
   useEffect(() => {
-    if (!connection.hasSavedSession()) return;
+    if (!saved) return;
     let left = false;
     let again: ReturnType<typeof setTimeout> | undefined;
     const ask = () => {
-      void connection.peekSaved().then((seat) => {
+      void line.peekSaved().then((seat) => {
         if (left) return;
-        if (seat.state === 'gone') {
-          setHeld(false);
-          setUntil(null);
-          return;
-        }
-        // No answer (or a server from before this question): the plain button, nothing to count.
-        if (seat.state === 'unknown') return;
+        if (seat.state === 'gone') return setAnswer({ held: false, until: null });
         const waits = typeof seat.waitsMs === 'number' && seat.waitsMs > 0 ? seat.waitsMs : null;
-        const asked = Date.now();
-        setNow(asked);
-        setUntil(waits === null ? null : asked + waits);
+        if (seat.state === 'held') {
+          const asked = Date.now();
+          setNow(asked);
+          setAnswer({ held: true, until: waits === null ? null : asked + waits });
+        }
+        // No answer ('unknown'): the button stays as it is, and the server is asked again as well.
         again = setTimeout(ask, waits === null ? HELD_SEAT_POLL_MS : waits + 500);
       });
     };
     ask();
     return () => {
       left = true;
-      if (again !== undefined) clearTimeout(again);
+      clearTimeout(again);
+      setAnswer(null); // back at the table, or another seat: what was said is about the one before
     };
-  }, [connection]);
+  }, [line, saved]);
 
   // The countdown moves on each whole second, and stops at the end.
+  const until = answer?.until ?? null;
   useEffect(() => {
     if (until === null) return;
     let every: ReturnType<typeof setInterval> | undefined;
     const look = () => {
       const at = Date.now();
       setNow(at);
-      if (at >= until && every !== undefined) clearInterval(every);
+      if (at >= until) clearInterval(every);
     };
     const first = setTimeout(
       () => {
@@ -81,10 +90,14 @@ export function useHeldSeat(connection: SavedSeat): HeldSeat {
     );
     return () => {
       clearTimeout(first);
-      if (every !== undefined) clearInterval(every);
+      clearInterval(every);
     };
   }, [until]);
 
-  const seconds = held && until !== null && until > now ? Math.ceil((until - now) / 1000) : null;
-  return { held, seconds };
+  const held = saved && answer?.held !== false;
+  return {
+    held,
+    sure: held && answer !== null,
+    seconds: held && until !== null && until > now ? Math.ceil((until - now) / 1000) : null,
+  };
 }

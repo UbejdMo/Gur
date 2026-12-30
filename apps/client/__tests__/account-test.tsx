@@ -80,6 +80,7 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('@/online/connection', () => ({
   online: {
+    subscribe: () => () => undefined,
     savedName: jest.fn(() => 'Typed name'),
     hasSavedSession: jest.fn(() => false),
     peekSaved: jest.fn(async () => ({ state: 'unknown', waitsMs: null })),

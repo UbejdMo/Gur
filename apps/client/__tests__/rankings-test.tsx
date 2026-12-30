@@ -43,6 +43,16 @@ jest.mock('@/account', () => {
   };
 });
 
+jest.mock('@/online/connection', () => {
+  const line = {
+    subscribe: () => () => undefined,
+    get: () => ({ lobby: null }),
+    hasSavedSession: () => false,
+    peekSaved: async () => ({ state: 'gone', waitsMs: null }),
+  };
+  return { online: line, pishpirikOnline: line };
+});
+
 const mockParams: { game?: string } = {};
 jest.mock('expo-router', () => ({
   router: { back: jest.fn(), replace: jest.fn(), push: jest.fn(), canGoBack: () => true, setParams: jest.fn() },

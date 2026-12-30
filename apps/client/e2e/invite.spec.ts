@@ -58,7 +58,7 @@ test('the lobby leader invites a friend, who gets the invite wherever they are i
   await ana.page.getByRole('button', { name: 'Start the game' }).click();
   await expect(ben.page.getByTestId('rack-row')).toHaveCount(2);
   await ben.page.getByRole('button', { name: 'Leave the game' }).click();
-  await expect(ben.page.getByTestId('leave-confirm')).toContainText('your turns are played for you');
+  await expect(ben.page.getByTestId('leave-confirm')).toContainText('You have 30 seconds to come back');
   await ben.page.getByRole('button', { name: 'Leave', exact: true }).click();
   await expect(ben.page.getByRole('heading', { name: 'Gur' })).toBeVisible();
   await expect(ana.page.getByTestId('rack-row')).toHaveCount(2);

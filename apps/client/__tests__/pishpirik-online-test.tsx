@@ -62,6 +62,7 @@ jest.mock('@/online/connection', () => {
       say: jest.fn(async () => ({ ok: true })),
       report: jest.fn(async () => ({ ok: true })),
       leave: jest.fn(async () => {}),
+      stepAway: jest.fn(async () => {}),
       giveUp: jest.fn(),
       stopResuming: jest.fn(),
     },
@@ -84,6 +85,7 @@ type FakeLine = {
   next: jest.Mock;
   rematch: jest.Mock;
   leave: jest.Mock;
+  stepAway: jest.Mock;
   giveUp: jest.Mock;
   stopResuming: jest.Mock;
 };
@@ -271,6 +273,42 @@ describe('Pishpirik with friends: the waiting room', () => {
   });
 });
 
+describe('Pishpirik: the Leave button', () => {
+  it('rule 15.3: in the middle of a game keeps the seat for a while, says so, and does not take it back on the way out', async () => {
+    const onHome = jest.fn();
+    line().set({ lobby: lobby({ game: playerView(fixed(), 0) }) });
+    await render(<OnlineLobby onHome={onHome} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Leave the game' }));
+    expect(screen.getByText('Leave this game?')).toBeOnTheScreen();
+    expect(screen.getByText(/You have 30 seconds to come back to your seat/)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Leave' }));
+    expect(line().stepAway).toHaveBeenCalledTimes(1);
+    expect(line().leave).not.toHaveBeenCalled();
+    expect(onHome).toHaveBeenCalled();
+    line().resume.mockClear();
+    await act(async () => line().set({ lobby: null }));
+    expect(line().resume).not.toHaveBeenCalled();
+  });
+
+  it('says nothing of coming back once a short public game is over: leaving is leaving then', async () => {
+    const over = { ...playerView(fixed(), 0), status: 'roundOver' as const };
+    line().set({ lobby: lobby({ kind: 'public', length: 'short', game: over }) });
+    await render(<OnlineLobby onHome={() => {}} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Leave the game' }));
+    expect(screen.getByText('Leave this game?')).toBeOnTheScreen();
+    expect(screen.queryByText(/come back to your seat/)).toBeNull();
+  });
+
+  it('is leaving once the other player has gone and you won', async () => {
+    const opponentLeft = { name: 'Ben', chatId: 'chat-Ben', ended: true };
+    line().set({ lobby: lobby({ game: playerView(fixed(), 0), opponentLeft }) });
+    await render(<OnlineLobby onHome={() => {}} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Leave' }));
+    expect(line().leave).toHaveBeenCalledTimes(1);
+    expect(line().stepAway).not.toHaveBeenCalled();
+  });
+});
+
 describe('Pishpirik: gone from the table by going back, not with its Leave button', () => {
   it('gives the seat up before a game and after one, as in Gur, and keeps it in the middle of one', async () => {
     const givenUp = async (at: PishpirikLobbyState) => {
@@ -287,6 +325,10 @@ describe('Pishpirik: gone from the table by going back, not with its Leave butto
     expect(await givenUp(lobby({ game: playing }))).toBe(0);
     expect(await givenUp(lobby({ game: { ...playing, status: 'roundOver' } }))).toBe(0);
     expect(await givenUp(lobby({ game: { ...playing, status: 'over', winners: [0] } }))).toBe(1);
+    // a short public game is over after its one round
+    expect(await givenUp(lobby({ kind: 'public', length: 'short', game: { ...playing, status: 'roundOver' } }))).toBe(
+      1,
+    );
   });
 });
 

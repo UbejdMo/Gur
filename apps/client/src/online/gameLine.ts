@@ -115,6 +115,7 @@ type Common =
   | 'rejoin'
   | 'peek'
   | 'leave'
+  | 'stepAway'
   | 'equip'
   | 'settings'
   | 'start'
@@ -127,6 +128,8 @@ type Common =
 
 /** These ask for a seat; the rest of a table's requests are only worth something from the seat you have. */
 const FOR_A_SEAT: ReadonlySet<string> = new Set(['create', 'join', 'find']);
+/** A server from before `stepAway` never answers it: after this long the seat is left for good instead. */
+const STEP_AWAY_MS = 5_000;
 /** These change nothing by being asked again, so they outlive a lost connection. */
 const ASKED_AGAIN: ReadonlySet<string> = new Set(['rejoin', 'peek']);
 /** These have nothing to do with the table you are at. */
@@ -199,8 +202,10 @@ export abstract class GameLine<State extends { now: number }, Event extends stri
     if (!answer.ok) return UNKNOWN;
     if (answer.held && !answer.over) return heldSeat(answer);
     // Forgotten only while it is still the saved seat and you are not at that table now.
-    if (this.readSession()?.memberId === session.memberId && !this.snapshot.lobby)
+    if (this.readSession()?.memberId === session.memberId && !this.snapshot.lobby) {
       this.store.set(this.sessionKey, null);
+      this.update({}); // whoever offers the way back stops
+    }
     return GONE;
   }
 
@@ -208,7 +213,9 @@ export abstract class GameLine<State extends { now: number }, Event extends stri
 
   /**
    * Asks for a seat and keeps the key to it. The server may have to wake first, which takes a minute
-   * or two: a player who goes elsewhere meanwhile gives it up (`giveUp`).
+   * or two: a player who goes elsewhere meanwhile gives it up (`giveUp`). A seat they went from and
+   * could still go back to (`stepAway`) is let go of once they have the new one (`insteadOf`), so
+   * nobody there waits for them any longer.
    */
   protected takeSeat(event: 'create' | 'join' | 'find', name: string, details: object): Promise<Ack<{ code: string }>> {
     this.store.set(NAME_KEY, cleanName(name));
@@ -220,7 +227,8 @@ export abstract class GameLine<State extends { now: number }, Event extends stri
     const seat = (async (): Promise<Ack<{ code: string }>> => {
       const givenUp = { ok: false as const, error: strings().connection.noAnswer };
       await before;
-      const payload = await this.signed({ name, ...details, theme: 'classic' });
+      const old = this.readSession();
+      const payload = await this.signed({ name, ...details, theme: 'classic', ...(old && { insteadOf: old }) });
       if (this.wanted !== wanted) return givenUp;
       const answer = await this.request<{ code: string; memberId: string }>(event, payload);
       if (this.wanted !== wanted) {
@@ -281,8 +289,26 @@ export abstract class GameLine<State extends { now: number }, Event extends stri
     for (const request of this.waiting.filter((r) => r.event === 'rejoin')) request.settle(null);
   }
 
+  /**
+   * Leave, pressed at the table in the middle of a game. The seat waits for the player for a while (the
+   * server's away.ts), and the key to it is kept: the screens before the table offer the way back
+   * (`useHeldSeat`). When there is nothing to wait for (the game was over), it is leaving for good.
+   */
+  async stepAway(): Promise<void> {
+    const answer = this.socket?.connected
+      ? await this.ask<{ held: boolean }>('stepAway', undefined, STEP_AWAY_MS)
+      : null;
+    // Without a connection the server cannot be told, but it notices by itself and keeps the seat all the same.
+    const held = answer ? answer.ok && answer.held : !this.socket?.connected;
+    if (!held) return this.leave();
+    this.session = null;
+    this.update({ lobby: null, notice: null, chat: [] });
+  }
+
   /** Leaves the lobby for good. Hangs up too, unless there is a reason to stay on the line. */
   async leave(): Promise<void> {
+    // The key goes first: a screen that opens meanwhile must not offer the way back to a seat being given up.
+    this.store.set(this.sessionKey, null);
     if (this.socket?.connected) await this.request('leave');
     this.forget(null);
     // Unless a new table was asked for meanwhile: hanging up would refuse it.
@@ -409,7 +435,11 @@ export abstract class GameLine<State extends { now: number }, Event extends stri
   }
 
   /** The same, with null when no answer came (see the top of this file). */
-  private ask<T = unknown>(event: Event | Common, payload?: unknown): Promise<Ack<T> | null> {
+  private ask<T = unknown>(
+    event: Event | Common,
+    payload?: unknown,
+    limit = ANSWER_TIMEOUT_MS,
+  ): Promise<Ack<T> | null> {
     const socket = this.open();
     return new Promise((resolve) => {
       const request: Request = {
@@ -422,7 +452,7 @@ export abstract class GameLine<State extends { now: number }, Event extends stri
           resolve(answer);
         },
       };
-      const timer = setTimeout(() => request.settle(null), ANSWER_TIMEOUT_MS);
+      const timer = setTimeout(() => request.settle(null), limit);
       if (socket.connected) this.send(socket, request);
       else if (this.snapshot.lobby && !NOT_THE_TABLE.has(event)) request.settle(null);
       else this.waiting.push(request);

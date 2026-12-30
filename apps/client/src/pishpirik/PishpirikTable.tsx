@@ -50,7 +50,12 @@ import { useT } from '@/i18n';
 import { frameReach } from '@/cosmetics/designArt';
 import { ThemeContext } from '@/cosmetics/themes';
 
-type Props = { model: PishpirikTableModel; onLeave: () => void };
+type Props = {
+  model: PishpirikTableModel;
+  onLeave: () => void;
+  /** Under the question whether to leave: what happens then (at an online table, the seat waits for a while). */
+  leaveNote?: string;
+};
 
 type Speech = { id: number; text: string } | null;
 const NO_TABLE: ChatTable = { code: '', members: [], you: 0 };
@@ -111,7 +116,7 @@ export function PishpirikTable(props: Props) {
   );
 }
 
-function TableInRoundDesign({ model, onLeave }: Props) {
+function TableInRoundDesign({ model, onLeave, leaveNote }: Props) {
   const pt = usePT();
   // The room fills the screen; the table and its buttons keep clear of a phone's notch, island and home bar.
   const win = useWindowDimensions();
@@ -412,6 +417,7 @@ function TableInRoundDesign({ model, onLeave }: Props) {
               <Pop from={0.9} style={styles.dialog}>
                 <View accessibilityRole="alert" style={styles.dialogBody}>
                   <Text style={styles.dialogTitle}>{pt.leaveQuestion}</Text>
+                  {leaveNote && <Text style={styles.dialogText}>{leaveNote}</Text>}
                   <View style={styles.dialogButtons}>
                     <Pressable
                       style={[styles.button, leatherButton]}
@@ -1725,6 +1731,7 @@ const styles = StyleSheet.create({
   },
   dialogBody: { padding: 20, gap: 16 },
   dialogTitle: { color: ink.ivory, fontSize: 20, fontWeight: '700', textAlign: 'center', fontFamily: serif },
+  dialogText: { color: ink.ivoryMuted, fontSize: 14, textAlign: 'center' },
   dialogButtons: { flexDirection: 'row', gap: 10, justifyContent: 'center' },
   hiddenPanel: {
     position: 'absolute',

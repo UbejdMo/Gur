@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import type { PlayerView } from '@gur/engine';
@@ -26,10 +26,14 @@ export default function LobbyScreen() {
   // A sleeping server takes a minute or two to say whether the seat is still there: there is a way back meanwhile.
   const waiting = useWaiting(missing);
   const { run } = useBusy();
-  useSeatGivenUp(online, Boolean(lobby?.game) && lobby?.game?.status !== 'matchOver');
+  // In the middle of a match (not over, nor ended because the other player went).
+  const playing = Boolean(lobby?.game) && lobby?.game?.status !== 'matchOver' && !lobby?.opponentLeft?.ended;
+  useSeatGivenUp(online, playing);
 
+  // Pressed Leave: on the way out, this screen must not take back the seat that was just let go of.
+  const leaving = useRef(false);
   useEffect(() => {
-    if (!missing) return;
+    if (!missing || leaving.current) return;
     let gone = false;
     void online.resume().then((back) => {
       if (!back && !gone) router.replace('/gur');
@@ -39,8 +43,10 @@ export default function LobbyScreen() {
     };
   }, [missing]);
 
+  // In the middle of a match the seat waits for a while, and Gur's first screen offers the way back to it.
   const leave = () => {
-    void online.leave();
+    leaving.current = true;
+    void (playing ? online.stepAway() : online.leave());
     router.replace('/gur');
   };
 

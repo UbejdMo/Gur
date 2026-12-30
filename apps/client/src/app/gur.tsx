@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tileId } from '@gur/engine';
 import { Text } from '@/components/Text';
 import { useAccount } from '@/account';
 import { BotsSetup } from '@/components/BotsSetup';
+import { BackToGame } from '@/components/BackToGame';
 import { GoneNotice } from '@/components/GoneNotice';
 import { GuidedOffer } from '@/components/GuidedOffer';
 import { OnlineSetup } from '@/components/OnlineSetup';
@@ -18,9 +19,8 @@ import { loadBotSettings, playAddress, saveBotSettings } from '@/game/botSetting
 import { guidedDone, useOfferGuided } from '@/hooks/guided';
 import { inPhoneBrowser, useFullscreen } from '@/hooks/useFullscreen';
 import { online } from '@/online/connection';
-import { useHeldSeat } from '@/online/heldSeat';
 import { loadOnlineChoice, saveOnlineChoice } from '@/online/onlineSettings';
-import { brassButton, colors, room, serif } from '@/theme';
+import { colors, room, serif } from '@/theme';
 import { useT } from '@/i18n';
 
 // Bots play a run with the joker in it; friends sit together like a set of one number.
@@ -47,7 +47,6 @@ export default function GurHome() {
   const { profile } = useAccount();
   // The guided first game, offered until it is played or skipped (never to someone who has played here).
   const guided = useOfferGuided('gur');
-  const seat = useHeldSeat(online);
 
   // Three in a row where they fit; two and one below on an upright phone; one under the other
   // on a very narrow screen.
@@ -84,20 +83,7 @@ export default function GurHome() {
 
       <GoneNotice line={online} />
 
-      {/* As in Pishpirik: a seat still held at a table is offered, never forced on anyone. */}
-      {seat.held && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={seat.seconds === null ? t.friendsScreen.goBack : t.friendsScreen.goBackLeft(seat.seconds)}
-          onPress={() => router.push('/lobby')}
-          style={({ pressed }) => [styles.rejoin, pressed && styles.pressed]}
-          testID="rejoin"
-        >
-          <Text style={styles.rejoinText}>
-            {seat.seconds === null ? t.friendsScreen.goBack : t.friendsScreen.goBackIn(seat.seconds)}
-          </Text>
-        </Pressable>
-      )}
+      <BackToGame line={online} onBack={() => router.push('/lobby')} />
 
       {guided && (
         <GuidedOffer
@@ -204,10 +190,6 @@ const styles = StyleSheet.create({
   cardsTwo: { flexWrap: 'wrap', rowGap: 18 },
   cardsStacked: { flexDirection: 'column', alignItems: 'center' },
   note: { fontSize: 13, color: colors.textMuted, textAlign: 'center', maxWidth: 340 },
-  rejoin: { ...brassButton, paddingVertical: 12, paddingHorizontal: 28, borderRadius: 24 },
-  // Digits of one width, so the countdown does not make the button wobble.
-  rejoinText: { color: '#2A1A08', fontSize: 16, fontWeight: '900', fontVariant: ['tabular-nums'] },
-  pressed: { opacity: 0.85 },
   footer: { alignItems: 'center', gap: 6, marginTop: 'auto', maxWidth: 360 },
   about: { fontSize: 13, color: colors.textMuted, textAlign: 'center' },
   links: { flexDirection: 'row', gap: 8, alignItems: 'center' },

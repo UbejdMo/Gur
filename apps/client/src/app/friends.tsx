@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BackToGame } from '@/components/BackToGame';
 import { Text, TextInput } from '@/components/Text';
 import { useAccount } from '@/account';
 import { online } from '@/online/connection';
 import { useBusy } from '@/hooks/useBusy';
-import { useHeldSeat } from '@/online/heldSeat';
 import { useWaiting } from '@/online/waiting';
 import { brassButton, colors, leatherButton, leatherPanel, room, serif } from '@/theme';
 import { useT } from '@/i18n';
@@ -31,8 +31,6 @@ export default function Friends() {
   const [step, setStep] = useState<'choose' | 'join'>(() => (params.code ? 'join' : 'choose'));
   const { busy, run } = useBusy<'create' | 'join'>();
   const [error, setError] = useState<string | null>(null);
-  // A lobby from an earlier visit (the page was closed or reloaded): offer the way back in.
-  const seat = useHeldSeat(online);
 
   // The free server sleeps when nobody plays: say so when an answer is taking long.
   const waiting = useWaiting(busy !== null);
@@ -69,18 +67,8 @@ export default function Friends() {
         {t.friendsScreen.title}
       </Text>
 
-      {seat.held && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={seat.seconds === null ? t.friendsScreen.goBack : t.friendsScreen.goBackLeft(seat.seconds)}
-          onPress={() => router.replace('/lobby')}
-          style={styles.back}
-        >
-          <Text style={[styles.primaryText, styles.count]}>
-            {seat.seconds === null ? t.friendsScreen.goBack : t.friendsScreen.goBackIn(seat.seconds)}
-          </Text>
-        </Pressable>
-      )}
+      {/* A seat from an earlier game (the page was closed or reloaded): the way back in. */}
+      <BackToGame line={online} onBack={() => router.replace('/lobby')} />
 
       <View style={[styles.card, low && styles.cardLow]}>
         <Text style={styles.label}>{profile ? t.common.playingAs : t.common.name}</Text>
@@ -225,11 +213,6 @@ const styles = StyleSheet.create({
   choiceHint: { color: '#4A3418', fontSize: 13 },
   primary: { paddingVertical: 12, paddingHorizontal: 28, borderRadius: 24, alignItems: 'center', ...brassButton },
   primaryText: { fontSize: 16, fontWeight: '800', color: '#2A2A2A' },
-  // Digits of one width, so the countdown does not make the button wobble.
-  count: { fontVariant: ['tabular-nums'] },
-  // Going back to your game is the main thing to do here: brass, like on Gur's first screen (its dark
-  // text could not be read on leather).
-  back: { paddingVertical: 12, paddingHorizontal: 28, borderRadius: 24, ...brassButton },
   secondary: { paddingVertical: 10, paddingHorizontal: 22, borderRadius: 22, ...leatherButton },
   secondaryText: { color: colors.text, fontSize: 15, fontWeight: '700' },
   dim: { opacity: 0.5 },

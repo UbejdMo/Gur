@@ -1,11 +1,12 @@
 import { StyleSheet, View } from 'react-native';
 import type { PlayerView } from '@gur/engine';
 import type { LobbyState } from '@gur/server/protocol';
-import { Text } from '@/components/Text';
+import { Text, TextLimit, tableTextMax } from '@/components/Text';
 import { GameTable } from './GameTable';
 import { AwayNotice, OpponentLeftOverlay } from './OpponentLeft';
 import { ResultsOverlay } from './ResultsOverlay';
 import { TableChat, useChatPanel } from './TableChat';
+import { useNoticePlace } from '@/hooks/insets';
 import type { Connection, OnlineStatus, TableLine } from '@/online/connection';
 import { useTableChat } from '@/online/tableChat';
 import { useCountdown, useOnlineTable } from '@/online/useOnlineTable';
@@ -34,6 +35,7 @@ export function OnlineTable({ lobby, connection, clockOffset, status, onLeave, c
   const hostName = lobby.members.find((m) => m.host)?.name ?? null;
   const { speech } = useTableChat(lobby, chat);
   const panel = useChatPanel();
+  const place = useNoticePlace();
   const nextIn = useCountdown(view.status === 'roundOver' ? lobby.nextRoundAt : null, clockOffset);
 
   const over = view.status !== 'playing';
@@ -104,9 +106,13 @@ export function OnlineTable({ lobby, connection, clockOffset, status, onLeave, c
         }
       />
       {status !== 'online' ? (
-        <View style={styles.banner} testID="connection-lost" accessibilityLiveRegion="polite">
-          <Text style={styles.bannerText}>{t.table.connectionLost}</Text>
-        </View>
+        <TextLimit max={tableTextMax}>
+          <View style={place} pointerEvents="none">
+            <View style={styles.banner} testID="connection-lost" accessibilityLiveRegion="polite">
+              <Text style={styles.bannerText}>{t.table.connectionLost}</Text>
+            </View>
+          </View>
+        </TextLimit>
       ) : (
         !lobby.opponentLeft && <AwayNotice members={lobby.members} you={lobby.you} clockOffset={clockOffset} />
       )}
@@ -133,14 +139,6 @@ export function OnlineTable({ lobby, connection, clockOffset, status, onLeave, c
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  banner: {
-    position: 'absolute',
-    top: 8,
-    alignSelf: 'center',
-    backgroundColor: colors.danger,
-    paddingVertical: 6,
-    paddingHorizontal: 14,
-    borderRadius: 16,
-  },
-  bannerText: { color: '#2A2A2A', fontSize: 13, fontWeight: '700' },
+  banner: { backgroundColor: colors.danger, paddingVertical: 6, paddingHorizontal: 14, borderRadius: 16 },
+  bannerText: { color: '#2A2A2A', fontSize: 13, fontWeight: '700', textAlign: 'center' },
 });

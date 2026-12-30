@@ -7,9 +7,22 @@ import { HELD_SEAT_POLL_MS, useHeldSeat } from '@/online/heldSeat';
 function seat(saved: boolean) {
   const waiting: ((answer: SeatPeek) => void)[] = [];
   const peekSaved = jest.fn(() => new Promise<SeatPeek>((resolve) => waiting.push(resolve)));
+  const listeners = new Set<() => void>();
+  let now = { saved, atTable: false };
   return {
-    hasSavedSession: () => saved,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    get: () => ({ lobby: now.atTable ? {} : null }),
+    hasSavedSession: () => now.saved,
     peekSaved,
+    /** Sat down at a table (the key to the seat is kept from then on), went from it, or left it for good. */
+    is: (next: typeof now) =>
+      act(async () => {
+        now = next;
+        for (const listener of [...listeners]) listener();
+      }),
     /** The server answers the oldest question still waiting. */
     answer: (answer: SeatPeek) => act(async () => waiting.shift()!(answer)),
   };
@@ -22,8 +35,12 @@ const later = (ms: number) =>
   });
 
 function Offer({ connection }: { connection: Parameters<typeof useHeldSeat>[0] }) {
-  const { held: offered, seconds } = useHeldSeat(connection);
-  return <Text testID="offer">{!offered ? 'nothing' : seconds === null ? 'back' : `back · ${seconds}s`}</Text>;
+  const { held: offered, sure, seconds } = useHeldSeat(connection);
+  return (
+    <Text testID="offer">
+      {!offered ? 'nothing' : `back${sure ? '' : '?'}${seconds === null ? '' : ` · ${seconds}s`}`}
+    </Text>
+  );
 }
 
 beforeEach(() => jest.useFakeTimers());
@@ -33,7 +50,7 @@ describe('the way back to a seat from an earlier visit', () => {
   it('is offered at once while the server is asked, and stays while it holds the seat', async () => {
     const saved = seat(true);
     const view = await render(<Offer connection={saved} />);
-    expect(view.getByTestId('offer')).toHaveTextContent('back');
+    expect(view.getByTestId('offer')).toHaveTextContent('back?'); // a guess, until the server has said so
     expect(saved.peekSaved).toHaveBeenCalledTimes(1);
     await saved.answer(held(null));
     expect(view.getByTestId('offer')).toHaveTextContent('back');
@@ -49,8 +66,8 @@ describe('the way back to a seat from an earlier visit', () => {
     await later(18_000);
     expect(view.getByTestId('offer')).toHaveTextContent('back · 1s');
     await later(1_000);
-    // the 20 seconds are over, but the seat can still be yours (the game plays your turns, or the
-    // other player is choosing): the plain button, and the server is asked again
+    // the time is over, but after a lost connection the seat can still be yours (the game plays your turns,
+    // or the other player is choosing): the plain button, and the server is asked again
     expect(view.getByTestId('offer')).toHaveTextContent('back');
     expect(saved.peekSaved).toHaveBeenCalledTimes(1);
     await later(500);
@@ -73,13 +90,41 @@ describe('the way back to a seat from an earlier visit', () => {
     expect(view.getByTestId('offer')).toHaveTextContent('nothing');
   });
 
-  it('stays without a countdown when the server does not answer (or is older), and asks no more', async () => {
+  it('stays without a countdown when the server does not answer (or is older), and asks again later', async () => {
     const saved = seat(true);
     const view = await render(<Offer connection={saved} />);
     await saved.answer({ state: 'unknown', waitsMs: null });
-    expect(view.getByTestId('offer')).toHaveTextContent('back');
-    await later(HELD_SEAT_POLL_MS * 2);
-    expect(saved.peekSaved).toHaveBeenCalledTimes(1);
+    expect(view.getByTestId('offer')).toHaveTextContent('back?');
+    await later(HELD_SEAT_POLL_MS);
+    expect(saved.peekSaved).toHaveBeenCalledTimes(2);
+    await saved.answer(held(12_000));
+    expect(view.getByTestId('offer')).toHaveTextContent('back · 12s');
+  });
+
+  it('a screen that was there before the game offers it as soon as you go from the table, each time', async () => {
+    const line = seat(false);
+    const view = await render(<Offer connection={line} />);
+    expect(view.getByTestId('offer')).toHaveTextContent('nothing');
+    // at the table: this screen is still there under it, and asks for nothing
+    await line.is({ saved: true, atTable: true });
+    expect(view.getByTestId('offer')).toHaveTextContent('nothing');
+    expect(line.peekSaved).not.toHaveBeenCalled();
+    // Leave, or a browser's Back: the seat waits
+    await line.is({ saved: true, atTable: false });
+    await line.answer(held(30_000));
+    expect(view.getByTestId('offer')).toHaveTextContent('back · 30s');
+    // back at the table, and away again: what was said of the time before does not count
+    await line.is({ saved: true, atTable: true });
+    expect(view.getByTestId('offer')).toHaveTextContent('nothing');
+    await later(HELD_SEAT_POLL_MS * 5);
+    expect(line.peekSaved).toHaveBeenCalledTimes(1);
+    await line.is({ saved: true, atTable: false });
+    expect(view.getByTestId('offer')).toHaveTextContent('back?');
+    await line.answer(gone);
+    expect(view.getByTestId('offer')).toHaveTextContent('nothing');
+    // left for good: the key is gone
+    await line.is({ saved: false, atTable: false });
+    expect(view.getByTestId('offer')).toHaveTextContent('nothing');
   });
 
   it('asks nothing when no seat was saved', async () => {
