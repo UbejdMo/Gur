@@ -92,8 +92,10 @@ interface Member {
   theme?: ThemeId;
   /** Their team, for a 2v2 game (rule 1.2): 0 or 1. Teammates sit opposite each other. */
   team: Team;
-  /** Their app went away during the game: until when their seat waits for them (rule 15.3). */
+  /** They went from a game that is on (the app closed, or Leave): until when their seat waits for them (rule 15.3). */
   awayUntil?: number | null;
+  /** It was the Leave button: once their seat has waited, they have left for good. */
+  leaving?: boolean;
   /** What they use and have earned, from their account (rewards.ts); signed-in players only. */
   look?: PlayerLook | null;
 }
@@ -307,7 +309,7 @@ export class PishpirikLobby {
   }
 
   /**
-   * How much longer a player whose app went away keeps their seat as if they never went (ms), or
+   * How much longer a player who went from the game keeps their seat as if they never did (ms), or
    * null when that is not counting down: they are here, or that time has passed (then the game
    * plays on for them, or the other player chooses, and the seat can still be theirs).
    */
@@ -316,9 +318,9 @@ export class PishpirikLobby {
     return until === null ? null : Math.max(0, until - this.config.scheduler.now());
   }
 
-  /** As in Gur: whether the game is over, by its end or because the other player went. */
+  /** As in Gur: whether the game is over, by its end (a short public game's one round) or because the other player went. */
   get over(): boolean {
-    return this.game?.status === 'over' || this.leftBy?.ended === true;
+    return this.finished || this.leftBy?.ended === true;
   }
 
   /** The player's app connected or dropped. A dropped player keeps their seat. */
@@ -328,6 +330,7 @@ export class PishpirikLobby {
     member.connected = connected;
     if (!connected && this.inGame()) this.startGrace(member);
     if (connected) {
+      member.leaving = false;
       this.endGrace(member);
       // Back before the player still here answered: the game carries on as if they never went.
       if (this.leftBy?.memberId === member.id && !this.leftBy.ended) {
@@ -335,6 +338,9 @@ export class PishpirikLobby {
         this.clearAnswerTimer();
         this.turnKey = null;
       }
+      // Both were away, and the other one's time ran out with nobody here to ask: now there is somebody.
+      const other = this.members.length === 2 ? this.members.find((m) => m !== member) : undefined;
+      if (this.leftBy === null && other && this.isGone(other)) this.gone(other);
     }
     this.passHostIfAway();
     // Back during a turn the game was about to play for them: their own clock starts again.
@@ -350,6 +356,22 @@ export class PishpirikLobby {
     this.settle();
   }
 
+  /**
+   * The player pressed Leave. In the middle of a game their seat waits for them, as for an app that
+   * was closed (away.ts); if they do not come back meanwhile, they have left for good. Before a
+   * game, and once it is over, they leave at once. Returns whether their seat is still held.
+   */
+  stepAway(memberId: string): boolean {
+    const member = this.member(memberId);
+    if (!this.inGame()) {
+      this.leave(memberId);
+      return false;
+    }
+    member.leaving = true;
+    this.setConnected(memberId, false);
+    return true;
+  }
+
   /** The player goes for good. Before the game their place is freed; during it the game plays on for them. */
   leave(memberId: string): void {
     const member = this.member(memberId);
@@ -359,7 +381,7 @@ export class PishpirikLobby {
       member.left = true;
       member.connected = false;
       this.endGrace(member);
-      // Going for good: in a two-player game, the other player is asked at once (rule 15.4).
+      // In a two-player game, the other player is asked now (rule 15.4).
       this.gone(member);
     } else {
       this.members = this.members.filter((m) => m !== member);
@@ -598,9 +620,9 @@ export class PishpirikLobby {
 
   // ---------- a player whose app went away (away.ts; rules 15.3 and 15.4) ----------
 
-  /** A game is on (being played, or between rounds) and has not been ended for a player who went. */
+  /** A game is on: being played, or between rounds; not over, and not ended for a player who went. */
   private inGame(): boolean {
-    return this.game !== null && this.game.status !== 'over' && !this.leftBy?.ended;
+    return this.game !== null && !this.over;
   }
 
   private startGrace(member: Member): void {
@@ -613,7 +635,10 @@ export class PishpirikLobby {
         const away = this.members.find((m) => m.id === member.id);
         if (!away) return;
         away.awayUntil = null;
-        if (away.connected || away.bot || away.left || !this.inGame()) return;
+        if (away.connected || away.bot || away.left) return;
+        // They pressed Leave and did not come back: gone for good (also from a game that ended meanwhile).
+        if (away.leaving) return this.leave(away.id);
+        if (!this.inGame()) return;
         this.gone(away);
         this.changed();
       }, this.awayGraceMs),
@@ -627,13 +652,19 @@ export class PishpirikLobby {
     member.awayUntil = null;
   }
 
+  /** Gone from the table: they left, or their app has been away longer than their seat waited. */
+  private isGone(member: Member): boolean {
+    return !member.bot && (member.left || (!member.connected && (member.awayUntil ?? null) === null));
+  }
+
   /**
    * A player is gone (away too long, or left). In a two-player game whose other player is here,
    * the game waits for that player's choice (rule 15.4); otherwise it plays on for them, at once.
    */
   private gone(member: Member): void {
     const game = this.game;
-    if (!game) return;
+    // A game that is over asks nobody: it has been won and counted already.
+    if (!game || !this.inGame()) return;
     const other = this.members.length === 2 ? this.members.find((m) => m !== member) : undefined;
     if (other && !other.bot && !other.left && other.connected) {
       this.leftBy = { memberId: member.id, ended: false };
@@ -758,7 +789,9 @@ export class PishpirikLobby {
   private opponentLeft(): OpponentLeft | null {
     const asked = this.leftBy;
     const leaver = asked && this.members.find((m) => m.id === asked.memberId);
-    return asked && leaver ? { name: leaver.name, chatId: leaver.chatId, ended: asked.ended } : null;
+    return asked && leaver
+      ? { name: leaver.name, chatId: leaver.chatId, ended: asked.ended, forGood: leaver.left }
+      : null;
   }
 
   // ---------- the design of the pieces ----------
@@ -931,7 +964,7 @@ export class PishpirikLobby {
           member.left ||
           (!member.connected && (member.awayUntil ?? null) === null && this.humans().some((m) => m.connected))
         ) {
-          // Gone (left, or away longer than their 20 seconds) while others are playing: the game
+          // Gone (left, or away longer than their seat waited) while others are playing: the game
           // plays for them at once (rule 15.3), rather than making everybody wait out their clock.
           // While their seat still waits for them, their turn runs on the normal clock.
           this.turnTimer = this.config.scheduler.set(() => this.autoPlay(timeoutMove), this.awayDelayMs);

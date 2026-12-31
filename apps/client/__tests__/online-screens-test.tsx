@@ -4,6 +4,7 @@ import type { Game, PlayerView } from '@gur/engine';
 import type { Ack, LobbyState } from '@gur/server/protocol';
 import Friends from '@/app/friends';
 import Home from '@/app/gur';
+import Gurik from '@/app/index';
 import LobbyScreen from '@/app/lobby';
 import { LobbyRoom } from '@/components/LobbyRoom';
 import { OnlineTable } from '@/components/OnlineTable';
@@ -41,9 +42,16 @@ jest.mock('@/online/connection', () => {
       find: jest.fn(),
       act: jest.fn(async () => ({ ok: true })),
       leave: jest.fn(async () => {}),
+      stepAway: jest.fn(async () => {}),
       giveUp: jest.fn(),
       resume: jest.fn(async () => false),
       stopResuming: jest.fn(),
+    },
+    pishpirikOnline: {
+      subscribe: () => () => undefined,
+      get: () => nothing,
+      hasSavedSession: jest.fn(() => false),
+      peekSaved: jest.fn(async () => ({ state: 'unknown', waitsMs: null })),
     },
   };
 });
@@ -57,6 +65,7 @@ type FakeLine = Record<
   | 'join'
   | 'find'
   | 'leave'
+  | 'stepAway'
   | 'giveUp'
   | 'resume'
   | 'stopResuming',
@@ -67,6 +76,7 @@ const mocks = () => ({
   router: (jest.requireMock('expo-router') as { router: { push: jest.Mock; replace: jest.Mock } }).router,
   params: (jest.requireMock('expo-router') as { useLocalSearchParams: jest.Mock }).useLocalSearchParams,
   online: (jest.requireMock('@/online/connection') as { online: FakeLine }).online,
+  pishpirikOnline: (jest.requireMock('@/online/connection') as { pishpirikOnline: FakeLine }).pishpirikOnline,
 });
 
 beforeEach(() => jest.clearAllMocks());
@@ -147,6 +157,42 @@ describe('going back into a lobby', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+});
+
+describe('the Leave button', () => {
+  const leaveFrom = async (at: LobbyState, button = 'Leave the game') => {
+    const { online, router } = mocks();
+    online.set({ status: 'online', lobby: at });
+    const { unmount } = await render(<LobbyScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: button }));
+    const asked = screen.queryByTestId('leave-confirm')?.props.children ? screen.getByTestId('leave-confirm') : null;
+    if (asked) {
+      expect(asked).toHaveTextContent(/You have 30 seconds to come back to your seat/);
+      await fireEvent.press(within(asked).getByRole('button', { name: 'Leave' }));
+    }
+    expect(router.replace).toHaveBeenCalledWith('/gur');
+    // on the way out, the screen does not take the seat back by itself
+    online.resume.mockClear();
+    await act(async () => online.set({ lobby: null }));
+    expect(online.resume).not.toHaveBeenCalled();
+    await unmount();
+    return { held: online.stepAway.mock.calls.length, left: online.leave.mock.calls.length };
+  };
+
+  it('in the middle of a match keeps the seat for a while, and says so', async () => {
+    expect(await leaveFrom(lobby({ game: playerView(game(), 0) }))).toEqual({ held: 1, left: 0 });
+  });
+
+  it('is leaving before a game, after the match, and once the other player has gone and you won', async () => {
+    expect(await leaveFrom(lobby(), 'Leave the lobby')).toEqual({ held: 0, left: 1 });
+    jest.clearAllMocks();
+    let over = game(1);
+    while (over.status === 'playing') over = timeoutMove(over);
+    expect(await leaveFrom(lobby({ game: playerView(over, 0) }), 'Leave')).toEqual({ held: 0, left: 1 });
+    jest.clearAllMocks();
+    const won = lobby({ game: playerView(game(), 0), opponentLeft: { name: 'Ben', chatId: 'chat-1', ended: true } });
+    expect(await leaveFrom(won, 'Leave')).toEqual({ held: 0, left: 1 });
   });
 });
 
@@ -442,14 +488,36 @@ describe('Play with friends', () => {
     online.hasSavedSession.mockReturnValue(false);
   });
 
+  it("Gurik's first page, where a closed app opens again, offers the way back to either game by its name", async () => {
+    const { online, pishpirikOnline, router } = mocks();
+    online.hasSavedSession.mockReturnValue(true);
+    pishpirikOnline.hasSavedSession.mockReturnValue(true);
+    let answer: (seat: object) => void = () => undefined;
+    online.peekSaved.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    pishpirikOnline.peekSaved.mockResolvedValueOnce({ state: 'held', waitsMs: null });
+    await render(<Gurik />);
+    // never on a guess: only once the server has said that the seat is there
+    expect(screen.queryByTestId('rejoin-gur')).toBeNull();
+    await act(async () => answer({ state: 'held', waitsMs: 27_000 }));
+    expect(screen.getByTestId('rejoin-gur')).toHaveTextContent('Go back to Gur · 27s');
+    expect(screen.getByTestId('rejoin-pishpirik')).toHaveTextContent('Go back to Pishpirik');
+    await fireEvent.press(screen.getByRole('button', { name: 'Go back to Gur, 27 seconds left' }));
+    expect(router.push).toHaveBeenCalledWith('/lobby');
+    await fireEvent.press(screen.getByRole('button', { name: 'Go back to Pishpirik' }));
+    expect(router.push).toHaveBeenLastCalledWith('/pishpirik/lobby');
+    online.hasSavedSession.mockReturnValue(false);
+    pishpirikOnline.hasSavedSession.mockReturnValue(false);
+  });
+
   it('fills the code in from an invitation link, and offers the way back into an earlier game', async () => {
     const { online, params, router } = mocks();
     params.mockReturnValueOnce({ code: 'abcde' });
-    online.hasSavedSession.mockReturnValueOnce(true);
+    online.hasSavedSession.mockReturnValue(true);
     await render(<Friends />);
     expect(screen.getByLabelText('Lobby code')).toHaveProp('value', 'ABCDE');
     await fireEvent.press(screen.getByRole('button', { name: 'Go back to your game' }));
     expect(router.replace).toHaveBeenCalledWith('/lobby');
+    online.hasSavedSession.mockReturnValue(false);
   });
 });
 

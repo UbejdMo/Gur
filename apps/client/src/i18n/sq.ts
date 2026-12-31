@@ -76,10 +76,12 @@ export const sq: Strings = {
   },
 
   away: {
-    notice: (name, seconds) => `${name} doli nga aplikacioni. Vendi e pret edhe ${seconds} s.`,
+    notice: (name, seconds) => `${name} u largua. Vendi e pret edhe ${seconds}\u00a0s.`,
     asked: (name) => `${name} e la lojën`,
     askedHint:
       'Përfundo lojën dhe merre fitoren, ose vazhdo kundër kompjuterit në atë vend. Nëse kthehet më herët, loja vazhdon. Pa zgjedhje brenda një minute, vazhdon kompjuteri.',
+    askedHintForGood:
+      'Përfundo lojën dhe merre fitoren, ose vazhdo kundër kompjuterit në atë vend. Pa zgjedhje brenda një minute, vazhdon kompjuteri.',
     end: 'Përfundo lojën dhe fito',
     bot: 'Vazhdo me kompjuterin',
     won: (name) => `Fitove! ${name} e la lojën.`,
@@ -395,11 +397,15 @@ export const sq: Strings = {
     finding: 'Po kërkoj një tavolinë…',
   },
 
+  backToGame: {
+    button: (left, game) =>
+      `Kthehu ${game ? `në ${game}` : 'te loja jote'}${left === null ? '' : `\u00a0·\u00a0${left}s`}`,
+    label: (left, game) =>
+      `Kthehu ${game ? `në ${game}` : 'te loja jote'}${left === null ? '' : `, edhe ${sekonda(left)}`}`,
+  },
+
   friendsScreen: {
     title: 'Luaj me shokë',
-    goBack: 'Kthehu te loja jote',
-    goBackIn: (left: number) => `Kthehu te loja jote · ${left}s`,
-    goBackLeft: (left: number) => `Kthehu te loja jote, edhe ${sekonda(left)}`,
     create: 'Krijo një dhomë',
     creating: 'Po krijohet…',
     createHint: 'Ti zgjedh rregullat, fton shokët dhe e nis lojën.',
@@ -489,7 +495,7 @@ export const sq: Strings = {
     vibrate: 'Vibrimi kur të vjen radha',
     leaveAsk: 'Të dalësh nga loja?',
     keepPlaying: 'Vazhdo lojën',
-    leaveNote: 'Loja vazhdon pa ty: radhët e tua luhen për ty. Nuk mund të kthehesh në këtë lojë.',
+    leaveNote: 'Ke 30 sekonda për t’u kthyer në vendin tënd. Pas kësaj, loja vazhdon pa ty.',
     botsLeaveNote: 'Kjo lojë kundër kompjuterit mbaron këtu.',
     connectionLost: 'Lidhja u ndërpre. Po të kthejmë në tavolinë…',
     seat: (name: string, tiles: number, points: number, now: boolean) =>

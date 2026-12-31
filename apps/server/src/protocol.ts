@@ -48,8 +48,8 @@ export interface MemberView {
   /** Names the player in the chat (not secret; it is not their key to the lobby). */
   chatId: string;
   /**
-   * A player whose app went away during the game: until when (on the server's clock) their seat
-   * waits for them to come back. Null otherwise (and missing from an older server).
+   * A player who went from the game (their app closed, the connection lost, or Leave): until when
+   * (on the server's clock) their seat waits for them. Null otherwise (and missing from an older server).
    */
   awayUntil?: number | null;
   /**
@@ -88,11 +88,14 @@ export interface RewardNews {
  * they left): the one still here is asked to end the game and take the win, or play on against a
  * bot in the empty seat (`leftChoice`). The game waits meanwhile; if the player who went comes
  * back first, it carries on as before. `ended`: the one still here chose to end it, and won.
+ * `forGood`: the one who went pressed Leave, so they cannot come back any more (missing from an
+ * older server).
  */
 export interface OpponentLeft {
   name: string;
   chatId: string;
   ended: boolean;
+  forGood?: boolean;
 }
 
 /** What the player still here chose when the other player of a two-player game has gone. */
@@ -158,10 +161,26 @@ export type GameAction =
 export type Ack<T = unknown> = ({ ok: true } & T) | { ok: false; error: string };
 type Reply<T = unknown> = (answer: Ack<T>) => void;
 
+/** A seat at a lobby, by its key (`memberId`, which only its player's app knows). */
+export interface SeatKey {
+  code: string;
+  memberId: string;
+}
+
 export interface ClientToServerEvents {
-  /** Open a new lobby. `memberId` is your key to this lobby: keep it to get back in after a dropped connection. */
+  /**
+   * Open a new lobby. `memberId` is your key to this lobby: keep it to get back in after a dropped
+   * connection. `insteadOf` (here, and with `join` and `find`): the seat you had before, which is
+   * given up for good now, so nobody waits for you there.
+   */
   create: (
-    request: { name: string; settings?: Partial<LobbySettings>; token?: string | null; theme?: string },
+    request: {
+      name: string;
+      settings?: Partial<LobbySettings>;
+      token?: string | null;
+      theme?: string;
+      insteadOf?: SeatKey;
+    },
     reply: Reply<{ code: string; memberId: string }>,
   ) => void;
   /**
@@ -170,7 +189,7 @@ export interface ClientToServerEvents {
    * they are already in this lobby (from another device, say).
    */
   join: (
-    request: { code: string; name: string; token?: string | null; theme?: string },
+    request: { code: string; name: string; token?: string | null; theme?: string; insteadOf?: SeatKey },
     reply: Reply<{ code: string; memberId: string }>,
   ) => void;
   /**
@@ -179,16 +198,23 @@ export interface ClientToServerEvents {
    * Leaves the lobby you were in.
    */
   find: (
-    request: { name: string; aceHigh: boolean; rounds?: number; token?: string | null; theme?: string },
+    request: {
+      name: string;
+      aceHigh: boolean;
+      rounds?: number;
+      token?: string | null;
+      theme?: string;
+      insteadOf?: SeatKey;
+    },
     reply: Reply<{ code: string; memberId: string }>,
   ) => void;
-  /** Come back after losing the connection. */
+  /** Come back to your seat: after losing the connection, or after Leave while it still waits for you. */
   rejoin: (request: { code: string; memberId: string; theme?: string }, reply: Reply) => void;
   /**
    * Whether your seat from an earlier visit is still held (`held`), and if its game is over
    * (`over`), without sitting you down at it: the app offers "Go back to your game" only for a
    * held seat whose game is still on, and you choose whether to go back. `waitsMs`: how much
-   * longer the seat waits as if you never went (the 20 seconds after your app went away), for the
+   * longer the seat waits as if you never went (30 seconds, `AWAY_GRACE_MS`), for the
    * button's countdown; null when that is not counting down (after it the seat can still be held).
    */
   peek: (
@@ -215,7 +241,14 @@ export interface ClientToServerEvents {
    * everyone still here has asked (`LobbyState.rematch`), a new match starts.
    */
   rematch: (reply: Reply) => void;
+  /** Leaves the lobby for good, at any time. */
   leave: (reply: Reply) => void;
+  /**
+   * Leaves the table with the way back open: in the middle of a game your seat waits for you as if your
+   * app had been closed (`AWAY_GRACE_MS`), and only then have you left for good. `held`: whether it
+   * waits; false before a game and once it is over, where this is leaving.
+   */
+  stepAway: (reply: Reply<{ held: boolean }>) => void;
   /** The other player of a two-player game has gone: end the game and win, or play on with a bot. */
   leftChoice: (request: { choice: LeftChoice }, reply: Reply) => void;
   /**

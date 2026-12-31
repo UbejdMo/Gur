@@ -5,12 +5,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/Text';
 import logo from '../../assets/logo.png';
 import { useAccount } from '@/account';
+import { BackToGame } from '@/components/BackToGame';
 import { GameDoor } from '@/components/GameDoor';
 import { RankingsButton } from '@/components/RankingsButton';
 import { ShopDoor } from '@/components/ShopDoor';
 import { PageLink } from '@/components/PageLink';
 import { TopBar } from '@/components/TopBar';
 import { inPhoneBrowser, useFullscreen } from '@/hooks/useFullscreen';
+import { online, pishpirikOnline } from '@/online/connection';
 import { usePT } from '@/pishpirik/strings';
 import { colors, serif } from '@/theme';
 import { useT } from '@/i18n';
@@ -71,6 +73,16 @@ export default function Gurik() {
           <Text style={styles.subtitle}>{t.chooser.tagline}</Text>
         </View>
       </View>
+
+      {/* The app was closed in the middle of a game, and this is where it opens again: the way back to the
+          seat, while it waits. */}
+      <BackToGame line={online} game="Gur" onBack={() => router.push('/lobby')} testID="rejoin-gur" />
+      <BackToGame
+        line={pishpirikOnline}
+        game={pt.title}
+        onBack={() => router.push('/pishpirik/lobby')}
+        testID="rejoin-pishpirik"
+      />
 
       <View style={[styles.doors, { gap }]} accessibilityLabel={t.chooser.pick} role="group">
         <GameDoor

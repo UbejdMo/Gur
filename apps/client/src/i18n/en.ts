@@ -81,10 +81,14 @@ export const en = {
   },
 
   away: {
-    notice: (name: string, seconds: number) => `${name} left the app. Their seat waits ${seconds} s for them.`,
+    /** They closed the app, lost the connection or pressed Leave: their seat waits for them either way. */
+    notice: (name: string, seconds: number) => `${name} is away. Their seat waits ${seconds}\u00a0s.`,
     asked: (name: string) => `${name} has left the game`,
     askedHint:
       'End the game and take the win, or play on against a bot in their seat. If they come back first, the game goes on. Without a choice in a minute, a bot plays on.',
+    /** The same, about somebody who pressed Leave and did not come back in time: they cannot any more. */
+    askedHintForGood:
+      'End the game and take the win, or play on against a bot in their seat. Without a choice in a minute, a bot plays on.',
     end: 'End the game and win',
     bot: 'Play on with a bot',
     won: (name: string) => `You win! ${name} left the game.`,
@@ -402,12 +406,17 @@ export const en = {
     finding: 'Finding a table…',
   },
 
+  /** The way back to a seat that waits for you: what the button shows, and its label. The game is named where both are. */
+  backToGame: {
+    // (the spaces round the dot do not break: on a narrow phone the seconds never start a line, or end up alone)
+    button: (left: number | null, game?: string) =>
+      `Go back to ${game ?? 'your game'}${left === null ? '' : `\u00a0·\u00a0${left}s`}`,
+    label: (left: number | null, game?: string) =>
+      `Go back to ${game ?? 'your game'}${left === null ? '' : `, ${left} second${s(left)} left`}`,
+  },
+
   friendsScreen: {
     title: 'Play with friends',
-    goBack: 'Go back to your game',
-    /** The same, while the seat waits as if you never went: what the button shows, and its label. */
-    goBackIn: (left: number) => `Go back to your game · ${left}s`,
-    goBackLeft: (left: number) => `Go back to your game, ${left} second${s(left)} left`,
     create: 'Create a lobby',
     creating: 'Creating…',
     createHint: 'You choose the rules, invite friends and start the game.',
@@ -498,7 +507,7 @@ export const en = {
     vibrate: 'Vibrate when your turn comes',
     leaveAsk: 'Leave the game?',
     keepPlaying: 'Keep playing',
-    leaveNote: 'The game goes on without you: your turns are played for you. You cannot come back to this game.',
+    leaveNote: 'You have 30 seconds to come back to your seat. After that, the game goes on without you.',
     botsLeaveNote: 'This game against the bots ends here.',
     connectionLost: 'Connection lost. Getting you back to the table…',
     seat: (name: string, tiles: number, points: number, now: boolean) =>

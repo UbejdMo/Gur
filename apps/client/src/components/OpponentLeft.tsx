@@ -1,17 +1,19 @@
 /**
- * A player whose app went away during an online game, in both games (the server's away.ts; Pishpirik's
- * rules 15.3 and 15.4): a notice while their seat waits for them, and, in a two-player game once they
- * are gone, the question to the player still here, then the win if they ended the game.
+ * A player who went from an online game (their app closed, the connection lost, or Leave), in both games
+ * (the server's away.ts; Pishpirik's rules 15.3 and 15.4): a notice while their seat waits for them, and,
+ * in a two-player game once they are gone, the question to the player still here, then the win if they
+ * ended the game.
  */
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { MemberView, OpponentLeft } from '@gur/server/protocol';
-import { Text } from '@/components/Text';
+import { Text, TextLimit, tableTextMax } from '@/components/Text';
 import { FreshCover } from './FreshCover';
+import { useNoticePlace } from '@/hooks/insets';
 import { useCountdown } from '@/online/useOnlineTable';
 import { brassButton, colors, leatherButton, leatherPanel, serif } from '@/theme';
 import { useT } from '@/i18n';
 
-/** "Ben left the app. Their seat waits 17 s for them." while another player's app is away. */
+/** "Ben is away. Their seat waits 17 s." while another player's seat waits, however they went. */
 export function AwayNotice({
   members,
   you,
@@ -24,11 +26,16 @@ export function AwayNotice({
   const t = useT();
   const away = members.find((m, i) => i !== you && !m.bot && (m.awayUntil ?? null) !== null);
   const seconds = useCountdown(away?.awayUntil ?? null, clockOffset);
+  const place = useNoticePlace();
   if (!away || seconds === null) return null;
   return (
-    <View style={styles.notice} pointerEvents="none" accessibilityRole="alert" testID="away-notice">
-      <Text style={styles.noticeText}>{t.away.notice(away.name, seconds)}</Text>
-    </View>
+    <TextLimit max={tableTextMax}>
+      <View style={place} pointerEvents="none">
+        <View style={styles.notice} accessibilityRole="alert" testID="away-notice">
+          <Text style={styles.noticeText}>{t.away.notice(away.name, seconds)}</Text>
+        </View>
+      </View>
+    </TextLimit>
   );
 }
 
@@ -77,7 +84,7 @@ export function OpponentLeftOverlay({ left, onChoose, primary, onLeave, leaveLab
             <Text style={styles.title} accessibilityRole="header">
               {t.away.asked(left.name)}
             </Text>
-            <Text style={styles.hint}>{t.away.askedHint}</Text>
+            <Text style={styles.hint}>{left.forGood ? t.away.askedHintForGood : t.away.askedHint}</Text>
             <View style={styles.buttons}>
               <Pressable
                 accessibilityRole="button"
@@ -103,17 +110,15 @@ export function OpponentLeftOverlay({ left, onChoose, primary, onLeave, leaveLab
 }
 
 const styles = StyleSheet.create({
-  notice: {
-    position: 'absolute',
-    top: 8,
-    alignSelf: 'center',
-    maxWidth: '90%',
-    paddingVertical: 6,
-    paddingHorizontal: 14,
-    borderRadius: 16,
-    ...leatherPanel,
+  notice: { paddingVertical: 6, paddingHorizontal: 14, borderRadius: 16, ...leatherPanel },
+  // (digits of one width: the countdown does not move the words)
+  noticeText: {
+    color: colors.text,
+    fontSize: 13,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+    textAlign: 'center',
   },
-  noticeText: { color: colors.text, fontSize: 13, fontWeight: '700', textAlign: 'center' },
   overlay: {
     position: 'absolute',
     top: 0,

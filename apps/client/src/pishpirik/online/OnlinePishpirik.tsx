@@ -6,13 +6,14 @@
  * the same table as a game against bots. Reloaded, or opened again after the app was closed, that
  * address takes you straight back to your seat.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, ScrollView, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MODES, TARGETS, playerCountOf, rrezimiAllowed } from '@gur/pishpirik';
 import type { PlayerView } from '@gur/pishpirik';
 import type { PishpirikLobbySettings, PishpirikLobbyState, PublicLength } from '@gur/server/pishpirik';
 import { Text, TextInput } from '@/components/Text';
+import { BackToGame } from '@/components/BackToGame';
 import { DepthBox } from '@/components/DepthBox';
 import { avatarColor, initialOf } from '@/components/PlayerPanel';
 import { InviteFriends } from '@/components/InviteFriends';
@@ -24,7 +25,6 @@ import { useT } from '@/i18n';
 import { pishpirikOnline } from '@/online/connection';
 import type { PishpirikSnapshot } from '@/online/connection';
 import { useSeatGivenUp } from '@/online/goneFromTable';
-import { useHeldSeat } from '@/online/heldSeat';
 import { startVotesAt } from '@/online/startVotes';
 import { useBusy } from '@/hooks/useBusy';
 import { useWaiting } from '@/online/waiting';
@@ -38,6 +38,15 @@ import { loadOnlineLength, saveOnlineLength } from './onlineLength';
 import { translated, useOnlinePishpirikTable, usePishpirikOnline } from './useOnlinePishpirikTable';
 
 /**
+ * Whether this table is in the middle of a game: there is one, it is not over (a short public game is over
+ * after its one round), and it was not ended because the other player went.
+ */
+function gameOn({ game, kind, length, opponentLeft }: PishpirikLobbyState): boolean {
+  if (!game || game.status === 'over' || opponentLeft?.ended) return false;
+  return !(game.status === 'roundOver' && kind === 'public' && length === 'short');
+}
+
+/**
  * The table: its waiting room, then the game. Opened without a table (a reloaded page, the app
  * opened again), it goes back into the one you were in if it is still there; otherwise home.
  */
@@ -48,9 +57,12 @@ export function OnlineLobby({ onHome }: { onHome: () => void }) {
   const missing = lobby === null;
   // As in Gur: with a sleeping server this takes a minute or two, so there is a way back meanwhile.
   const waiting = useWaiting(missing);
-  useSeatGivenUp(pishpirikOnline, Boolean(lobby?.game) && lobby?.game?.status !== 'over');
+  const playing = lobby !== null && gameOn(lobby);
+  useSeatGivenUp(pishpirikOnline, playing);
+  // Pressed Leave: on the way out, this screen must not take back the seat that was just let go of.
+  const leaving = useRef(false);
   useEffect(() => {
-    if (!missing) return;
+    if (!missing || leaving.current) return;
     let gone = false;
     void pishpirikOnline.resume().then((back) => {
       if (!back && !gone) onHome();
@@ -60,8 +72,10 @@ export function OnlineLobby({ onHome }: { onHome: () => void }) {
     };
   }, [missing, onHome]);
 
+  // As in Gur: in the middle of a game the seat waits for a while, and the first screen offers the way back to it.
   const leave = () => {
-    void pishpirikOnline.leave();
+    leaving.current = true;
+    void (playing ? pishpirikOnline.stepAway() : pishpirikOnline.leave());
     onHome();
   };
   if (lobby?.game) {
@@ -125,8 +139,11 @@ function OnlineGame({
   // A player whose app went away (rule 15.3), and in a 1v1 the choice once they are gone (rule 15.4).
   return (
     <View style={styles.fill}>
-      <PishpirikTable model={model} onLeave={onLeave} />
-      {!lobby.opponentLeft && <AwayNotice members={lobby.members} you={lobby.you} clockOffset={snapshot.clockOffset} />}
+      <PishpirikTable model={model} onLeave={onLeave} leaveNote={gameOn(lobby) ? t.table.leaveNote : undefined} />
+      {/* (with your own connection lost, the table says so in the same place) */}
+      {!lobby.opponentLeft && snapshot.status !== 'offline' && (
+        <AwayNotice members={lobby.members} you={lobby.you} clockOffset={snapshot.clockOffset} />
+      )}
       {lobby.opponentLeft && (
         <OpponentLeftOverlay
           left={lobby.opponentLeft}
@@ -156,7 +173,6 @@ function OnlineHome({
 }) {
   const t = useT();
   const pt = usePT();
-  const seat = useHeldSeat(pishpirikOnline);
   // As in Gur: a signed-in player goes by the name on their profile; a guest types one.
   const { profile } = useAccount();
   const [typed, setTyped] = useState(() => pishpirikOnline.savedName());
@@ -202,19 +218,7 @@ function OnlineHome({
             {mode === 'online' ? pt.onlineTitle : pt.playFriends}
           </Text>
         </Appear>
-        {seat.held && (
-          <Pressable
-            style={[styles.button, brassButton]}
-            onPress={onLobby}
-            accessibilityRole="button"
-            accessibilityLabel={seat.seconds === null ? pt.goBack : pt.goBackLeft(seat.seconds)}
-            testID="pp-rejoin"
-          >
-            <Text style={[styles.brassText, styles.count]}>
-              {seat.seconds === null ? pt.goBack : pt.goBackIn(seat.seconds)}
-            </Text>
-          </Pressable>
-        )}
+        <BackToGame line={pishpirikOnline} onBack={onLobby} testID="pp-rejoin" />
         <Appear delay={80} style={styles.board}>
           <View style={styles.felt}>
             <Text style={styles.label}>{profile ? t.common.playingAs : pt.yourName}</Text>
@@ -848,8 +852,6 @@ const styles = StyleSheet.create({
   smallButton: { borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8 },
   disabled: { opacity: 0.45 },
   brassText: { color: '#2A1E05', fontWeight: '800', fontSize: 16, letterSpacing: 0.3, textAlign: 'center' },
-  // Digits of one width, so the countdown does not make the button wobble.
-  count: { fontVariant: ['tabular-nums'] },
   leatherText: { color: ink.ivory, fontWeight: '700', fontSize: 15, textAlign: 'center' },
   note: { color: ink.ivoryMuted, fontSize: 13, textAlign: 'center' },
   error: { color: ink.danger, fontSize: 14, fontWeight: '700', textAlign: 'center' },

@@ -59,7 +59,9 @@ export function TopBar({
   // An ordinary phone, upright: the buttons at the right a little smaller and closer, clear of those at the left.
   const { width } = useWindowDimensions();
   const narrow = width < 400;
-  const icon = [styles.icon, narrow && styles.iconNarrow];
+  // The narrowest there is (320 points: an iPhone whose display is zoomed) has just room for them all.
+  const narrowest = width < 360;
+  const icon = [styles.icon, narrow && styles.iconNarrow, narrowest && styles.iconNarrowest];
   // Beside the way back the whole "Sign in with Google" has no room on a phone (it ran off the screen).
   const crowded = width < (onBack ? (backText ? 500 : 460) : 360);
   const guest = useGuestName();
@@ -94,7 +96,7 @@ export function TopBar({
       {/* One line across a phone is all it has: its few words grow with a phone's larger text only where they fit. */}
       <TextLimit max={narrow ? 1 : 1.15}>
         <View style={styles.bar} testID="top-bar">
-          <View style={styles.left}>
+          <View style={[styles.left, narrowest && styles.leftNarrowest]}>
             {onBack && (
               <Pressable
                 accessibilityRole="button"
@@ -155,7 +157,7 @@ export function TopBar({
                   <Avatar
                     name={profile.username}
                     url={profile.avatarUrl}
-                    size={narrow ? 36 : 40}
+                    size={narrowest ? 32 : narrow ? 36 : 40}
                     testID="profile-picture"
                     avatar={mine.loadout.avatar}
                     frame={mine.loadout.frame}
@@ -264,6 +266,8 @@ const styles = StyleSheet.create({
     ...leatherButton,
   },
   iconNarrow: { width: 40, height: 40, borderRadius: 13 },
+  iconNarrowest: { width: 36, height: 36, borderRadius: 12 },
+  leftNarrowest: { gap: 5 },
   rightNarrow: { gap: 5 },
   me: { borderRadius: 14, borderWidth: 2, borderColor: colors.accent, padding: 1 },
   badge: {

@@ -190,9 +190,9 @@ Chosen before the game, in the setup for a game against bots (remembered on the 
 
 15.2. When a player's time runs out, the bot plays their turn for them, choosing the best move it can find (the same choice a bot would make in their seat). It is never a random card.
 
-15.3. A player whose app goes away during the game (closed, or the connection lost) keeps their seat for **20 seconds**, as in Gur: their turns keep their normal clock meanwhile, and if they come back the game carries on as if they never went. After that, or at once for a player who leaves with the Leave button, they are gone: at a table of three or four the game plays on, and the bot plays their turns after a short wait.
+15.3. A player who goes from a game that is still on keeps their seat for **30 seconds**, as in Gur, however they went: the app closed, the connection lost, or the Leave button. Their turns keep their normal clock meanwhile, and if they come back the game carries on as if they never went. After that they are gone: at a table of three or four the game plays on, and the bot plays their turns after a short wait. A player who pressed Leave is then gone for good; a player whose app went away can still come back while the game is on. Whoever sits down at another table gives the old seat up at once. Before a game, and once it is over, leaving is leaving: no seat waits.
 
-15.4. In a two-player game, when one player is gone (as in 15.3), the game waits and the other player chooses: **end the game**, which they win (they wear the plis), or **play on against a bot** in the empty seat (chosen by itself after a minute without an answer). If the player who went comes back before the choice is made, the game carries on as before; once the game has ended, they cannot come back to it.
+15.4. In a two-player game, when one player is gone (as in 15.3), the game waits and the other player chooses: **end the game**, which they win (they wear the plis), or **play on against a bot** in the empty seat (chosen by itself after a minute without an answer). If a player whose app went away comes back before the choice is made, the game carries on as before; once the game has ended, they cannot come back to it. Nobody is asked about a game that is already over: it has been won and counted.
 
 ## 16. What a player can see
 

@@ -11,7 +11,7 @@ import type { Namespace, Server, Socket } from 'socket.io';
 import type { Guard } from '../guard';
 import { LobbyError } from '../lobby';
 import { guestName } from '../names';
-import { assertHere, lobbyOfSeat, ownSeat } from '../seats';
+import { assertHere, giveUpSeat, lobbyOfSeat, ownSeat } from '../seats';
 import type { SignedInPlayer } from '../lobby';
 import type { Ack } from '../protocol';
 import { PishpirikLobbies } from './lobbies';
@@ -144,6 +144,9 @@ export function attachPishpirik(server: Server, config: PishpirikServerConfig): 
     return { lobby: lobbies.find(code), memberId };
   };
 
+  /** Whether a player is at their table right now, from any tab or device. */
+  const isHere = (memberId: string) => (io.adapter.rooms.get(room(memberId))?.size ?? 0) > 0;
+
   /** Lets go of the connection's seat. `forGood` is leaving; otherwise the seat is kept for a reconnect. */
   const release = (socket: PishpirikSocket, forGood: boolean) => {
     const { code, memberId } = socket.data;
@@ -160,7 +163,7 @@ export function attachPishpirik(server: Server, config: PishpirikServerConfig): 
     if (!lobby.has(memberId)) return;
     if (forGood) lobby.leave(memberId);
     // The same player may still be connected from another tab or device.
-    else if (!io.adapter.rooms.get(room(memberId))?.size) lobby.setConnected(memberId, false);
+    else if (!isHere(memberId)) lobby.setConnected(memberId, false);
   };
 
   const sit = (socket: PishpirikSocket, lobby: PishpirikLobby, memberId: string) => {
@@ -217,6 +220,7 @@ export function attachPishpirik(server: Server, config: PishpirikServerConfig): 
         // The seat they had is given up only now that the new one is theirs.
         release(socket, true);
         sit(socket, lobby, memberId);
+        giveUpSeat(lobbies, request?.insteadOf, isHere);
         return { code: lobby.code, memberId };
       }),
     );
@@ -236,6 +240,7 @@ export function attachPishpirik(server: Server, config: PishpirikServerConfig): 
         if (memberId !== socket.data.memberId) release(socket, true);
         if (seat && request?.theme !== undefined) lobby.equip(seat, request.theme);
         sit(socket, lobby, memberId);
+        giveUpSeat(lobbies, request?.insteadOf, isHere);
         return { code: lobby.code, memberId };
       }),
     );
@@ -256,6 +261,7 @@ export function attachPishpirik(server: Server, config: PishpirikServerConfig): 
         const memberId = seat ?? lobby.join(name, player, request?.theme);
         if (seat && request?.theme !== undefined) lobby.equip(seat, request.theme);
         sit(socket, lobby, memberId);
+        giveUpSeat(lobbies, request?.insteadOf, isHere);
         return { code: lobby.code, memberId };
       }),
     );
@@ -334,6 +340,18 @@ export function attachPishpirik(server: Server, config: PishpirikServerConfig): 
     );
 
     socket.on('leave', (reply) => answer(reply, () => release(socket, true)));
+
+    // Leave, in the middle of a game: the seat waits for them a while (../away.ts), and they may come back to it.
+    socket.on('stepAway', (reply) =>
+      answer(reply, () => {
+        const { lobby, memberId } = seatOf(socket);
+        socket.data.code = undefined;
+        socket.data.memberId = undefined;
+        void socket.leave(room(memberId));
+        // Still at the table from another tab or device: only this one went.
+        return { held: isHere(memberId) || lobby.stepAway(memberId) };
+      }),
+    );
 
     socket.on('leftChoice', (request, reply) =>
       answer(reply, () => {

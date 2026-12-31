@@ -17,7 +17,7 @@ import { LobbyError } from './lobby';
 import type { Lobby, SignedInPlayer } from './lobby';
 import { guestName } from './names';
 import type { Ack, ClientToServerEvents, ServerToClientEvents } from './protocol';
-import { assertHere, lobbyOfSeat, ownSeat } from './seats';
+import { assertHere, giveUpSeat, lobbyOfSeat, ownSeat } from './seats';
 import { attachPishpirik } from './pishpirik/server';
 import { Invitations, userRoom } from './invites';
 import type { PishpirikServer } from './pishpirik/server';
@@ -89,7 +89,7 @@ export const INVITE_MS = 10_000;
 /**
  * How soon an app that went quiet (a locked phone, no signal) is noticed: the server asks every
  * PING_INTERVAL_MS whether it is still there and gives up PING_TIMEOUT_MS after asking. Only then
- * does its seat start waiting the 20 seconds for it (`AWAY_GRACE_MS`), so this is kept short:
+ * does its seat start waiting for it (`AWAY_GRACE_MS`, 30 seconds), so this is kept short:
  * Socket.IO's own 25 and 20 seconds let a quiet phone hold up a game for 45 seconds first. An app
  * that closes properly is noticed at once.
  */
@@ -213,6 +213,9 @@ export function createGameServer(config: GameServerConfig = {}): GameServer {
     return { lobby: lobbies.find(code), memberId };
   };
 
+  /** Whether a player is at their table right now, from any tab or device. */
+  const isHere = (memberId: string) => (io.sockets.adapter.rooms.get(room(memberId))?.size ?? 0) > 0;
+
   /** Lets go of the connection's seat. `forGood` is leaving; otherwise the seat is kept for a reconnect. */
   const release = (socket: GameSocket, forGood: boolean) => {
     const { code, memberId } = socket.data;
@@ -229,7 +232,7 @@ export function createGameServer(config: GameServerConfig = {}): GameServer {
     if (!lobby.has(memberId)) return;
     if (forGood) lobby.leave(memberId);
     // The same player may still be connected from another tab or device.
-    else if (!io.sockets.adapter.rooms.get(room(memberId))?.size) lobby.setConnected(memberId, false);
+    else if (!isHere(memberId)) lobby.setConnected(memberId, false);
   };
 
   const sit = (socket: GameSocket, lobby: Lobby, memberId: string) => {
@@ -286,6 +289,7 @@ export function createGameServer(config: GameServerConfig = {}): GameServer {
         // The seat they had is given up only now that the new one is theirs.
         release(socket, true);
         sit(socket, lobby, memberId);
+        giveUpSeat(lobbies, request?.insteadOf, isHere);
         return { code: lobby.code, memberId };
       }),
     );
@@ -307,6 +311,7 @@ export function createGameServer(config: GameServerConfig = {}): GameServer {
         if (memberId !== socket.data.memberId) release(socket, true);
         if (seat && request?.theme !== undefined) lobby.equip(seat, request.theme);
         sit(socket, lobby, memberId);
+        giveUpSeat(lobbies, request?.insteadOf, isHere);
         return { code: lobby.code, memberId };
       }),
     );
@@ -330,6 +335,7 @@ export function createGameServer(config: GameServerConfig = {}): GameServer {
         const memberId = seat ?? lobby.join(name, player, request?.theme);
         if (seat && request?.theme !== undefined) lobby.equip(seat, request.theme);
         sit(socket, lobby, memberId);
+        giveUpSeat(lobbies, request?.insteadOf, isHere);
         return { code: lobby.code, memberId };
       }),
     );
@@ -394,6 +400,18 @@ export function createGameServer(config: GameServerConfig = {}): GameServer {
     );
 
     socket.on('leave', (reply) => answer(reply, () => release(socket, true)));
+
+    // Leave, in the middle of a game: the seat waits for them a while (./away.ts), and they may come back to it.
+    socket.on('stepAway', (reply) =>
+      answer(reply, () => {
+        const { lobby, memberId } = seatOf(socket);
+        socket.data.code = undefined;
+        socket.data.memberId = undefined;
+        void socket.leave(room(memberId));
+        // Still at the table from another tab or device: only this one went.
+        return { held: isHere(memberId) || lobby.stepAway(memberId) };
+      }),
+    );
 
     socket.on('leftChoice', (request, reply) =>
       answer(reply, () => {

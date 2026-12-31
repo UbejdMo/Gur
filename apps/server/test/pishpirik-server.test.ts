@@ -219,7 +219,7 @@ describe('Pishpirik on the game server', () => {
       ask<{ held: boolean; over: boolean; waitsMs: number | null }>((reply) =>
         again.socket.emit('peek', { code: at, memberId }, reply),
       );
-    // in the waiting room nothing counts down (the 20 seconds are for a game under way)
+    // in the waiting room nothing counts down (the 30 seconds are for a game under way)
     expect(await peek(benKey)).toEqual({ ok: true, held: true, over: false, waitsMs: null });
     expect(await peek('made-up')).toEqual({ ok: true, held: false, over: false, waitsMs: null });
     expect(await peek(benKey, 'NOPE1')).toEqual({ ok: true, held: false, over: false, waitsMs: null });
@@ -231,6 +231,29 @@ describe('Pishpirik on the game server', () => {
     expect(await ask((reply) => again.socket.emit('rejoin', { code, memberId: benKey }, reply))).toEqual({ ok: true });
     await until(ana.seen, (s) => s.members[1]!.connected);
     expect((await until(again.seen, (s) => s.you === 1)).members[1]!.name).toBe('Ben');
+  });
+
+  it('Leave in the middle of a game keeps the seat for a while, as in Gur; at another table it is given up', async () => {
+    const url = await startServer();
+    const { ana, ben, code, benKey } = await twoFriends(url);
+    const bens = { code, memberId: benKey };
+    await ask((reply) => ana.socket.emit('start', reply));
+    await until(ben.seen, (s) => s.game !== null);
+    const peek = () =>
+      ask<{ held: boolean; over: boolean; waitsMs: number | null }>((reply) => ben.socket.emit('peek', bens, reply));
+    expect(await ask((reply) => ben.socket.emit('stepAway', reply))).toEqual({ ok: true, held: true });
+    const held = await peek();
+    expect(held.ok && held.waitsMs).toBeGreaterThan(25_000);
+    await until(ana.seen, (s) => !s.members[1]!.connected && s.opponentLeft === null);
+    expect(await ask((reply) => ben.socket.emit('rejoin', bens, reply))).toEqual({ ok: true });
+    await until(ana.seen, (s) => s.members[1]!.connected);
+
+    await ask((reply) => ben.socket.emit('stepAway', reply));
+    expect(
+      await ask((reply) => ben.socket.emit('find', { name: 'Ben', length: 'short', insteadOf: bens }, reply)),
+    ).toMatchObject({ ok: true });
+    await until(ana.seen, (s) => s.opponentLeft?.forGood === true);
+    expect(await peek()).toMatchObject({ held: false });
   });
 
   it('leaving frees the seat; when everyone has left the lobby is gone', async () => {

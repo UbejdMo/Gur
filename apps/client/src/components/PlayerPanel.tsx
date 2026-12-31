@@ -30,6 +30,8 @@ type Props = {
   tiny?: boolean;
   /** Low, the picture beside the name: at the top of an upright phone with little height to spare. */
   slim?: boolean;
+  /** Slim on the narrowest phones (320 points: an iPhone whose display is zoomed): a small picture, whole points. */
+  narrow?: boolean;
   /** Only the points under the name, where the number of tiles would leave them no room. */
   brief?: boolean;
   /** No size of its own: it takes the room it is given, its words cut short with an ellipsis. */
@@ -76,6 +78,7 @@ export function PlayerPanel({
   small,
   tiny,
   slim,
+  narrow,
   brief = slim || tiny,
   fit,
   room,
@@ -91,10 +94,20 @@ export function PlayerPanel({
   const detail = brief ? t.table.seatPoints(points) : t.table.seatLong(tileCount, points);
   const avatar = look?.avatar && !(you && tiny) ? pictureOf(look.avatar, null) : null;
   const picture = useLoadable(avatarUrl);
-  const badgeSize = tiny ? 24 : slim ? 28 : compact || small ? 34 : 46;
+  const badgeSize = tiny ? 24 : narrow ? 20 : slim ? 28 : compact || small ? 34 : 46;
   // The words keep clear of a big frame, beside the picture or below it (a wreath reaches out past the gap).
   const reach = frameReach(look?.frame, badgeSize);
-  const gap = tiny ? GAP.tiny : slim ? GAP.slim : compact ? GAP.compact : small ? GAP.small : GAP.full;
+  const gap = tiny
+    ? GAP.tiny
+    : narrow
+      ? GAP.narrow
+      : slim
+        ? GAP.slim
+        : compact
+          ? GAP.compact
+          : small
+            ? GAP.small
+            : GAP.full;
   const past = (by: number) => Math.max(0, Math.ceil(by) + 2 - gap);
   const clear = compact && !slim ? { marginTop: past(reach.below) } : { marginLeft: past(reach.right) };
   return (
@@ -110,6 +123,7 @@ export function PlayerPanel({
           small && styles.small,
           tiny && styles.tiny,
           slim && styles.slim,
+          narrow && styles.narrow,
           fit && styles.fit,
           room !== undefined && { minWidth: Math.min(room, tiny ? TINY_WIDTH : SMALL_WIDTH), maxWidth: room },
           isTurn && styles.turn,
@@ -125,6 +139,7 @@ export function PlayerPanel({
               (compact || small) && styles.avatarCompact,
               tiny && styles.avatarTiny,
               slim && styles.avatarSlim,
+              narrow && styles.avatarNarrow,
               { backgroundColor: color, backgroundImage: medallion(color) },
             ]}
           >
@@ -149,7 +164,7 @@ export function PlayerPanel({
                 style={[
                   styles.initial,
                   (compact || small || slim) && styles.initialCompact,
-                  tiny && styles.initialTiny,
+                  (tiny || narrow) && styles.initialTiny,
                 ]}
                 allowFontScaling={false}
               >
@@ -174,7 +189,11 @@ export function PlayerPanel({
             </Text>
           )}
           <Text
-            style={[styles.detail, tiny && styles.detailTiny, slim && detail.length > 7 && styles.detailLong]}
+            style={[
+              styles.detail,
+              tiny && styles.detailTiny,
+              slim && (narrow || detail.length > 7) && styles.detailLong,
+            ]}
             numberOfLines={1}
           >
             {detail}
@@ -207,7 +226,7 @@ const SMALL_WIDTH = 130;
 const TINY_WIDTH = 110;
 
 /** Between the picture and the words, for each size of panel. */
-const GAP = { full: 10, compact: 4, small: 8, tiny: 6, slim: 7 };
+const GAP = { full: 10, compact: 4, small: 8, tiny: 6, slim: 7, narrow: 4 };
 
 const styles = StyleSheet.create({
   // A leather plaque with a brass edge; whose turn it is glows.
@@ -228,6 +247,7 @@ const styles = StyleSheet.create({
   small: { padding: 6, gap: GAP.small, minWidth: SMALL_WIDTH },
   tiny: { padding: 3, gap: GAP.tiny, minWidth: TINY_WIDTH, borderRadius: 10 },
   slim: { flexDirection: 'row', gap: GAP.slim, paddingVertical: 6, paddingHorizontal: 6, borderRadius: 13 },
+  narrow: { gap: GAP.narrow, paddingHorizontal: 4 },
   fit: { minWidth: 0, flexGrow: 1 },
   turn: {
     borderColor: colors.accentLight,
@@ -252,6 +272,7 @@ const styles = StyleSheet.create({
   picture: { width: '100%', height: '100%' },
   avatarTiny: { width: 24, height: 24, borderRadius: 12, borderWidth: 1 },
   avatarSlim: { width: 28, height: 28, borderRadius: 14 },
+  avatarNarrow: { width: 20, height: 20, borderRadius: 10, borderWidth: 1 },
   initialTiny: { fontSize: 9 },
   infoTiny: { gap: 0 },
   infoSlim: { flex: 1, gap: 1 },

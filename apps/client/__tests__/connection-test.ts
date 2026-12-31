@@ -307,7 +307,7 @@ describe('the connection to the game server', () => {
     // with how much longer it waits as if you never went, for the countdown on the button
     expect(await held).toEqual({ state: 'held', waitsMs: 14_000 });
     expect(connection.hasSavedSession()).toBe(true);
-    // not counting down (after the 20 seconds), or a server from before the countdown: no seconds
+    // not counting down (after the 30 seconds), or a server from before the countdown: no seconds
     const after = connection.peekSaved();
     socket.last('peek').reply({ ok: true, held: true, over: false, waitsMs: null });
     expect(await after).toEqual({ state: 'held', waitsMs: null });
@@ -376,6 +376,126 @@ describe('the connection to the game server', () => {
     expect(connection.get()).toMatchObject({ status: 'idle', lobby: null });
     expect(store.data.has('gur.session')).toBe(false);
     expect(socket.connected).toBe(false);
+  });
+
+  /** Seated at a table, with a game on. */
+  async function atTheTable() {
+    const made = setup();
+    const asked = made.connection.join('ABCDE', 'Ben');
+    made.socket.fire('connect');
+    await settle();
+    made.socket.last('join').reply({ ok: true, code: 'ABCDE', memberId: 'key-2' });
+    await asked;
+    made.socket.fire('state', lobbyState());
+    return made;
+  }
+  const events = (socket: FakeSocket) => socket.sent.map((s) => s.event);
+
+  it('Leave in the middle of a game: the server keeps the seat, the key is kept, and the line stays to ask about it', async () => {
+    const { socket, store, connection } = await atTheTable();
+    const left = connection.stepAway();
+    // asked in the same breath by the screen that comes up, it is sent after it, on the same line
+    const peeked = connection.peekSaved();
+    expect(events(socket).slice(-2)).toEqual(['stepAway', 'peek']);
+    socket.last('stepAway').reply({ ok: true, held: true });
+    await left;
+    expect(connection.get().lobby).toBeNull();
+    expect(connection.get().chat).toEqual([]);
+    expect(connection.hasSavedSession()).toBe(true);
+    socket.last('peek').reply({ ok: true, held: true, over: false, waitsMs: 30_000 });
+    expect(await peeked).toEqual({ state: 'held', waitsMs: 30_000 });
+    expect(socket.connected).toBe(true);
+    expect(events(socket)).not.toContain('leave');
+
+    // the line lost and back: the player is not sat down again by itself, only when they ask
+    socket.fire('disconnect');
+    socket.fire('connect');
+    expect(events(socket)).not.toContain('rejoin');
+    const back = connection.resume();
+    await settle();
+    expect(socket.last('rejoin').payload).toMatchObject({ code: 'ABCDE', memberId: 'key-2' });
+    socket.last('rejoin').reply({ ok: true });
+    expect(await back).toBe(true);
+    expect(store.data.has('gur.session')).toBe(true);
+  });
+
+  it('Leave with nothing to wait for (the game was over), or with an older server, is leaving for good', async () => {
+    const over = await atTheTable();
+    const left = over.connection.stepAway();
+    over.socket.last('stepAway').reply({ ok: true, held: false });
+    await settle();
+    over.socket.last('leave').reply({ ok: true });
+    await left;
+    expect(over.connection.get()).toMatchObject({ lobby: null, status: 'idle' });
+    expect(over.connection.hasSavedSession()).toBe(false);
+
+    jest.useFakeTimers();
+    try {
+      // a server from before this never answers it: after a few seconds the seat is left as before
+      const older = await atTheTable();
+      const leaving = older.connection.stepAway();
+      jest.advanceTimersByTime(5_000);
+      await settle();
+      expect(events(older.socket).slice(-2)).toEqual(['stepAway', 'leave']);
+      older.socket.last('leave').reply({ ok: true });
+      await leaving;
+      expect(older.connection.hasSavedSession()).toBe(false);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('Leave with the connection lost, before it or meanwhile: the seat waits all the same, and is offered later', async () => {
+    const lost = await atTheTable();
+    lost.socket.fire('disconnect');
+    await lost.connection.stepAway();
+    expect(events(lost.socket)).not.toContain('stepAway');
+    expect(lost.connection.get().lobby).toBeNull();
+    expect(lost.connection.hasSavedSession()).toBe(true);
+    lost.socket.fire('connect');
+    expect(events(lost.socket)).not.toContain('rejoin');
+
+    const meanwhile = await atTheTable();
+    const left = meanwhile.connection.stepAway();
+    meanwhile.socket.fire('disconnect');
+    await left;
+    expect(meanwhile.connection.get().lobby).toBeNull();
+    expect(meanwhile.connection.hasSavedSession()).toBe(true);
+  });
+
+  it('a new table is asked for instead of the seat that still waits, so nobody waits for you there', async () => {
+    const { socket, connection } = await atTheTable();
+    const left = connection.stepAway();
+    socket.last('stepAway').reply({ ok: true, held: true });
+    await left;
+    const found = connection.find('Ben', false, 1);
+    await settle();
+    expect(socket.last('find').payload).toEqual({
+      name: 'Ben',
+      aceHigh: false,
+      rounds: 1,
+      theme: 'classic',
+      insteadOf: { code: 'ABCDE', memberId: 'key-2' },
+    });
+    // refused, the old seat is still theirs; found, the key is the new one's
+    socket.last('find').reply({ ok: false, error: 'The server is full right now. Please try again later' });
+    await found;
+    expect(JSON.parse(connection['store'].get('gur.session')!)).toEqual({ code: 'ABCDE', memberId: 'key-2' });
+    const again = connection.find('Ben', false, 1);
+    await settle();
+    socket.last('find').reply({ ok: true, code: 'NEWCD', memberId: 'key-3' });
+    await again;
+    expect(JSON.parse(connection['store'].get('gur.session')!)).toEqual({ code: 'NEWCD', memberId: 'key-3' });
+  });
+
+  it('left for good, the way back is not offered for a moment: the key goes before the server has answered', async () => {
+    const { socket, connection } = await atTheTable();
+    const left = connection.leave();
+    expect(connection.hasSavedSession()).toBe(false);
+    expect(await connection.peekSaved()).toEqual({ state: 'gone', waitsMs: null });
+    expect(events(socket)).not.toContain('peek');
+    socket.last('leave').reply({ ok: true });
+    await left;
   });
 
   it('a new table asked for while the last one is still being left is found: the line is not hung up on it', async () => {

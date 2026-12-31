@@ -1,19 +1,25 @@
 /**
- * A player whose app goes away during a game (closed, or the connection lost; not the Leave
- * button) keeps their seat for AWAY_GRACE_MS: their turns run on the normal clock meanwhile, so
- * coming back is as if they never went. After that they are gone:
+ * A player who goes from a game that is still on keeps their seat for AWAY_GRACE_MS, however they
+ * went: their app closed, the connection lost, or with the Leave button, which people press by
+ * accident too (`stepAway`). Their turns run on the normal clock meanwhile, so coming back is as if
+ * they never went. After that they are gone:
  *
  * - at a table of three or four, the game carries on and plays their turns for them;
  * - in a two-player game, it waits, and the player still here chooses: end the game and take the
  *   win, or play on against a bot in the empty seat (after LEFT_ANSWER_MS without an answer, the
- *   bot). If the player who went comes back first, the game carries on as before.
+ *   bot).
  *
- * The Leave button is going for good: in a two-player game the question comes at once.
+ * Whoever pressed Leave is gone for good then. An app that went away may only be a phone without a
+ * signal: that player can still come back while the game is on, and in a two-player game until the
+ * other one has chosen; then the game carries on as before.
+ *
+ * Sitting down at another table gives the seat up at once (`giveUpSeat` in seats.ts). Before a game,
+ * and once it is over, leaving is leaving: nobody waits, and nobody is asked anything.
  * Both games' lobbies (Gur's `Lobby`, `PishpirikLobby`) follow this.
  */
 import type { LeftChoice } from './protocol';
 
-export const AWAY_GRACE_MS = 20_000;
+export const AWAY_GRACE_MS = 30_000;
 /**
  * How long the player still here has to choose before the game plays on with a bot by itself:
  * an app from before this question cannot show it, and a player may have walked away too.

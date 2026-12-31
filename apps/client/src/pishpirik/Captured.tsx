@@ -13,19 +13,22 @@ export function CapturedPile({
   view,
   side,
   cardW,
+  across = true,
   pt,
 }: {
   view: PlayerView;
   side: number;
   /** Width of one card of the pile. */
   cardW: number;
+  /** The cards of its pishpiriks lie across the pile; not where there is no height for them (the labels say how many). */
+  across?: boolean;
   pt: PishpirikStrings;
 }) {
   const s = view.sides[side]!;
   const cardH = Math.round(cardW * CARD_RATIO);
   const layers = s.captured === 0 ? 0 : Math.min(6, Math.ceil(s.captured / 5));
   const lift = Math.max(1, cardW * 0.05);
-  const pishpiriks = s.pishpirikCards;
+  const pishpiriks = across ? s.pishpirikCards : [];
 
   // A crosswise card is turned about its middle: it reaches cardH across and cardW up and down.
   // Its middle sits just right of the pile, so its big rank and suit show beside it; each next
@@ -148,7 +151,7 @@ const styles = StyleSheet.create({
   countText: { color: '#FFFFFF', fontSize: 11, fontWeight: '900' },
   glow: { boxShadow: '0px 0px 0px 2px rgba(227, 179, 65, 0.85), 0px 2px 6px rgba(0, 0, 0, 0.4)' },
   jackGlow: { boxShadow: '0px 0px 0px 2px #FFF1C4, 0px 0px 10px rgba(255, 220, 120, 0.9)' },
-  chips: { flexDirection: 'row', gap: 4, flexWrap: 'wrap' },
+  chips: { flexDirection: 'row', gap: 4, flexWrap: 'wrap', flexShrink: 1 },
   chip: {
     backgroundColor: cardColors.gold,
     borderRadius: 999,
